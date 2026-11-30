@@ -40,4 +40,7 @@ const updateChart = {
   body: Joi.object(chartEditFields).min(1),
 };
 
-module.exports = { getDepartments, getCharts, getChart, updateChart };
+// Delete an uploaded chart (with its upload record).
+const deleteChart = { params: getChart.params };
+
+module.exports = { deleteChart, getDepartments, getCharts, getChart, updateChart };

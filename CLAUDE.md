@@ -37,7 +37,7 @@ amplify.yml AWS Amplify build of Frontend/ only (Frontend/dist)
 | Backend dev / start | `cd backend && npm run dev` (nodemon) · `npm start` |
 | Backend tests | `cd backend && node --test test/` (node:test, models stubbed — no DB needed) |
 | Seeds (dev) | `npm run seed:admin | seed:departments | seed:codes | seed:fees | seed:guidelines | seed:reference | seed:resume-templates | seed:charts` |
-| Migration | `npm run migrate:encounter-types` (opt-in backfill) |
+| Migration | `npm run migrate:encounter-types` (opt-in backfill) · `npm run cleanup:orphan-charts [-- --apply]` (uploaded charts with no upload; dry run by default) |
 
 Env: copy `backend/.env.example` → `backend/.env`, `Frontend/.env.example` → `Frontend/.env`
 (`VITE_API_BASE_URL=http://localhost:3000/api/v1`). Never commit `.env`.
@@ -84,7 +84,8 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 | Chart data shape | `models/chart.model.js` (answerKey, keyMeta, documents, encounterType, billingType, workType, previousRecords, episodes, clinical) |
 | OP/IP, billing type, Dx classes | `backend/src/config/encounter.js` · FE `workspace/model.js` (`settingOf`) |
 | Work types / statuses / option lists | `config/workQueue.js`, `data/workQueueReference.data.js`, `reference.service.js` (`GET /reference/work-queue`) |
-| Admin upload of charts | FE `pages/admin/Upload.jsx`, `UploadCase.jsx` · BE `chartUpload.*`, `middlewares/uploadChartFile.js` (pdf/docx/doc extraction) |
+| Admin upload of charts | FE `pages/admin/Upload.jsx`, `UploadCase.jsx` · BE `chartUpload.*`, `middlewares/uploadChartFile.js` (pdf/docx/doc extraction). Publish = `publishAndSave` (validate → create chart → save upload; chart removed if the save fails) |
+| Admin Charts page (browse / view / edit / delete) | FE `pages/admin/Charts.jsx` · BE `adminChart.*`; `DELETE /admin/charts/:chartId` deletes **uploaded** charts only (with upload + file, via `deleteUpload`), refused once a student submitted it |
 | Upload auto-fill (file → form fields) | BE `utils/readChartText.js` (blocks `===== CHART SETUP / CHART / ORIGINAL CODING / DENIAL / ANSWER KEY =====`, repeatable `PREVIOUS RECORD` (earlier visits + their code rows, `Note Type:`), `EPISODE` and `NOTE` blocks, structured `LAB|MED|ORDER|LDA|PROC|ANES|CARD|TREATMENT|ADMIN|MEDIA` rows (config `clinicalRows` → `chart.clinical`, in CHART or a `CLINICAL DATA` block), `Label: value`, `TYPE \| CODE \| desc \| why` rows), words in `config/chartImport.js`; `importChartFile` in `chartUpload.service.js`; test `test/readChartText.test.js` |
 | Admin students / departments / allocation | FE `pages/admin/*`, `pages/admin/components/*` · BE `adminStudent.*`, `adminDepartment.*`, `allocation.service.js`, `departmentPool.*` |
 | Admin Users page (Students + Auditors tabs) | FE `pages/admin/Students.jsx` (tabs, `?tab=auditors`), `pages/admin/Auditors.jsx`, `components/admin/AuditorCard.jsx`, `components/AssignStudentsForm.jsx`; Add/Edit/Status forms take `role` · BE `adminAuditor.*` (`/admin/auditors`), model `auditAssignment.model.js` (one auditor per student+dept) |

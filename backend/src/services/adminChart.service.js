@@ -1,5 +1,5 @@
-const { Chart, ChartUpload, Department } = require('../models');
-const { applyChartFields, applyUploadEdits, chartFields, checkPublishable } = require('./chartUpload.service');
+const { Chart, ChartResult, ChartUpload, Department } = require('../models');
+const { applyChartFields, applyUploadEdits, chartFields, checkPublishable, deleteUpload, removeFromPool } = require('./chartUpload.service');
 const { DIFFICULTIES } = require('../models/chart.model');
 const { DEPARTMENT_GROUPS } = require('../config/departments');
 const { DEPARTMENT_FILTERS } = require('../config/adminDepartments');
@@ -184,4 +184,22 @@ const updateChart = async (chartId, { confirmEncounterChange, ...body }, actor) 
   return { ...toChart(chart.toObject()), encounterChange };
 };
 
-module.exports = { queryDepartments, queryCharts, getChart, updateChart };
+// Delete an uploaded chart from the pool (Browse Charts -> Delete), with its upload record and file.
+// Built-in charts are not deleted here. Refused once a student has submitted it, so no score is lost.
+// A chart whose upload record is missing (left by a failed publish) is removed from the pool alone.
+const deleteChart = async (chartId) => {
+  const chart = await Chart.findById(chartId).select('dept deptName title source').lean();
+  if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found');
+  if (chart.source !== 'upload') throw new ApiError(httpStatus.BAD_REQUEST, 'Only uploaded charts can be deleted');
+  const upload = await ChartUpload.findOne({ chart: chartId }).select('_id').lean();
+  if (upload) await deleteUpload(upload._id);
+  else {
+    if (await ChartResult.exists({ chart: chartId })) {
+      throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay published');
+    }
+    await removeFromPool(chartId);
+  }
+  return { id: chartId, title: chart.title, deptName: chart.deptName || chart.dept };
+};
+
+module.exports = { queryDepartments, queryCharts, getChart, updateChart, deleteChart };

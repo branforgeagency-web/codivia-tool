@@ -17,7 +17,8 @@
     "seed:guidelines": "node src/scripts/seedCodingGuidelines.js",
     "seed:resume-templates": "node src/scripts/seedResumeTemplates.js",
     "seed:reference": "node src/scripts/seedReference.js",
-    "migrate:encounter-types": "node src/scripts/migrateEncounterTypes.js"
+    "migrate:encounter-types": "node src/scripts/migrateEncounterTypes.js",
+    "cleanup:orphan-charts": "node src/scripts/removeOrphanCharts.js"
   },
   "private": true,
   "engines": {

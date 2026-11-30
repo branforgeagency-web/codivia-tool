@@ -38,4 +38,13 @@ const updateChart = async (req, res) => {
   res.status(httpStatus.OK).json(out);
 };
 
-module.exports = { getDepartments, getCharts, getChart, updateChart, recordEncounterChange };
+const deleteChart = async (req, res) => {
+  const out = await adminChartService.deleteChart(req.params.chartId);
+  await audit.record(req.user, 'chart.delete', {
+    target: { type: 'chart', id: out.id, label: `${out.id}${out.title ? ' — ' + out.title : ''} (${out.deptName})` },
+    summary: 'Deleted uploaded chart and took it out of the chart pool',
+  });
+  res.status(httpStatus.NO_CONTENT).send();
+};
+
+module.exports = { getDepartments, getCharts, getChart, updateChart, deleteChart, recordEncounterChange };

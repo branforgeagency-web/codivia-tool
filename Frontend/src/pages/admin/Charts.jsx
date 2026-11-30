@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { DataTable } from '../../components/ui/DataTable.jsx';
 import { DeptCard } from '../../components/ui/DeptCard.jsx';
 import { DeptIcon } from '../../components/ui/DeptIcon.jsx';
@@ -10,7 +11,7 @@ import { StatTile, StatTiles } from '../../components/ui/StatTile.jsx';
 import { useAdmin } from '../../context/AdminContext.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
-import { get } from '../../services/apiHelper.js';
+import { del, get } from '../../services/apiHelper.js';
 import { ADMIN_CHART, ADMIN_CHARTS, ADMIN_CHART_DEPARTMENTS } from '../../services/endpoints.js';
 import { PATHS } from '../../routes/paths.js';
 
@@ -154,7 +155,7 @@ function DepartmentList({ reloadKey, onOpen }) {
 }
 
 // ---------- screen 2: one department's charts ----------
-const CHART_COLUMNS = (onView, onEdit) => [
+const CHART_COLUMNS = (onView, onEdit, onDelete) => [
   {
     key: 'title',
     header: 'Chart',
@@ -234,6 +235,20 @@ const CHART_COLUMNS = (onView, onEdit) => [
             <i className="bi bi-pencil" aria-hidden="true" /> Edit
           </button>
         )}
+        {c.uploaded && (
+          <button
+            type="button"
+            className="sc-ghost bc-view bc-del"
+            title={'Delete ' + c.id}
+            aria-label={'Delete ' + c.id}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onDelete(c);
+            }}
+          >
+            <i className="bi bi-trash" aria-hidden="true" />
+          </button>
+        )}
       </span>
     ),
   },
@@ -250,7 +265,11 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
   const [data, setData] = useState(null); // GET /admin/charts response
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const columns = useMemo(() => CHART_COLUMNS(onView, onEdit), [onView, onEdit]);
+  // Delete (uploaded charts only) asks first; a refusal from the server shows inside the dialog.
+  const { refreshAll } = useAdmin();
+  const [toDelete, setToDelete] = useState(null);
+  const [reload, setReload] = useState(0);
+  const columns = useMemo(() => CHART_COLUMNS(onView, onEdit, setToDelete), [onView, onEdit]);
 
   // New filter or search: back to page 1.
   useEffect(() => setPage(1), [level, search]);
@@ -276,7 +295,7 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
     return () => {
       cancelled = true;
     };
-  }, [dk, level, search, sort, page, pageSize]);
+  }, [dk, level, search, sort, page, pageSize, reload]);
 
   // Tab counts cover the whole department; hide empty level tabs.
   const tabs = (data ? data.filters : [{ key: 'all', label: 'All', count: dept.charts }]).filter((f) => f.key === 'all' || f.count > 0);
@@ -330,6 +349,27 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
           emptyMessage={dept.charts ? 'No charts match your search.' : 'This department has no charts yet.'}
         />
       </div>
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete this chart?"
+          subtitle={toDelete.id}
+          tone="danger"
+          warning={
+            <>
+              <b>{toDelete.title || toDelete.id}</b> will be taken out of the {dept.name} chart pool and deleted, together with its upload and
+              original file, so students stop getting it. A chart that a student has already submitted cannot be deleted. This cannot be undone.
+            </>
+          }
+          confirmLabel="Delete chart"
+          busyLabel="Deleting…"
+          onConfirm={() => del(ADMIN_CHART(toDelete.id))}
+          onDone={() => {
+            setReload((n) => n + 1);
+            refreshAll();
+          }}
+          onClose={() => setToDelete(null)}
+        />
+      )}
     </div>
   );
 }

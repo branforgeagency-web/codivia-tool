@@ -3537,6 +3537,11 @@ tbody tr:hover {
   padding: 0 12px;
   font-size: 12.5px;
 }
+.bc-del:hover {
+  color: var(--err);
+  border-color: var(--err);
+  background: var(--err-lt);
+}
 
 /* ---- Modal shell (components/ui/Modal.jsx) ---- */
 .md-overlay {

@@ -330,18 +330,33 @@ const publish = async (upload, deptName) => {
   }
 };
 
+// Deletes a chart from its department's pool. Later charts move up one place, so positions stay
+// 1..pool with no gap.
+const removeFromPool = async (chartId) => {
+  const chart = await Chart.findByIdAndDelete(chartId).select('dept position').lean();
+  if (!chart) return;
+  const later = await Chart.find({ dept: chart.dept, position: { $gt: chart.position } }).sort({ position: 1 }).select('_id position').lean();
+  for (const c of later) await Chart.updateOne({ _id: c._id }, { $set: { position: c.position - 1 } });
+};
+
+// publish() creates the chart before the upload is saved: validate first, and if the save still
+// fails, take the new chart back out, so a failed publish never leaves a chart without its upload.
+const publishAndSave = async (upload, deptName) => {
+  await upload.validate();
+  await publish(upload, deptName);
+  await upload.save().catch(async (err) => {
+    await removeFromPool(upload.chart);
+    throw err;
+  });
+};
+
 // Takes the chart back out of the pool. Refused once a student has submitted it, so no score is lost.
-// Later charts in the department move up one place, so positions stay 1..pool with no gap.
 const unpublish = async (upload) => {
   if (upload.chart) {
     if (await ChartResult.exists({ chart: upload.chart })) {
       throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay published');
     }
-    const chart = await Chart.findByIdAndDelete(upload.chart).select('dept position').lean();
-    if (chart) {
-      const later = await Chart.find({ dept: chart.dept, position: { $gt: chart.position } }).sort({ position: 1 }).select('_id position').lean();
-      for (const c of later) await Chart.updateOne({ _id: c._id }, { $set: { position: c.position - 1 } });
-    }
+    await removeFromPool(upload.chart);
   }
   upload.chart = null;
   upload.status = UPLOAD_STATUS.DRAFT;
@@ -374,9 +389,11 @@ const listUploads = async ({ status = 'all', page = 1, limit = 10 } = {}) => {
 
 const createUpload = async ({ status = UPLOAD_STATUS.DRAFT, ...body }, actor) => {
   const dept = await findDepartment(body.dept);
+  // Outpatient charts send billingType '' (only IP has one); '' is not a valid enum value.
+  if (!body.billingType) delete body.billingType;
   const upload = new ChartUpload({ ...body, createdBy: actor._id });
-  if (status === UPLOAD_STATUS.PUBLISHED) await publish(upload, dept.name);
-  await upload.save();
+  if (status === UPLOAD_STATUS.PUBLISHED) await publishAndSave(upload, dept.name);
+  else await upload.save();
   return toView(upload.toObject(), dept.name);
 };
 
@@ -391,9 +408,11 @@ const setStatus = async (id, status) => {
   const upload = await findUpload(id);
   const dept = await findDepartment(upload.dept);
   if (status !== upload.status) {
-    if (status === UPLOAD_STATUS.PUBLISHED) await publish(upload, dept.name);
-    else await unpublish(upload);
-    await upload.save();
+    if (status === UPLOAD_STATUS.PUBLISHED) await publishAndSave(upload, dept.name);
+    else {
+      await unpublish(upload);
+      await upload.save();
+    }
   }
   return toView(upload.toObject(), dept.name);
 };
@@ -443,4 +462,4 @@ const deleteUpload = async (id) => {
   if (upload.sourceFile && upload.sourceFile.key) await deleteFile(upload.sourceFile.key);
 };
 
-module.exports = { extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };
+module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };
