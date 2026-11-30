@@ -180,9 +180,9 @@ export function ChartReview({
               role="tab"
               aria-selected={tab === t.key}
               className={tab === t.key ? 'on' : ''}
-              // Only the selected tab shows its colour line on top (blue when the tab has no colour).
+              // Only the selected tab shows its colour line on top (brand orange when the tab has no colour).
               style={
-                tab === t.key ? { boxShadow: `inset 0 3px 0 ${t.color || '#2a5ea8'}` } : undefined
+                tab === t.key ? { boxShadow: `inset 0 3px 0 ${t.color || 'var(--w-brand)'}` } : undefined
               }
               onClick={() => (setTab(t.key), setSel(null))}
             >

@@ -104,6 +104,7 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 - Workspace must feel like **Epic charge review + denial flow**. The reference PDF contains PHI — never
   copy patient data from it. The EHR shell follows Epic's layout and workflow closely but never uses
   Epic's name, logo or icons (trade dress); evidence linking was removed from the Documents panel.
+- Workspace (EHR shell) colours are **mild orange** (2026-11-30), set by the `--w-*` / `--e-*` variables at the top of `ehr/ehr.css`; per-tab colour lines (Rad, ED …) stay as they are.
 - Work types: `code`, `review` (charge review), `denial`, `drg` (DRG validation).
 - Coding steps order (OP / professional): **E/M → CPT → HCPCS → ICD-10-CM → Modifiers & Dx link**
   (E/M first, user's choice). E/M tab only in `EM`, `ED_PRO`, `ED_FAC` departments.
