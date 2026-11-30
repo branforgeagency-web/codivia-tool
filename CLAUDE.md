@@ -107,7 +107,7 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 - Workspace (EHR shell) colours are **mild orange** (2026-11-30), set by the `--w-*` / `--e-*` variables at the top of `ehr/ehr.css`; per-tab colour lines (Rad, ED …) stay as they are.
 - Work types: `code`, `review` (charge review), `denial`, `drg` (DRG validation).
 - Coding steps order (OP / professional): **E/M → CPT → HCPCS → ICD-10-CM → Modifiers & Dx link**
-  (E/M first, user's choice). E/M tab only in `EM`, `ED_PRO`, `ED_FAC` departments.
+  (E/M first, user's choice). E/M step on **every chart with charge lines** (2026-11-30, all departments; students tick "None at this visit"); not on IP facility charts (no CPT lines).
 - OP → first diagnosis is **primary** (OCG IV). IP → **principal** (OCG II). IP facility = ICD-10-PCS,
   POA, abstract, MS-DRG; IP professional = CPT/HCPCS lines, no POA. Legacy charts without
   `encounterType` derive it from the department — never write to them silently.

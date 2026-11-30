@@ -35,12 +35,10 @@ export const uid = (p = 'r') => p + Date.now().toString(36) + (seq++).toString(3
 //   ip         - inpatient encounter: the first-listed diagnosis is the PRINCIPAL diagnosis
 //   inpatient  - inpatient hospital (facility) claim: POA, ICD-10-PCS, abstract, MS-DRG
 //   firstListed - 'principal' (IP) or 'primary' (OP)
-// The Level of service (E/M) tab is offered only in these departments (a training choice). E/M codes
-// typed in the CPT / HCPCS box are still accepted as charge lines in every department.
-export const EM_DEPTS = ['EM', 'ED_PRO', 'ED_FAC'];
+// The E/M step is offered on every chart with charge lines; students tick "None at this visit" when
+// no E/M applies. (IP facility charts have no charge lines, so no E/M step.)
 export function settingOf(chart) {
   const el = chart.elements || [];
-  const emDept = EM_DEPTS.includes(chart.dept);
   const ed = /^ED/.test(chart.dept || '');
   const legacyIP = !!chart.isInpatient || el.includes('ICD10PCS') || el.includes('DRG');
   const encounterType = chart.encounterType === 'IP' || chart.encounterType === 'OP' ? chart.encounterType : legacyIP ? 'IP' : 'OP';
@@ -50,16 +48,17 @@ export function settingOf(chart) {
   const base = { encounterType, billingType, ip, inpatient: facility, ed, firstListed: ip ? 'principal' : 'primary', maxDx: facility ? 25 : 12 };
   if (!chart.encounterTypeSet) {
     // Older chart: what its department codes, as before.
+    const hasLines = !facility && (el.includes('CPT') || el.includes('HCPCS') || el.includes('EM'));
     return {
       ...base,
-      hasLines: !facility && (el.includes('CPT') || el.includes('HCPCS') || el.includes('EM')),
-      hasEM: !facility && emDept && el.includes('EM'),
+      hasLines,
+      hasEM: hasLines,
       hasPCS: el.includes('ICD10PCS'),
       hasDRG: el.includes('DRG'),
     };
   }
   // OP and IP professional: CPT / HCPCS charge lines. IP facility: ICD-10-PCS (+ MS-DRG when the department assigns DRGs).
-  return { ...base, hasLines: !facility, hasEM: !facility && emDept && el.includes('EM'), hasPCS: facility, hasDRG: facility && el.includes('DRG') };
+  return { ...base, hasLines: !facility, hasEM: !facility, hasPCS: facility, hasDRG: facility && el.includes('DRG') };
 }
 
 // ---- Medicare fee schedule (GET /fees/rvu): "high dollar value = primary" ----

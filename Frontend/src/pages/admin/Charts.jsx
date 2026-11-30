@@ -127,9 +127,11 @@ function DepartmentList({ reloadKey, onOpen }) {
       {list.results.length ? (
         <>
           <div className="ad-grid">
-            {list.results.map((d) => (
+            {/* Alternating cards like the Departments page: orange project theme, then plain white. */}
+            {list.results.map((d, i) => (
               <DeptCard
                 key={d.key}
+                className={i % 2 === 0 ? 'dc-brand' : ''}
                 deptKey={d.key}
                 name={d.name}
                 meta={d.key + ' · ' + (GROUP_LABEL[d.group] || d.group)}
