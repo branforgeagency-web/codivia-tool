@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ErrorState } from '../../../components/ui/ErrorState.jsx';
+import { SectionBoundary } from '../../../components/ui/SectionBoundary.jsx';
 import { PageLoader } from '../../../components/ui/PageLoader.jsx';
 import { useSession } from '../../../context/SessionContext.jsx';
 import { useStudent } from '../../../context/StudentContext.jsx';
@@ -137,6 +138,22 @@ const tabsOf = (set) =>
 const STEP_BOX = { cpt: 'cpt', hcpcs: 'hcpcs', dx: 'icd' };
 const BOX_STEP = { cpt: 'cpt', hcpcs: 'hcpcs', icd: 'dx', pcs: 'pcs', em: 'em' };
 
+// The header clock. It ticks on its own, so the rest of the workspace does not re-render every
+// second. seconds() = time on this chart; once a result is shown the clock stops at stoppedAt.
+function LiveTimer({ seconds, stopped, stoppedAt }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (stopped) return undefined;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [stopped]);
+  return fmtTime(stopped ? stoppedAt : seconds());
+}
+
+// Builds the open activity's screen inside its SectionBoundary, so an error while building it is
+// caught there too (the view functions use no hooks).
+const RenderView = ({ view }) => view();
+
 // route: /charts/:dept/:chartId
 export default function WorkspacePage() {
   const { dept, chartId } = useParams();
@@ -190,12 +207,14 @@ export default function WorkspacePage() {
   };
   // ◀ ▶ through the activities opened on this chart.
   const hist = useRef({ list: [FIRST_ACTIVITY], i: 0, moving: false });
+  const [, setHistVersion] = useState(0); // redraws ◀ ▶ once the history list has changed
   useEffect(() => {
     const h = hist.current;
     if (h.moving) h.moving = false;
     else if (h.list[h.i] !== activity) {
       h.list = [...h.list.slice(0, h.i + 1), activity].slice(-30);
       h.i = h.list.length - 1;
+      setHistVersion((v) => v + 1);
     }
   }, [activity]);
   const stepHistory = (d) => {
@@ -212,11 +231,11 @@ export default function WorkspacePage() {
   const [fees, setFees] = useState({ state: 'loading', release: null, codes: {} });
   const [result, setResult] = useState(null);
   const [toastMsg, setToastMsg] = useState('');
-  const [, tick] = useState(0);
 
   const encRef = useRef(null);
   const findRef = useRef(null);
-  const loaded = useRef(false);
+  // The draft is ready: autosave may start (false while a chart loads, so the first render never saves).
+  const [loaded, setLoaded] = useState(false);
   const startedAt = useRef(Date.now());
   const baseTime = useRef(0);
   const draftRef = useRef(null);
@@ -239,7 +258,7 @@ export default function WorkspacePage() {
     setMissing(false);
     setLoadError('');
     setRecovery(null);
-    loaded.current = false;
+    setLoaded(false);
     get(MY_CHART(dept, chartId))
       .then((c) => {
         if (!live) return;
@@ -280,14 +299,10 @@ export default function WorkspacePage() {
     setDraft(initialDraft(chart, describe));
     const docs0 = documentsOf(chart, (chart.work && chart.work.queries) || []);
     setDocKey(docs0[0].key);
-    setTimeout(() => (loaded.current = true), 0);
+    setTimeout(() => setLoaded(true), 0);
   }, [chart, draft, dbStatus, describe]);
 
-  // ---- timer ----
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
+  // ---- timer: see LiveTimer (only the header clock ticks) ----
 
   // ---- autosave (offline-safe: src/offline) ----
   // Every change is kept on this device at once, then sent to the server (PUT …/work); failed sends
@@ -306,7 +321,7 @@ export default function WorkspacePage() {
     chartId: chart ? chart.id : chartId,
     deptKey: dept,
     draft,
-    enabled: loaded.current,
+    enabled: loaded,
     settings: chart && chart.draftSync,
     getTimeSpent: elapsed,
     serverSavedAt: chart && chart.work ? chart.work.savedAt : null,
@@ -428,6 +443,18 @@ export default function WorkspacePage() {
     return () => document.removeEventListener('keydown', onKey);
   }, [modal, chart]);
 
+  // Notes and Chart Review rows depend only on the chart and its queries, not on the draft, so they
+  // are built once per change instead of on every render (typing a code, autosave status …).
+  const workQueries = work && work.queries;
+  const docsCached = useMemo(
+    () => (chart ? documentsOf(chart, workQueries || []) : []),
+    [chart, workQueries],
+  );
+  const reviewRowsCached = useMemo(
+    () => (chart ? chartReviewRows(chart, docsCached) : []),
+    [chart, docsCached],
+  );
+
   if (!(stu.depts && stu.depts[dept] != null) || missing)
     return <Navigate to={deptQueuePath(dept)} replace />;
   if (loadError || refError)
@@ -447,7 +474,7 @@ export default function WorkspacePage() {
   const stepMode = usesSteps(set); // coded in 5 steps (CPT, E/M, HCPCS, ICD-10-CM, modifiers & Dx link)
   const type = workTypeInfo(lists, chart.workType || 'code');
   const queries = (work && work.queries) || [];
-  const docs = documentsOf(chart, queries);
+  const docs = docsCached; // = documentsOf(chart, queries), cached above
   const facility = facilityRate(chart, set);
   const lineVals = usesSteps(set) ? lineValues(draft.lines, fees, facility) : null;
   const edits = runEdits({
@@ -1032,7 +1059,7 @@ export default function WorkspacePage() {
     : chart.workType === 'review'
       ? 'Resubmit charges'
       : 'Submit for scoring';
-  const reviewRows = chartReviewRows(chart, docs);
+  const reviewRows = reviewRowsCached; // = chartReviewRows(chart, docs), cached above
   // Tab list and order: ehr/activities/registry.js; the page adds live counts and labels.
   const activities = activityTabs(chart, {
     notes: { count: docs.length },
@@ -1303,7 +1330,9 @@ export default function WorkspacePage() {
       />
     ),
     iq: () => <PatientIQ chart={chart} docs={docs} find={find} />,
-    msg: () => <PatientMessage clinical={chart.clinical} queries={queries} onNew={() => setModal('query')} />,
+    msg: () => (
+      <PatientMessage clinical={chart.clinical} queries={queries} onNew={() => setModal('query')} />
+    ),
     demo: () => <Demographics chart={chart} onClose={() => stepHistory(-1)} />,
     flow: () => <Flowsheets chart={chart} docs={docs} />,
     synopsis: () => (
@@ -1316,7 +1345,10 @@ export default function WorkspacePage() {
       />
     ),
   };
-  const stage = (result ? resultView : views[activity] || views[FIRST_ACTIVITY])();
+  const stageView = result ? resultView : views[activity] || views[FIRST_ACTIVITY];
+  const stageLabel = result
+    ? 'Your result'
+    : (activities.find((a) => a.key === activity) || {}).label;
 
   // Right panel › Coding: the coding steps (or, for a denial, the denial work-up).
   const codingPanel =
@@ -1379,7 +1411,9 @@ export default function WorkspacePage() {
         onLogout={logout}
         codeSearch={<CodeSearchButton codeDB={codeDB} dbStatus={dbStatus} />}
         sync={<SyncStatus sync={sync} labels={syncLabels} onRetry={saveNow} />}
-        timer={fmtTime(result ? result.time : elapsed())}
+        timer={
+          <LiveTimer seconds={elapsed} stopped={!!result} stoppedAt={result ? result.time : 0} />
+        }
         onSearch={(q) => {
           setFind(q);
           openNotes();
@@ -1395,18 +1429,20 @@ export default function WorkspacePage() {
         onClose={() => leave(deptQueuePath(dept))}
       />
       <div className="ehr-body">
-        <Storyboard
-          chart={chart}
-          set={set}
-          demo={demographicsOf(chart)}
-          dxList={draft.dx}
-          lines={draft.lines}
-          badges={badges}
-          vitals={visitVitals}
-          medCount={medsOf(visitSecs).length}
-          alertText={pending ? 'Physician query pending' : type.label}
-          onProfile={() => setActivity('demo')}
-        />
+        <SectionBoundary label="Patient summary">
+          <Storyboard
+            chart={chart}
+            set={set}
+            demo={demographicsOf(chart)}
+            dxList={draft.dx}
+            lines={draft.lines}
+            badges={badges}
+            vitals={visitVitals}
+            medCount={medsOf(visitSecs).length}
+            alertText={pending ? 'Physician query pending' : type.label}
+            onProfile={() => setActivity('demo')}
+          />
+        </SectionBoundary>
         <div className="ehr-main">
           <ActivityTabs
             tabs={activities}
@@ -1445,7 +1481,12 @@ export default function WorkspacePage() {
               showSide && sideResize.width ? { '--side-w': sideResize.width + 'px' } : undefined
             }
           >
-            <div className="ehr-stage">{stage}</div>
+            <div className="ehr-stage">
+              {/* A crash in one activity shows a message here only; tabs, coding and autosave keep working. */}
+              <SectionBoundary resetKey={result ? 'result' : activity} label={stageLabel}>
+                <RenderView view={stageView} />
+              </SectionBoundary>
+            </div>
             {showSide && (
               <div
                 className="ehr-resizer"
@@ -1456,29 +1497,37 @@ export default function WorkspacePage() {
               </div>
             )}
             {showSide && (
-              <SidePanel
-                chart={chart}
-                docs={docs}
-                draft={draft}
-                edits={edits}
-                acks={draft.acks}
-                errs={errs}
-                pending={pending}
-                queries={queries}
-                onOpenNotes={openNotes}
-                onWrap={() => setActivity('wrap')}
-                onGo={goCoding}
-                onHide={() => setSideOpen(false)}
-                tab={sideTab}
-                onTab={setSideTab}
-                coding={codingPanel}
-                codingCount={errs || openWarns}
-                codingTone={errs ? 'err' : openWarns ? 'warn' : ''}
-                todoExtra={editsPanel}
-                pinned={pinnedIds.map((id) => reviewRows.find((r) => r.id === id)).filter(Boolean)}
-                onUnpin={unpinRow}
-                onUseCodes={carryForwardCodes}
-              />
+              <SectionBoundary resetKey={sideTab} label="Side panel">
+                <SidePanel
+                  chart={chart}
+                  docs={docs}
+                  draft={draft}
+                  edits={edits}
+                  acks={draft.acks}
+                  errs={errs}
+                  pending={pending}
+                  queries={queries}
+                  onOpenNotes={openNotes}
+                  onWrap={() => setActivity('wrap')}
+                  onGo={goCoding}
+                  onHide={() => setSideOpen(false)}
+                  tab={sideTab}
+                  onTab={setSideTab}
+                  coding={
+                    <SectionBoundary resetKey={tab} label="Coding">
+                      {codingPanel}
+                    </SectionBoundary>
+                  }
+                  codingCount={errs || openWarns}
+                  codingTone={errs ? 'err' : openWarns ? 'warn' : ''}
+                  todoExtra={<SectionBoundary label="Edits">{editsPanel}</SectionBoundary>}
+                  pinned={pinnedIds
+                    .map((id) => reviewRows.find((r) => r.id === id))
+                    .filter(Boolean)}
+                  onUnpin={unpinRow}
+                  onUseCodes={carryForwardCodes}
+                />
+              </SectionBoundary>
             )}
             {!showSide && !result && !NO_SIDEBAR.includes(activity) && (
               <button
@@ -1523,51 +1572,62 @@ export default function WorkspacePage() {
         />
       )}
 
-      {modal === 'defer' && (
-        <DeferModal
-          reasons={lists.deferReasons || []}
-          onClose={() => setModal(null)}
-          onDefer={async (reason, comment) => {
-            await workAction(MY_CHART_DEFER(dept, chartId), { reason, comment });
-            navigate(deptQueuePath(dept));
-          }}
-        />
-      )}
-      {modal === 'transfer' && (
-        <TransferModal
-          queues={lists.transferQueues || []}
-          reasons={lists.transferReasons || []}
-          onClose={() => setModal(null)}
-          onTransfer={async (queue, reason, comment) => {
-            await workAction(MY_CHART_TRANSFER(dept, chartId), { queue, reason, comment });
-            navigate(deptQueuePath(dept));
-          }}
-        />
-      )}
-      {modal === 'query' && (
-        <QueryModal
-          chart={chart}
-          standardOptions={lists.queryOptions || []}
-          onClose={() => setModal(null)}
-          onSend={async (q) => {
-            const w = await post(MY_CHART_QUERIES(dept, chartId), q);
-            setWork(w);
-            setModal(null);
-            toast('Query sent. The chart is on hold until the physician answers.');
-          }}
-        />
-      )}
-      {modal === 'submit' && (
-        <SubmitModal
-          draft={draft}
-          set={set}
-          workType={chart.workType}
-          errs={errs}
-          warns={openWarns}
-          onClose={() => setModal(null)}
-          onSubmit={doSubmit}
-        />
-      )}
+      <SectionBoundary
+        resetKey={modal}
+        label="This dialog"
+        actions={[{ label: 'Close', onClick: () => setModal(null) }]}
+        frame={(note) => (
+          <div className="md-overlay">
+            <div className="md-card">{note}</div>
+          </div>
+        )}
+      >
+        {modal === 'defer' && (
+          <DeferModal
+            reasons={lists.deferReasons || []}
+            onClose={() => setModal(null)}
+            onDefer={async (reason, comment) => {
+              await workAction(MY_CHART_DEFER(dept, chartId), { reason, comment });
+              navigate(deptQueuePath(dept));
+            }}
+          />
+        )}
+        {modal === 'transfer' && (
+          <TransferModal
+            queues={lists.transferQueues || []}
+            reasons={lists.transferReasons || []}
+            onClose={() => setModal(null)}
+            onTransfer={async (queue, reason, comment) => {
+              await workAction(MY_CHART_TRANSFER(dept, chartId), { queue, reason, comment });
+              navigate(deptQueuePath(dept));
+            }}
+          />
+        )}
+        {modal === 'query' && (
+          <QueryModal
+            chart={chart}
+            standardOptions={lists.queryOptions || []}
+            onClose={() => setModal(null)}
+            onSend={async (q) => {
+              const w = await post(MY_CHART_QUERIES(dept, chartId), q);
+              setWork(w);
+              setModal(null);
+              toast('Query sent. The chart is on hold until the physician answers.');
+            }}
+          />
+        )}
+        {modal === 'submit' && (
+          <SubmitModal
+            draft={draft}
+            set={set}
+            workType={chart.workType}
+            errs={errs}
+            warns={openWarns}
+            onClose={() => setModal(null)}
+            onSubmit={doSubmit}
+          />
+        )}
+      </SectionBoundary>
       {toastMsg && (
         <div className="wsx-toast" role="status">
           {toastMsg}
