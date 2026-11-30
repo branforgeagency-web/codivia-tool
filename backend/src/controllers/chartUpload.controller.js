@@ -68,6 +68,18 @@ const setDifficulty = async (req, res) => {
   res.status(httpStatus.OK).json(out);
 };
 
+// Sends the original file as a download (attachment), under the name it was uploaded with.
+const getSourceFile = async (req, res) => {
+  const file = await chartUploadService.getSourceFile(req.params.uploadId);
+  const ascii = file.name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  res.set({
+    'Content-Type': file.contentType || 'application/octet-stream',
+    'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    ...(file.size ? { 'Content-Length': String(file.size) } : {}),
+  });
+  file.body.pipe(res);
+};
+
 const deleteUpload = async (req, res) => {
   const before = await chartUploadService.getUpload(req.params.uploadId);
   await chartUploadService.deleteUpload(req.params.uploadId);
@@ -75,4 +87,4 @@ const deleteUpload = async (req, res) => {
   res.status(httpStatus.NO_CONTENT).send();
 };
 
-module.exports = { extractText, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, deleteUpload };
+module.exports = { extractText, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, getSourceFile, deleteUpload };

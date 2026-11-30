@@ -20,6 +20,7 @@ router
 
 router.patch('/:uploadId/status', validate(v.setStatus), c.setStatus); // publish / back to draft
 router.patch('/:uploadId/difficulty', validate(v.setDifficulty), c.setDifficulty); // the list's level dropdown
+router.get('/:uploadId/file', validate(v.getSourceFile), c.getSourceFile); // the original file, as a download
 
 // One upload (the Edit form); edit it (a published one updates its chart too); delete it.
 router

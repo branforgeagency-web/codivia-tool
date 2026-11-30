@@ -15,6 +15,7 @@ import {
   ADMIN_UPLOADS,
   ADMIN_UPLOADS_EXTRACT,
   ADMIN_UPLOAD_DIFFICULTY,
+  ADMIN_UPLOAD_FILE,
   ADMIN_UPLOAD_STATUS,
   DEPARTMENTS,
 } from '../../services/endpoints.js';
@@ -461,15 +462,55 @@ export function AdminUpload() {
   };
   // The list's level dropdown: a published chart follows, so Browse Charts, student queues and
   // level allocations see the new difficulty.
+  // Rows busy with a request: { [uploadId]: 'difficulty' | 'file' } (spinner + disabled control).
+  const [rowBusy, setRowBusy] = useState({});
+  const busyRow = (id, what) => setRowBusy((b) => ({ ...b, [id]: what }));
+  const freeRow = (id) =>
+    setRowBusy((b) => {
+      const { [id]: _done, ...rest } = b;
+      return rest;
+    });
+  // The chosen level stays on the row until the reloaded list shows it (no flicker back).
+  const [levelShown, setLevelShown] = useState({}); // { [uploadId]: difficulty }
+  useEffect(() => {
+    setLevelShown((m) => {
+      const rows = uploads.results || [];
+      const left = Object.fromEntries(Object.entries(m).filter(([id, lv]) => rows.some((r) => r.id === id && r.difficulty !== lv)));
+      return Object.keys(left).length === Object.keys(m).length ? m : left;
+    });
+  }, [uploads.results]);
   const setDifficulty = async (d, difficulty) => {
     setErr('');
+    busyRow(d.id, 'difficulty');
+    setLevelShown((m) => ({ ...m, [d.id]: difficulty }));
     try {
       await patch(ADMIN_UPLOAD_DIFFICULTY(d.id), { difficulty });
       if (d.status === 'published') refreshAdmin();
+      refresh();
     } catch (ex) {
+      setLevelShown(({ [d.id]: _undo, ...m }) => m);
       setErr('Changing the difficulty failed: ' + ex.message);
     }
-    refresh();
+    freeRow(d.id);
+  };
+  // "Original file": fetched through the API (admin only) and saved under its uploaded name.
+  const downloadOriginal = async (d) => {
+    setErr('');
+    busyRow(d.id, 'file');
+    try {
+      const blob = await get(ADMIN_UPLOAD_FILE(d.id), { responseType: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = d.sourceName || 'chart-file';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (ex) {
+      setErr('Downloading the original file failed: ' + ex.message);
+    }
+    freeRow(d.id);
   };
   // Delete asks first (ConfirmDialog); a refusal from the server shows inside the dialog.
   const [toDelete, setToDelete] = useState(null);
@@ -928,30 +969,49 @@ export function AdminUpload() {
                       (d.answerKey || []).length +
                       ' codes' +
                       (d.sourceName ? ' \u00b7 ' + d.sourceName : '')}
-                    {d.sourceFile && d.sourceFile.url && (
+                    {d.sourceFile && d.sourceFile.key && (
                       <>
                         {' \u00b7 '}
-                        <a href={d.sourceFile.url} target="_blank" rel="noopener noreferrer">
-                          Original file
-                        </a>
+                        <button
+                          type="button"
+                          className="up-file"
+                          onClick={() => downloadOriginal(d)}
+                          disabled={rowBusy[d.id] === 'file'}
+                          title={'Download ' + (d.sourceName || 'the original file')}
+                        >
+                          {rowBusy[d.id] === 'file' ? (
+                            <>
+                              <span className="btn-spin" aria-hidden="true" />
+                              Downloading\u2026
+                            </>
+                          ) : (
+                            <>
+                              <i className="bi bi-download" aria-hidden="true" /> Original file
+                            </>
+                          )}
+                        </button>
                       </>
                     )}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <select
-                    className={'up-level ' + (d.difficulty || 'moderate')}
-                    value={d.difficulty || 'moderate'}
-                    onChange={(ev) => setDifficulty(d, ev.target.value)}
-                    title="Difficulty level (used by Browse Charts, student queues and level allocations)"
-                    aria-label={'Difficulty of ' + (d.title || d.id)}
-                  >
-                    {DIFFICULTIES.map((x) => (
-                      <option key={x} value={x}>
-                        {x.charAt(0).toUpperCase() + x.slice(1)}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="up-level-wrap" aria-busy={rowBusy[d.id] === 'difficulty'}>
+                    {rowBusy[d.id] === 'difficulty' && <span className="btn-spin" aria-label="Saving difficulty" />}
+                    <select
+                      className={'up-level ' + (levelShown[d.id] || d.difficulty || 'moderate')}
+                      value={levelShown[d.id] || d.difficulty || 'moderate'}
+                      onChange={(ev) => setDifficulty(d, ev.target.value)}
+                      disabled={rowBusy[d.id] === 'difficulty'}
+                      title="Difficulty level (used by Browse Charts, student queues and level allocations)"
+                      aria-label={'Difficulty of ' + (d.title || d.id)}
+                    >
+                      {DIFFICULTIES.map((x) => (
+                        <option key={x} value={x}>
+                          {x.charAt(0).toUpperCase() + x.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
                   <span
                     style={{
                       fontSize: 11,

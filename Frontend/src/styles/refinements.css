@@ -4056,6 +4056,37 @@ tbody tr:hover {
   cursor: pointer;
   background: #fff;
 }
+.up-level:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.up-level-wrap {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+/* "Original file" download link-button in the upload row's meta line */
+.up-file {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--teal-d, #c4501a);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.up-file:disabled {
+  cursor: progress;
+  text-decoration: none;
+  color: var(--muted);
+}
+.up-file .btn-spin {
+  width: 11px;
+  height: 11px;
+  margin-right: 5px;
+}
 .up-level.beginner {
   color: var(--beg);
   border-color: var(--beg);

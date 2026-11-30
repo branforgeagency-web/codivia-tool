@@ -56,7 +56,8 @@ async function request(method, endpoint, data, options = {}) {
   ) {
     throw new Error('Pass a relative API endpoint; use options.params for query parameters');
   }
-  const { params, auth = true, retry = true, headers: extraHeaders, ...fetchOptions } = options;
+  // responseType 'blob': return the body as a Blob (file downloads) instead of JSON / text.
+  const { params, auth = true, retry = true, headers: extraHeaders, responseType, ...fetchOptions } = options;
   // Access token cookie already expired: renew before sending rather than after a 401.
   if (auth && retry && !getAccessToken() && getRefreshToken()) await refreshSession();
   const url = new URL(`${API_BASE_URL}${endpoint}`, window.location.origin);
@@ -80,6 +81,7 @@ async function request(method, endpoint, data, options = {}) {
   if (response.status === 401 && auth && retry && getRefreshToken() && (await refreshSession())) {
     return request(method, endpoint, data, { ...options, retry: false });
   }
+  if (responseType === 'blob' && response.ok) return response.blob();
   const text = await response.text();
   let result = text || null;
   if (text && response.headers.get('content-type')?.includes('json')) {

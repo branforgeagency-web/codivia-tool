@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const path = require('path');
-const { S3Client, PutObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
 const config = require('../config/config');
 const { MEDIA_FOLDERS, DEFAULT_MEDIA_FOLDER } = require('../config/media');
 const ApiError = require('../utils/ApiError');
@@ -79,6 +79,17 @@ const uploadFile = async (file, folder = DEFAULT_MEDIA_FOLDER) => {
 };
 
 // Best-effort delete (e.g. an upload that was replaced); never throws.
+// Read a stored file: { body (stream), contentType, size }. Used to send it as a download.
+const getFile = async (key) => {
+  const out = await s3()
+    .send(new GetObjectCommand({ Bucket: config.s3.bucket, Key: key }))
+    .catch((err) => {
+      if (err.name === 'NoSuchKey') throw new ApiError(httpStatus.NOT_FOUND, 'The file is no longer stored');
+      throw err;
+    });
+  return { body: out.Body, contentType: out.ContentType, size: out.ContentLength };
+};
+
 const deleteFile = async (key) => {
   if (!key) return false;
   try {
@@ -89,4 +100,4 @@ const deleteFile = async (key) => {
   }
 };
 
-module.exports = { uploadFile, deleteFile, publicUrl, safeName };
+module.exports = { uploadFile, getFile, deleteFile, publicUrl, safeName };

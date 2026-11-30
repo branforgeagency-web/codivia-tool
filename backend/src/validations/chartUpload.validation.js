@@ -87,7 +87,8 @@ const getUploads = {
 
 const setStatus = { params: uploadId, body: Joi.object({ status: status.required() }) };
 const deleteUpload = { params: uploadId };
+const getSourceFile = { params: uploadId };
 // Uploaded charts list: change only the difficulty (the live chart follows).
 const setDifficulty = { params: uploadId, body: Joi.object({ difficulty: Joi.string().valid(...DIFFICULTIES).required() }) };
 
-module.exports = { getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, deleteUpload, chartEditFields };
+module.exports = { getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, getSourceFile, deleteUpload, chartEditFields };

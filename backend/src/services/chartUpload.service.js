@@ -7,7 +7,7 @@ const { CHART_UPLOAD, UPLOAD_LIMITS } = require('../config/chartUploads');
 const { WORK_LIMITS, WORK_TYPES } = require('../config/workQueue');
 const { BILLING_TYPE_LABELS, DX_CLASSES, ENCOUNTER_TYPES, ENCOUNTER_TYPE_LIST, encounterProfile } = require('../config/encounter');
 const counterService = require('./counter.service');
-const { publicUrl, deleteFile } = require('./media.service');
+const { publicUrl, deleteFile, getFile } = require('./media.service');
 const ApiError = require('../utils/ApiError');
 const { readChartText } = require('../utils/readChartText');
 const httpStatus = require('../utils/httpStatus');
@@ -466,6 +466,15 @@ const setDifficulty = async (id, difficulty) => {
   return toView(upload.toObject(), dept && dept.name);
 };
 
+// The upload's original file, for "Original file" (download). name = the file name it was uploaded with.
+const getSourceFile = async (id) => {
+  const upload = await findUpload(id);
+  const key = upload.sourceFile && upload.sourceFile.key;
+  if (!key) throw new ApiError(httpStatus.NOT_FOUND, 'This upload has no original file');
+  const file = await getFile(key);
+  return { ...file, name: upload.sourceName || path.basename(key), contentType: file.contentType || upload.sourceFile.mimeType };
+};
+
 const deleteUpload = async (id) => {
   const upload = await findUpload(id);
   await unpublish(upload); // refused if students have submitted it
@@ -473,4 +482,4 @@ const deleteUpload = async (id) => {
   if (upload.sourceFile && upload.sourceFile.key) await deleteFile(upload.sourceFile.key);
 };
 
-module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };
+module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, getSourceFile, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };
