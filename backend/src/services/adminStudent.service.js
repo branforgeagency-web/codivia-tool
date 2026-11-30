@@ -3,7 +3,8 @@ const { STUDENT_STATUS_FILTERS, BULK_ALLOCATION } = require('../config/adminStud
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
-const { LIVE_STUDENT, countCharts, rangeCount } = require('./allocation.service');
+const { LIVE_STUDENT, countCharts, countLevels, poolOf, levelOf, rangeCount } = require('./allocation.service');
+const { ALL_LEVELS, ALLOCATION_LEVELS } = require('../config/allocations');
 const userService = require('./user.service');
 const { ROLES } = require('../config/roles');
 const { USER_STATUS } = require('../config/userStatus');
@@ -19,8 +20,8 @@ const fieldError = (field, message) => new ApiError(httpStatus.BAD_REQUEST, mess
 const notFound = () => new ApiError(httpStatus.NOT_FOUND, 'Student not found');
 const average = (sum, n) => (n ? Math.round(sum / n) : null);
 
-// Allocations as the frontend's `depts` map: { DEPT: { start, end } }.
-const deptsMap = (rows) => Object.fromEntries(rows.map((a) => [a.dept, { start: a.start, end: a.end }]));
+// Allocations as the frontend's `depts` map: { DEPT: { start, end, level } }.
+const deptsMap = (rows) => Object.fromEntries(rows.map((a) => [a.dept, { start: a.start, end: a.end, level: levelOf(a) }]));
 
 const groupBy = (rows, key) => {
   const m = new Map();
@@ -55,13 +56,13 @@ const studentView = (s) => ({
 const buildCards = async () => {
   const students = await User.find(LISTED_STUDENT).select(STUDENT_FIELDS).sort({ name: 1, _id: 1 }).lean();
   const ids = students.map((s) => s._id);
-  const [allocations, scores, pools, departments] = await Promise.all([
-    Allocation.find({ student: { $in: ids } }).select('student dept start end').lean(),
+  const [allocations, scores, levels, departments] = await Promise.all([
+    Allocation.find({ student: { $in: ids } }).select('student dept start end level').lean(),
     ChartResult.aggregate([
       { $match: { student: { $in: ids } } },
       { $group: { _id: { student: '$student', dept: '$dept' }, n: { $sum: 1 }, sum: { $sum: '$accuracy' } } },
     ]),
-    countCharts(),
+    countLevels(),
     Department.find().select('name order').lean(),
   ]);
   const nameOf = new Map(departments.map((d) => [d._id, d.name]));
@@ -73,13 +74,22 @@ const buildCards = async () => {
     const myScores = scoresBy.get(String(s._id)) || [];
     const workedIn = Object.fromEntries(myScores.map((x) => [x.dept, x.n]));
     const depts = (allocBy.get(String(s._id)) || [])
-      .filter((a) => pools[a.dept] > 0)
+      .filter((a) => poolOf(levels, a) > 0)
       .sort((a, b) => (orderOf.get(a.dept) ?? 999) - (orderOf.get(b.dept) ?? 999))
       .map((a) => {
-        const pool = pools[a.dept];
+        const pool = poolOf(levels, a);
         const assigned = rangeCount(a.start, a.end, pool);
         const worked = workedIn[a.dept] || 0;
-        return { key: a.dept, name: nameOf.get(a.dept) || a.dept, start: a.start, end: Math.min(a.end, pool), assigned, worked, complete: assigned > 0 && worked >= assigned };
+        return {
+          key: a.dept,
+          name: nameOf.get(a.dept) || a.dept,
+          start: a.start,
+          end: Math.min(a.end, pool),
+          level: levelOf(a),
+          assigned,
+          worked,
+          complete: assigned > 0 && worked >= assigned,
+        };
       });
     const worked = myScores.reduce((n, x) => n + x.n, 0);
     const progress = {
@@ -139,14 +149,14 @@ const getStudent = async (userId) => {
 // other students' ranges there (so the form can flag overlaps while typing).
 const getStudentAllocations = async (userId) => {
   const s = await findStudent(userId);
-  const [departments, pools, liveIds] = await Promise.all([
+  const [departments, levels, liveIds] = await Promise.all([
     Department.find({ isActive: true }).select('name icon group elements order').sort({ order: 1, _id: 1 }).lean(),
-    countCharts(),
+    countLevels(),
     User.find(LIVE_STUDENT).distinct('_id'),
   ]);
-  const withCharts = departments.filter((d) => pools[d._id] > 0);
+  const withCharts = departments.filter((d) => levels[d._id] && levels[d._id][ALL_LEVELS] > 0);
   const [allocations, names] = await Promise.all([
-    Allocation.find({ dept: { $in: withCharts.map((d) => d._id) }, student: { $in: liveIds } }).select('student dept start end').lean(),
+    Allocation.find({ dept: { $in: withCharts.map((d) => d._id) }, student: { $in: liveIds } }).select('student dept start end level').lean(),
     User.find({ _id: { $in: liveIds } }).select('name email').lean(),
   ]);
   const nameOf = new Map(names.map((u) => [String(u._id), u.name || u.email]));
@@ -154,6 +164,7 @@ const getStudentAllocations = async (userId) => {
 
   return {
     student: studentView(s),
+    levels: ALLOCATION_LEVELS, // the level choices (config/allocations.js)
     departments: withCharts.map((d) => {
       const rows = byDept.get(d._id) || [];
       const mine = rows.find((a) => String(a.student) === String(s._id));
@@ -163,9 +174,10 @@ const getStudentAllocations = async (userId) => {
         icon: d.icon,
         group: d.group,
         elements: d.elements,
-        pool: pools[d._id],
-        range: mine ? { start: mine.start, end: mine.end } : null,
-        others: rows.filter((a) => a !== mine).map((a) => ({ name: nameOf.get(String(a.student)) || '', start: a.start, end: a.end })),
+        pool: levels[d._id][ALL_LEVELS],
+        pools: levels[d._id], // charts per level: { all, beginner, moderate, advanced }
+        range: mine ? { start: mine.start, end: mine.end, level: levelOf(mine) } : null,
+        others: rows.filter((a) => a !== mine).map((a) => ({ name: nameOf.get(String(a.student)) || '', start: a.start, end: a.end, level: levelOf(a) })),
       };
     }),
   };
@@ -176,25 +188,31 @@ const getStudentAllocations = async (userId) => {
 const setStudentAllocations = async (userId, depts) => {
   const student = await findStudent(userId);
   const keys = Object.keys(depts);
-  const [found, pools] = await Promise.all([Department.find({ _id: { $in: keys } }).select('name').lean(), countCharts()]);
+  const [found, levels] = await Promise.all([Department.find({ _id: { $in: keys } }).select('name').lean(), countLevels(keys)]);
   const nameOf = new Map(found.map((d) => [d._id, d.name]));
   keys.forEach((k) => {
     if (!nameOf.has(k)) throw fieldError(`depts.${k}`, `Department ${k} not found`);
-    const pool = pools[k] || 0;
-    if (!pool) throw fieldError(`depts.${k}`, `${nameOf.get(k)} has no charts to allocate`);
-    if (depts[k].end > pool) throw fieldError(`depts.${k}.end`, `${nameOf.get(k)}: end must be ${pool} or less`);
+    const level = depts[k].level || ALL_LEVELS;
+    const pool = poolOf(levels, { dept: k, level });
+    const what = level === ALL_LEVELS ? 'charts' : `${level} charts`;
+    if (!pool) throw fieldError(`depts.${k}`, `${nameOf.get(k)} has no ${what} to allocate`);
+    if (depts[k].end > pool) throw fieldError(`depts.${k}.end`, `${nameOf.get(k)}: end must be ${pool} or less (${pool} ${what})`);
   });
 
   await Allocation.bulkWrite(
     [
       { deleteMany: { filter: { student: student._id, dept: { $nin: keys } } } },
       ...keys.map((k) => ({
-        updateOne: { filter: { student: student._id, dept: k }, update: { $set: { start: depts[k].start, end: depts[k].end } }, upsert: true },
+        updateOne: {
+          filter: { student: student._id, dept: k },
+          update: { $set: { start: depts[k].start, end: depts[k].end, level: depts[k].level || ALL_LEVELS } },
+          upsert: true,
+        },
       })),
     ],
     { ordered: true }
   );
-  const saved = await Allocation.find({ student: student._id }).select('dept start end').lean();
+  const saved = await Allocation.find({ student: student._id }).select('dept start end level').lean();
   return { uid: String(student._id), depts: deptsMap(saved) };
 };
 
@@ -249,7 +267,7 @@ const applyBulkAllocation = async () => {
   const { plan, depts, size } = await bulkPlan();
   const ops = plan.flatMap(({ student, ranges }) =>
     Object.entries(ranges).map(([dept, r]) => ({
-      updateOne: { filter: { student, dept }, update: { $set: { start: r.start, end: r.end } }, upsert: true },
+      updateOne: { filter: { student, dept }, update: { $set: { start: r.start, end: r.end, level: ALL_LEVELS } }, upsert: true },
     }))
   );
   if (ops.length) await Allocation.bulkWrite(ops, { ordered: false });

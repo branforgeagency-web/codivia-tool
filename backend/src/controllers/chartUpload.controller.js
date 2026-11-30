@@ -59,6 +59,15 @@ const setStatus = async (req, res) => {
   res.status(httpStatus.OK).json(out);
 };
 
+const setDifficulty = async (req, res) => {
+  const before = await chartUploadService.getUpload(req.params.uploadId);
+  const out = await chartUploadService.setDifficulty(req.params.uploadId, req.body.difficulty);
+  if (before.difficulty !== out.difficulty) {
+    await audit.record(req.user, 'upload.update', { target: uploadTarget(out), summary: `Difficulty ${before.difficulty} → ${out.difficulty}` });
+  }
+  res.status(httpStatus.OK).json(out);
+};
+
 const deleteUpload = async (req, res) => {
   const before = await chartUploadService.getUpload(req.params.uploadId);
   await chartUploadService.deleteUpload(req.params.uploadId);
@@ -66,4 +75,4 @@ const deleteUpload = async (req, res) => {
   res.status(httpStatus.NO_CONTENT).send();
 };
 
-module.exports = { extractText, getUploads, createUpload, getUpload, updateUpload, setStatus, deleteUpload };
+module.exports = { extractText, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, deleteUpload };

@@ -455,6 +455,17 @@ const updateUpload = async (id, { dept: newDept, sourceName, sourceFile, confirm
   return { ...toView(upload.toObject(), dept.name), encounterChange: changed };
 };
 
+// Change only the difficulty, from the Uploaded charts list. A published upload's chart follows, so
+// Browse Charts, student queues and level allocations (config/allocations.js) see the new level.
+const setDifficulty = async (id, difficulty) => {
+  const upload = await findUpload(id);
+  const dept = await Department.findById(upload.dept).select('name').lean();
+  upload.difficulty = difficulty;
+  await upload.save();
+  if (upload.chart) await Chart.updateOne({ _id: upload.chart }, { $set: { difficulty } });
+  return toView(upload.toObject(), dept && dept.name);
+};
+
 const deleteUpload = async (id) => {
   const upload = await findUpload(id);
   await unpublish(upload); // refused if students have submitted it
@@ -462,4 +473,4 @@ const deleteUpload = async (id) => {
   if (upload.sourceFile && upload.sourceFile.key) await deleteFile(upload.sourceFile.key);
 };
 
-module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };
+module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };

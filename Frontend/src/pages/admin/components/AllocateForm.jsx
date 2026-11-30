@@ -6,16 +6,20 @@ import { get } from '../../../services/apiHelper.js';
 import { ADMIN_STUDENT_ALLOCATIONS } from '../../../services/endpoints.js';
 
 // ---- Admin: Manage Access for one student. A chart range (From–To) per department; blank = no
-// access. Ranges that overlap another student are flagged. Styles: .md-* and .ma-* in refinements.css
-// Data: GET /admin/students/:id/allocations -> { student, departments: [{ key, name, pool, range, others }] }.
-// Saved by onSave(student, { DEPT: {start,end} }) -> PUT /admin/students/:id/allocations. ----
+// access. A level (Beginner / Moderate / Advanced) makes the range count only that difficulty's charts
+// (1–20 = the first 20 beginner charts); "All levels" counts every chart. Ranges that overlap another
+// student at the same level are flagged. Styles: .md-* and .ma-* in refinements.css
+// Data: GET /admin/students/:id/allocations -> { student, levels, departments: [{ key, name, pool, pools, range, others }] }.
+// Saved by onSave(student, { DEPT: {start,end,level} }) -> PUT /admin/students/:id/allocations. ----
 
-const EMPTY = { from: '', to: '' };
+const ALL = 'all';
+const EMPTY = { from: '', to: '', level: ALL };
 
 export function AllocateForm({ student, onSave, onClose }) {
   const [departments, setDepartments] = useState(null);
+  const [levels, setLevels] = useState([]); // [{ key, label }] from the server
   const [error, setError] = useState('');
-  const [drafts, setDrafts] = useState({}); // { DEPT: { from, to } }
+  const [drafts, setDrafts] = useState({}); // { DEPT: { from, to, level } }
 
   useEffect(() => {
     let cancelled = false;
@@ -23,9 +27,13 @@ export function AllocateForm({ student, onSave, onClose }) {
       .then((r) => {
         if (cancelled) return;
         setDepartments(r.departments);
+        setLevels(r.levels || []);
         setDrafts(
           Object.fromEntries(
-            r.departments.map((d) => [d.key, d.range ? { from: String(d.range.start), to: String(d.range.end) } : EMPTY]),
+            r.departments.map((d) => [
+              d.key,
+              d.range ? { from: String(d.range.start), to: String(d.range.end), level: d.range.level || ALL } : EMPTY,
+            ]),
           ),
         );
       })
@@ -37,18 +45,25 @@ export function AllocateForm({ student, onSave, onClose }) {
 
   const dr = (dk) => drafts[dk] || EMPTY;
   const setF = (dk, f, v) => setDrafts((x) => ({ ...x, [dk]: { ...dr(dk), [f]: v.replace(/[^0-9]/g, '') } }));
+  const setLevel = (dk, level) => setDrafts((x) => ({ ...x, [dk]: { ...dr(dk), level } }));
+  // Charts the range can count in: the department's charts of the chosen level.
+  const poolOf = (d) => (d.pools ? d.pools[dr(d.key).level] || 0 : d.pool);
+  const levelName = (key) => (levels.find((l) => l.key === key) || {}).label || key;
 
-  // Per-department validation + overlap with the other students' ranges.
+  // Per-department validation + overlap with the other students' ranges (same level only).
   const rowInfo = (d) => {
-    const { from: f, to: t } = dr(d.key);
+    const { from: f, to: t, level } = dr(d.key);
     if (f === '' && t === '') return { state: 'empty' };
+    const pool = poolOf(d);
     const fi = parseInt(f, 10),
       ti = parseInt(t, 10);
+    if (!pool) return { state: 'error', msg: 'No ' + levelName(level).toLowerCase() + ' charts in this department' };
     if (isNaN(fi) || isNaN(ti)) return { state: 'error', msg: 'Enter both From and To' };
     if (fi < 1) return { state: 'error', msg: 'From must be at least 1' };
     if (ti < fi) return { state: 'error', msg: 'To must be ≥ From' };
-    if (ti > d.pool) return { state: 'error', msg: 'To exceeds pool (' + d.pool + ')' };
+    if (ti > pool) return { state: 'error', msg: 'To exceeds pool (' + pool + ')' };
     const clashes = d.others
+      .filter((o) => (o.level || ALL) === level)
       .map((o) => ({ name: o.name, lo: Math.max(fi, o.start), hi: Math.min(ti, o.end) }))
       .filter((o) => o.lo <= o.hi)
       .map((o) => o.name + ' (' + o.lo + '–' + o.hi + ')');
@@ -63,7 +78,7 @@ export function AllocateForm({ student, onSave, onClose }) {
     departments.forEach((d) => {
       const info = rowInfo(d);
       if (info.state === 'ok' || info.state === 'warn') {
-        out[d.key] = { start: parseInt(dr(d.key).from, 10), end: parseInt(dr(d.key).to, 10) };
+        out[d.key] = { start: parseInt(dr(d.key).from, 10), end: parseInt(dr(d.key).to, 10), level: dr(d.key).level };
       }
     });
     onSave(student, out);
@@ -87,8 +102,9 @@ export function AllocateForm({ student, onSave, onClose }) {
       }
     >
       <p className="ma-note">
-        Assign each student a CHART RANGE per department (e.g. 1–25). Leave blank for no access. Ranges that overlap
-        another student are flagged.
+        Assign each student a CHART RANGE per department (e.g. 1–25). Pick a level to count only that difficulty's
+        charts (Beginner 1–20 = the first 20 beginner charts). Leave blank for no access. Ranges that overlap another
+        student at the same level are flagged.
       </p>
       {error ? (
         <div className="cvx-msg err" role="alert">
@@ -107,13 +123,22 @@ export function AllocateForm({ student, onSave, onClose }) {
                 </span>
                 <div className="ma-name">
                   <b>{d.name}</b>
-                  <span>{'pool 1–' + d.pool}</span>
+                  <span>{'pool 1–' + poolOf(d) + (dr(d.key).level !== ALL ? ' ' + levelName(dr(d.key).level).toLowerCase() : '')}</span>
                 </div>
                 <div className="ma-range">
+                  {levels.length > 0 && (
+                    <select aria-label={d.name + ' level'} className="ma-level" value={dr(d.key).level} onChange={(ev) => setLevel(d.key, ev.target.value)}>
+                      {levels.map((l) => (
+                        <option key={l.key} value={l.key}>
+                          {l.label + (d.pools ? ' (' + (d.pools[l.key] || 0) + ')' : '')}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <span>From</span>
                   <input aria-label={d.name + ' from'} inputMode="numeric" value={dr(d.key).from} placeholder="1" onChange={(ev) => setF(d.key, 'from', ev.target.value)} />
                   <span>To</span>
-                  <input aria-label={d.name + ' to'} inputMode="numeric" value={dr(d.key).to} placeholder={String(d.pool)} onChange={(ev) => setF(d.key, 'to', ev.target.value)} />
+                  <input aria-label={d.name + ' to'} inputMode="numeric" value={dr(d.key).to} placeholder={String(poolOf(d))} onChange={(ev) => setF(d.key, 'to', ev.target.value)} />
                 </div>
                 <span className="ma-count">{info.count ? info.count + ' chts' : ''}</span>
                 {info.msg && (

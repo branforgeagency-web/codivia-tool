@@ -29,11 +29,13 @@ export const STUDENT_STATUS = Object.freeze({
   disabled: { label: 'Disabled', tone: 'danger' },
 });
 
-// One chip per allocated department: "Cardiology · 1–50 · 12/50" (student.departments from the API).
+// One chip per allocated department: "Cardiology · 1–50 · 12/50", or with a level
+// "Cardiology · Beginner 1–20 · 3/20" (student.departments from the API).
+const levelText = (level) => (level && level !== 'all' ? level.charAt(0).toUpperCase() + level.slice(1) + ' ' : '');
 function deptChips(student) {
   return (student.departments || []).map((d) => ({
     dk: d.key,
-    text: d.name + ' · ' + d.start + '–' + d.end + ' · ' + d.worked + '/' + d.assigned,
+    text: d.name + ' · ' + levelText(d.level) + d.start + '–' + d.end + ' · ' + d.worked + '/' + d.assigned,
     complete: d.complete,
   }));
 }

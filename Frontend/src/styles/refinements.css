@@ -4044,6 +4044,47 @@ tbody tr:hover {
   color: var(--ink);
 }
 /* faint, so an empty box doesn't look like an allocation */
+/* Admin Upload › Uploaded charts: difficulty dropdown per row, coloured by level */
+.up-level {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #fff;
+}
+.up-level.beginner {
+  color: var(--beg);
+  border-color: var(--beg);
+}
+.up-level.moderate {
+  color: var(--mod);
+  border-color: var(--mod);
+}
+.up-level.advanced {
+  color: var(--adv);
+  border-color: var(--adv);
+}
+
+/* Allocation level (All levels / Beginner / Moderate / Advanced) before From–To */
+.ma-level {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ma-level:focus {
+  outline: none;
+  border-color: #f26722;
+}
 .ma-range input::placeholder {
   font-weight: 400;
   color: #d3cec6;

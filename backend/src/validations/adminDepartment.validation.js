@@ -8,6 +8,7 @@ const {
   ALLOCATION_LIMITS: A,
 } = require('../config/adminDepartments');
 const { objectId } = require('./custom.validation');
+const { ALL_LEVELS, ALLOCATION_LEVEL_KEYS } = require('../config/allocations');
 
 const deptKey = Joi.string()
   .trim()
@@ -35,6 +36,7 @@ const getDepartments = {
 const range = {
   start: chart.required(),
   end: chart.min(Joi.ref('start')).required().messages({ 'number.min': 'end must be the same as or after start' }),
+  level: Joi.string().valid(...ALLOCATION_LEVEL_KEYS).default(ALL_LEVELS), // count only this difficulty's charts
 };
 
 const getAllocations = {

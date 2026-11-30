@@ -14,11 +14,12 @@ import {
   ADMIN_UPLOAD,
   ADMIN_UPLOADS,
   ADMIN_UPLOADS_EXTRACT,
+  ADMIN_UPLOAD_DIFFICULTY,
   ADMIN_UPLOAD_STATUS,
   DEPARTMENTS,
 } from '../../services/endpoints.js';
 import { useAdmin } from '../../context/AdminContext.jsx';
-import { CaseFields, caseIssues, emptyCase, fromCase, toCasePayload } from './UploadCase.jsx';
+import { CaseFields, DIFFICULTIES, caseIssues, emptyCase, fromCase, toCasePayload } from './UploadCase.jsx';
 import { useReference, workTypeInfo } from '../../hooks/useReference.js';
 
 // Data: /admin/uploads. The record text is extracted on the server (POST /admin/uploads/extract);
@@ -455,6 +456,18 @@ export function AdminUpload() {
       refreshAdmin();
     } catch (ex) {
       setErr((status === 'published' ? 'Publish' : 'Unpublish') + ' failed: ' + ex.message);
+    }
+    refresh();
+  };
+  // The list's level dropdown: a published chart follows, so Browse Charts, student queues and
+  // level allocations see the new difficulty.
+  const setDifficulty = async (d, difficulty) => {
+    setErr('');
+    try {
+      await patch(ADMIN_UPLOAD_DIFFICULTY(d.id), { difficulty });
+      if (d.status === 'published') refreshAdmin();
+    } catch (ex) {
+      setErr('Changing the difficulty failed: ' + ex.message);
     }
     refresh();
   };
@@ -926,6 +939,19 @@ export function AdminUpload() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <select
+                    className={'up-level ' + (d.difficulty || 'moderate')}
+                    value={d.difficulty || 'moderate'}
+                    onChange={(ev) => setDifficulty(d, ev.target.value)}
+                    title="Difficulty level (used by Browse Charts, student queues and level allocations)"
+                    aria-label={'Difficulty of ' + (d.title || d.id)}
+                  >
+                    {DIFFICULTIES.map((x) => (
+                      <option key={x} value={x}>
+                        {x.charAt(0).toUpperCase() + x.slice(1)}
+                      </option>
+                    ))}
+                  </select>
                   <span
                     style={{
                       fontSize: 11,

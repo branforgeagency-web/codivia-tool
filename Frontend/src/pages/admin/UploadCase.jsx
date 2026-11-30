@@ -23,6 +23,9 @@ export const BILLING_TYPES = [
   ['professional', 'Professional (CPT / HCPCS)'],
 ];
 
+// Chart difficulty levels (same as the backend's chart DIFFICULTIES); also the Uploaded charts list dropdown.
+export const DIFFICULTIES = ['beginner', 'moderate', 'advanced'];
+
 export const emptyCase = () => ({
   encounterType: '',
   billingType: '',
@@ -370,7 +373,7 @@ export function CaseFields({ value: c, onChange, inpatient, ip = inpatient, list
           </Field>
           <Field label="Difficulty">
             <select value={c.difficulty} onChange={(e) => set((n) => (n.difficulty = e.target.value))} style={inp}>
-              {['beginner', 'moderate', 'advanced'].map((d) => (
+              {DIFFICULTIES.map((d) => (
                 <option key={d}>{d}</option>
               ))}
             </select>

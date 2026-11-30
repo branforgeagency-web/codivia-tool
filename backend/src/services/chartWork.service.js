@@ -9,6 +9,7 @@ const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { gradeWork, toSaved } = require('../utils/gradeWork');
 const certificateService = require('./certificate.service');
+const { inAllocation } = require('./allocation.service');
 
 // ---------- Student chart work: autosave, defer, transfer, physician query, comments, submit ----------
 // Every call is scoped to the signed-in student and to charts inside their allocated range.
@@ -17,13 +18,14 @@ const DUPLICATE_KEY = 11000;
 const MAX_TIME_SPENT = 24 * 60 * 60; // seconds
 
 // The chart if it is in the student's allocation for this department (404 otherwise).
-const findChart = async (student, deptKey, chartId, select = '_id dept deptName position workType') => {
+const findChart = async (student, deptKey, chartId, select = '_id dept deptName position difficulty workType') => {
   const filter = { _id: chartId };
   if (deptKey) filter.dept = deptKey;
   const chart = await Chart.findOne(filter).select(select).lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
-  const allocation = await Allocation.findOne({ student: student._id, dept: chart.dept }).select('start end').lean();
-  if (!allocation || chart.position < allocation.start || chart.position > allocation.end) {
+  const allocation = await Allocation.findOne({ student: student._id, dept: chart.dept }).select('start end level').lean();
+  // By position, or (a level allocation) the chart's place among that difficulty's charts.
+  if (!(await inAllocation(allocation, chart))) {
     throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
   }
   return chart;
@@ -165,7 +167,7 @@ const transferChart = async (student, deptKey, chartId, { queue, reason, comment
 
 // A physician query: the chart is on hold until an admin answers it (Physician Queries page).
 const sendQuery = async (student, deptKey, chartId, { to, indicators = '', question, options = [] }) => {
-  const chart = await findChart(student, deptKey, chartId, '_id dept deptName position');
+  const chart = await findChart(student, deptKey, chartId, '_id dept deptName position difficulty');
   const existing = await ChartWork.findOne({ student: student._id, chart: chartId }).select('queries').lean();
   if (existing && existing.queries.length >= WORK_LIMITS.queries) throw new ApiError(httpStatus.BAD_REQUEST, 'Too many queries on this chart');
   const query = { to, indicators, question, options, sentAt: new Date(), answer: '', answeredAt: null };
@@ -175,7 +177,7 @@ const sendQuery = async (student, deptKey, chartId, { to, indicators = '', quest
 
 // Denial: accepting the charge correction opens a pending session. One number per student and chart.
 const openSession = async (student, deptKey, chartId) => {
-  const chart = await findChart(student, deptKey, chartId, '_id dept deptName position workType');
+  const chart = await findChart(student, deptKey, chartId, '_id dept deptName position difficulty workType');
   if (chart.workType !== WORK_TYPES.DENIAL) throw new ApiError(httpStatus.BAD_REQUEST, 'Only denials have a charge-correction session');
   const existing = await ChartWork.findOne({ student: student._id, chart: chartId }).select('session').lean();
   if (existing && existing.session) return toClientWork(await ChartWork.findOne({ student: student._id, chart: chartId }).lean());

@@ -10,6 +10,7 @@ import { DEPARTMENT_ALLOCATIONS } from '../../../services/endpoints.js';
 // GET /admin/departments/:dept/allocations ({ department, summary, results: [{ student, allocation, overlaps }] }).
 // Edits are kept across pages; Save sends only the changed rows (onSave = AdminContext.allocateDept). ----
 
+const ALL = 'all';
 const inp = { width: 60, padding: '7px 8px', border: '1px solid var(--line)', borderRadius: 7, fontSize: 13, textAlign: 'center' };
 
 export function DeptAllocateForm({ deptKey, onSave, onClose }) {
@@ -21,25 +22,30 @@ export function DeptAllocateForm({ deptKey, onSave, onClose }) {
 
   const dept = list.data && list.data.department;
   const pool = dept ? dept.pool : 0;
+  const levels = (list.data && list.data.levels) || []; // [{ key, label }]: 'all' + the difficulties
+  // Charts a range of this level counts in (the department's charts of that difficulty).
+  const poolOf = (level) => (dept && dept.pools ? dept.pools[level] || 0 : pool);
+  const levelName = (key) => (levels.find((l) => l.key === key) || {}).label || key;
 
   const rowValue = (row) => {
     const e = edits[row.student.id];
     if (e) return e;
     const a = row.allocation;
-    return { from: a ? String(a.start) : '', to: a ? String(a.end) : '' };
+    return { from: a ? String(a.start) : '', to: a ? String(a.end) : '', level: (a && a.level) || ALL };
   };
-  const setF = (row, f, v) =>
+  const edit = (row, f, v) =>
     setEdits((x) => {
       const cur = x[row.student.id] || { ...rowValue(row), original: row.allocation, name: row.student.name };
-      return { ...x, [row.student.id]: { ...cur, [f]: v.replace(/[^0-9]/g, '') } };
+      return { ...x, [row.student.id]: { ...cur, [f]: v } };
     });
+  const setF = (row, f, v) => edit(row, f, v.replace(/[^0-9]/g, ''));
 
   // Valid range, null for blank (no access), or 'invalid'.
-  const parse = ({ from, to }) => {
+  const parse = ({ from, to, level }) => {
     if (from === '' && to === '') return null;
     const f = parseInt(from, 10),
       t = parseInt(to, 10);
-    return f >= 1 && t >= f && t <= pool ? { start: f, end: t } : 'invalid';
+    return f >= 1 && t >= f && t <= poolOf(level) ? { start: f, end: t, level } : 'invalid';
   };
 
   const changes = Object.entries(edits)
@@ -47,7 +53,7 @@ export function DeptAllocateForm({ deptKey, onSave, onClose }) {
     .filter((c) => {
       if (c.range === 'invalid') return true;
       const o = c.original;
-      return c.range ? !o || o.start !== c.range.start || o.end !== c.range.end : !!o;
+      return c.range ? !o || o.start !== c.range.start || o.end !== c.range.end || (o.level || ALL) !== c.range.level : !!o;
     });
   const invalid = changes.filter((c) => c.range === 'invalid');
 
@@ -66,7 +72,9 @@ export function DeptAllocateForm({ deptKey, onSave, onClose }) {
         <div>
           <h2 style={{ fontSize: 17, fontWeight: 800, color: 'var(--navy)' }}>{dept ? dept.name : deptKey}</h2>
           <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3 }}>
-            {'Assign a chart RANGE from this department (pool 1–' + pool + ') to each student. Blank = no access.'}
+            {'Assign a chart RANGE from this department (pool 1–' +
+              pool +
+              ') to each student. Pick a level to count only that difficulty’s charts. Blank = no access.'}
           </p>
         </div>
       </div>
@@ -100,12 +108,32 @@ export function DeptAllocateForm({ deptKey, onSave, onClose }) {
                     {row.student.name}
                     <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', fontWeight: 500 }}>{row.student.studentId}</span>
                   </span>
+                  {levels.length > 0 && (
+                    <select
+                      aria-label={row.student.name + ' level'}
+                      className="ma-level"
+                      value={v.level}
+                      onChange={(ev) => edit(row, 'level', ev.target.value)}
+                    >
+                      {levels.map((l) => (
+                        <option key={l.key} value={l.key}>
+                          {l.label + ' (' + poolOf(l.key) + ')'}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <span style={{ fontSize: 11, color: 'var(--muted)' }}>From</span>
                   <input value={v.from} placeholder="1" onChange={(ev) => setF(row, 'from', ev.target.value)} style={{ ...inp, borderColor: bc }} />
                   <span style={{ fontSize: 11, color: 'var(--muted)' }}>To</span>
-                  <input value={v.to} placeholder={String(pool)} onChange={(ev) => setF(row, 'to', ev.target.value)} style={{ ...inp, borderColor: bc }} />
+                  <input value={v.to} placeholder={String(poolOf(v.level))} onChange={(ev) => setF(row, 'to', ev.target.value)} style={{ ...inp, borderColor: bc }} />
                 </div>
-                {bad && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4, color: 'var(--err)' }}>{'Enter From ≥ 1 and To between From and ' + pool}</div>}
+                {bad && (
+                  <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4, color: 'var(--err)' }}>
+                    {poolOf(v.level)
+                      ? 'Enter From ≥ 1 and To between From and ' + poolOf(v.level)
+                      : 'No ' + levelName(v.level).toLowerCase() + ' charts in this department'}
+                  </div>
+                )}
                 {showOverlaps && (
                   <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4, color: 'var(--tone-b45309)' }}>
                     {'⚠ overlaps ' + row.overlaps.map((o) => o.name + ' (' + o.from + '–' + o.to + ')').join(', ')}

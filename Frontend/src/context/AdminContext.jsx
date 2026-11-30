@@ -95,7 +95,11 @@ export function AdminProvider({ children }) {
       for (let i = 0; i < rows.length; i += BULK_CHUNK) {
         const allocations = rows
           .slice(i, i + BULK_CHUNK)
-          .map((r) => (r.range ? { userId: r.uid, start: r.range.start, end: r.range.end } : { userId: r.uid, start: null, end: null }));
+          .map((r) =>
+            r.range
+              ? { userId: r.uid, start: r.range.start, end: r.range.end, level: r.range.level }
+              : { userId: r.uid, start: null, end: null },
+          );
         await put(DEPARTMENT_ALLOCATIONS(deptKey), { allocations });
       }
       setNotice({ tone: 'ok', text: 'Saved ' + rows.length + ' allocation change' + (rows.length === 1 ? '' : 's') + '.' });

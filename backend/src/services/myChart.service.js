@@ -2,6 +2,8 @@ const { Allocation, Certificate, Chart, ChartResult, ChartWork, Department } = r
 const { CERT_THRESHOLD } = require('../config/certificates');
 const { QUEUE_TABS, WORK_STATUS, WORK_TYPES, WORK_TYPE_LIST } = require('../config/workQueue');
 const chartWorkService = require('./chartWork.service');
+const { allocationScope, countLevels, poolOf } = require('./allocation.service');
+const { ALL_LEVELS } = require('../config/allocations');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
@@ -17,13 +19,6 @@ const { withMediaUrls } = require('../utils/chartMedia');
 
 const average = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0);
 const notAllocated = () => new ApiError(httpStatus.NOT_FOUND, 'This department is not allocated to you');
-
-// The allocated range clamped to the department's pool (same as allocationService.rangeCount).
-const clampRange = (start, end, pool) => {
-  if (!pool) return null;
-  const from = Math.min(start, pool);
-  return { start: from, end: Math.max(from, Math.min(end, pool)) };
-};
 
 const statusOf = (assigned, worked) => (assigned > 0 && worked >= assigned ? 'complete' : worked ? 'active' : 'new');
 
@@ -51,26 +46,27 @@ const scoresWithPosition = (studentId, depts) =>
 
 // Every allocated, active department with charts, as a card with progress. Ordered like the admin list.
 const buildCards = async (student) => {
-  const allocations = await Allocation.find({ student: student._id }).select('dept start end').lean();
+  const allocations = await Allocation.find({ student: student._id }).select('dept start end level').lean();
   const keys = allocations.map((a) => a.dept);
   if (!keys.length) return [];
 
-  const [departments, pools, scores] = await Promise.all([
+  const [departments, levels, scores] = await Promise.all([
     Department.find({ _id: { $in: keys }, isActive: true }).select('name icon group elements order').lean(),
-    Chart.aggregate([{ $match: { dept: { $in: keys } } }, { $group: { _id: '$dept', n: { $sum: 1 } } }]),
+    countLevels(keys),
     scoresWithPosition(student._id, keys),
   ]);
-  const poolByDept = Object.fromEntries(pools.map((p) => [p._id, p.n]));
   const deptByKey = new Map(departments.map((d) => [d._id, d]));
+  // Each allocation's charts (by position, or the first N of a difficulty level).
+  const scoped = await Promise.all(
+    allocations.filter((a) => deptByKey.has(a.dept)).map(async (a) => ({ a, pool: poolOf(levels, a), scope: await allocationScope(a, poolOf(levels, a)) }))
+  );
 
-  return allocations
-    .filter((a) => deptByKey.has(a.dept) && poolByDept[a.dept] > 0)
-    .map((a) => {
+  return scoped
+    .filter(({ scope }) => scope)
+    .map(({ a, pool, scope }) => {
       const d = deptByKey.get(a.dept);
-      const pool = poolByDept[a.dept];
-      const range = clampRange(a.start, a.end, pool);
-      const assigned = range.end - range.start + 1;
-      const inRange = scores.filter((s) => s.dept === a.dept && s.position >= range.start && s.position <= range.end);
+      const { range, assigned, level } = scope;
+      const inRange = scores.filter((s) => s.dept === a.dept && scope.has({ _id: s.chart, position: s.position }));
       const worked = inRange.length;
       return {
         key: d._id,
@@ -81,6 +77,7 @@ const buildCards = async (student) => {
         order: d.order,
         pool,
         range,
+        level,
         assigned,
         worked,
         remaining: assigned - worked,
@@ -131,14 +128,18 @@ const getMyDepartments = async (student, { search, status = 'all', page = 1, lim
 };
 
 // The student's allocated range in one department, or 404.
+// scope = the charts it covers (allocationService.allocationScope); pool = charts of its level.
 const findMyRange = async (student, deptKey) => {
-  const [allocation, department, pool] = await Promise.all([
-    Allocation.findOne({ student: student._id, dept: deptKey }).select('start end').lean(),
+  const [allocation, department, levels] = await Promise.all([
+    Allocation.findOne({ student: student._id, dept: deptKey }).select('dept start end level').lean(),
     Department.findOne({ _id: deptKey, isActive: true }).select('name icon group elements').lean(),
-    Chart.countDocuments({ dept: deptKey }),
+    countLevels([deptKey]),
   ]);
-  if (!allocation || !department || !pool) throw notAllocated();
-  return { department, pool, range: clampRange(allocation.start, allocation.end, pool) };
+  if (!allocation || !department) throw notAllocated();
+  const pool = poolOf(levels, allocation);
+  const scope = await allocationScope(allocation, pool);
+  if (!scope) throw notAllocated();
+  return { department, pool, scope, range: scope.range };
 };
 
 // Where a chart sits in the student's queue: deferred, done (scored or transferred) or to do.
@@ -168,8 +169,8 @@ const queueColumns = (c) => {
 // student's own work (to do / deferred / completed), chips filter by work type, search covers the
 // chart ID, patient name and record header.
 const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', page = 1, limit = 10 } = {}) => {
-  const { department, pool, range } = await findMyRange(student, deptKey);
-  const inRange = { dept: deptKey, position: { $gte: range.start, $lte: range.end } };
+  const { department, pool, scope, range } = await findMyRange(student, deptKey);
+  const inRange = scope.match;
 
   const [rangeCharts, results, works] = await Promise.all([
     Chart.find(inRange).select('_id workType').lean(),
@@ -184,7 +185,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
   const typeCounts = WORK_TYPE_LIST.map((t) => ({ key: t, count: inTab.filter((c) => (c.workType || WORK_TYPES.CODE) === t).length }));
   const ids = inTab.filter((c) => type === 'all' || (c.workType || WORK_TYPES.CODE) === type).map((c) => c._id);
 
-  const match = { ...inRange, _id: { $in: ids } };
+  const match = { dept: deptKey, _id: { $in: ids } }; // ids are already inside the allocation
   if (search) {
     const term = escapeRegex(search);
     match.$or = [
@@ -206,12 +207,13 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
     Chart.countDocuments(match),
   ]);
   const scored = rangeCharts.filter((c) => scoreOf.has(c._id));
-  const assigned = range.end - range.start + 1;
+  const { assigned } = scope;
 
   return {
     department: { key: department._id, name: department.name, icon: department.icon, group: department.group, elements: department.elements, pool },
     summary: {
       range,
+      level: scope.level || ALL_LEVELS,
       assigned,
       worked: scored.length,
       avg: average(scored.map((c) => scoreOf.get(c._id).accuracy)),
@@ -255,8 +257,8 @@ const isInpatientDept = isInpatientElements;
 // One chart to work: documents, encounter, what arrived with it (review / denial), the student's
 // saved work and the option lists. Never the answer key. Only charts in the student's range.
 const getMyChart = async (student, deptKey, chartId) => {
-  const { department, range } = await findMyRange(student, deptKey);
-  const chart = await Chart.findOne({ _id: chartId, dept: deptKey, position: { $gte: range.start, $lte: range.end } })
+  const { department, scope } = await findMyRange(student, deptKey);
+  const chart = await Chart.findOne({ $and: [scope.match, { _id: chartId }] })
     .select('-answerKey -keyMeta -cdiResponse -createdAt -updatedAt -__v')
     .lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
@@ -265,8 +267,7 @@ const getMyChart = async (student, deptKey, chartId) => {
     ChartResult.findOne({ student: student._id, chart: chartId }).select('-_id -student').lean(),
     // Charts seeded before work types existed have no workType: they are "code".
     Chart.find({
-      dept: deptKey,
-      position: { $gte: range.start, $lte: range.end },
+      ...scope.match,
       workType: !chart.workType || chart.workType === WORK_TYPES.CODE ? { $in: [null, WORK_TYPES.CODE] } : chart.workType,
     })
       .select('_id')

@@ -6,7 +6,7 @@ const studentTarget = (student) => ({ type: 'student', id: student.uid, label: `
 const changedFields = (body) => Object.keys(body).filter((k) => body[k] !== undefined);
 const rangesText = (depts) =>
   Object.entries(depts)
-    .map(([k, r]) => (r && r.start != null ? `${k} ${r.start}–${r.end}` : `${k} removed`))
+    .map(([k, r]) => (r && r.start != null ? `${k} ${r.start}–${r.end}${r.level && r.level !== 'all' ? ' ' + r.level : ''}` : `${k} removed`))
     .join(', ');
 
 const createStudent = async (req, res) => {

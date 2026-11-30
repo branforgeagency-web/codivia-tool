@@ -19,6 +19,7 @@ router
   .post(validate(v.createUpload), c.createUpload); // status 'published' also adds it to the chart pool
 
 router.patch('/:uploadId/status', validate(v.setStatus), c.setStatus); // publish / back to draft
+router.patch('/:uploadId/difficulty', validate(v.setDifficulty), c.setDifficulty); // the list's level dropdown
 
 // One upload (the Edit form); edit it (a published one updates its chart too); delete it.
 router

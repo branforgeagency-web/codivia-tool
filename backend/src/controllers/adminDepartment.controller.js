@@ -23,8 +23,8 @@ const setAllocation = async (req, res) => {
   const out = await allocationService.setAllocation(req.params.deptKey, req.params.userId, req.body);
   await audit.record(req.user, 'allocation.set', {
     target: { type: 'student', id: req.params.userId, label: `${out.student.name} (${out.student.id})` },
-    summary: `${req.params.deptKey} charts ${req.body.start}–${req.body.end}`,
-    details: { dept: req.params.deptKey, start: req.body.start, end: req.body.end },
+    summary: `${req.params.deptKey} charts ${req.body.start}–${req.body.end}${req.body.level && req.body.level !== 'all' ? ' ' + req.body.level : ''}`,
+    details: { dept: req.params.deptKey, start: req.body.start, end: req.body.end, level: req.body.level },
   });
   res.status(httpStatus.OK).json(out);
 };
