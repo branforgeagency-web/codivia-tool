@@ -29,7 +29,7 @@ function Trend({ readings, marker, label }) {
         role="img"
         aria-label={`${label} over time. Exact readings are in the table below.`}
       >
-        <path d="M66 26V150H580" fill="none" stroke="#708095" />
+        <path d="M66 26V150H580" fill="none" stroke="#8a7262" />
         <text x="60" y={min === max ? 92 : 30} textAnchor="end">
           {max}
         </text>
@@ -59,11 +59,11 @@ function Trend({ readings, marker, label }) {
         <polyline
           points={points.map(({ time, value }) => `${x(time)},${y(value)}`).join(' ')}
           fill="none"
-          stroke="#2469a0"
+          stroke="#d2692a"
           strokeWidth="2"
         />
         {points.map(({ time, value, date }, index) => (
-          <circle key={index} cx={x(time)} cy={y(value)} r="4" fill="#2469a0">
+          <circle key={index} cx={x(time)} cy={y(value)} r="4" fill="#d2692a">
             <title>{`${date} · ${value}`}</title>
           </circle>
         ))}

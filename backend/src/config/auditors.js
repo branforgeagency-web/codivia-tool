@@ -129,6 +129,7 @@ const AUDIT_RULES = Object.freeze({
 const AUDIT_LIMITS_CFG = Object.freeze({
   search: 100,
   defaultLimit: 10,
+  dashboardLimit: 5, // rows per page in the dashboard lists (Next to audit, Recently audited)
   maxLimit: 100,
   findings: 50,
   findingComment: 1000,

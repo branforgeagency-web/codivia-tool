@@ -1,6 +1,106 @@
 import React from 'react';
 import { loadB64Json, loadFdaNdc } from '../../services/codeDb.js';
 import { useSession } from '../../context/SessionContext.jsx';
+import { useReference } from '../../hooks/useReference.js';
+
+// The substance search (Table of Drugs and Chemicals) is hidden for now; the page shows only the
+// Drugs A to Z banner. Set to true to bring the search back (its code is kept below).
+const SHOW_SUBSTANCE_SEARCH = false;
+
+// Banner to an outside drug encyclopedia, opened in a new tab. Link, wording, feature cards and
+// coder tips come from GET /reference/work-queue (externalLinks.drugsAZ, backend config/externalLinks.js).
+function DrugsAzBanner() {
+  const { ref } = useReference();
+  const link = ref && ref.externalLinks && ref.externalLinks.drugsAZ;
+  if (!link) return null;
+  const out = { href: link.url, target: '_blank', rel: 'noopener noreferrer' };
+  return (
+    <section className="dr-banner" aria-label={link.title}>
+      <a className="dr-banner-top" {...out} aria-label={`${link.title} on ${link.source} (opens in a new tab)`}>
+        <i className="bi bi-capsule dr-banner-icon" aria-hidden="true" />
+        <span className="dr-banner-body">
+          <small>{link.source}</small>
+          <b>{link.title}</b>
+          <span>{link.text}</span>
+        </span>
+        <span className="dr-banner-cta">
+          {link.action} <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+        </span>
+      </a>
+      {(link.features || []).length > 0 && (
+        <div className="dr-banner-sec">
+          <h3>What you’ll find on a drug page</h3>
+          <ul className="dr-banner-feats">
+            {link.features.map((f) => (
+              <li key={f.title}>
+                <i className={'bi ' + f.icon} aria-hidden="true" />
+                <b>{f.title}</b>
+                <span>{f.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(link.tips || []).length > 0 && (
+        <div className="dr-banner-sec">
+          <h3>How a coder uses it</h3>
+          <ol className="dr-banner-tips">
+            {link.tips.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {link.about && (
+        <div className="dr-banner-sec dr-banner-about">
+          <h3>{link.about.title}</h3>
+          {link.about.mission && (
+            <blockquote className="dr-banner-quote">
+              “{link.about.mission}”<cite>Drugs.com mission statement</cite>
+            </blockquote>
+          )}
+          <p>{link.about.text}</p>
+          {(link.about.stats || []).length > 0 && (
+            <ul className="dr-banner-stats">
+              {link.about.stats.map((s) => (
+                <li key={s.value}>
+                  <b>{s.value}</b>
+                  <span>{s.label}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {link.about.sourcesTitle && <h4 className="dr-banner-h4">{link.about.sourcesTitle}</h4>}
+          {(link.about.sources || []).length > 0 && (
+            <ul className="dr-banner-sources">
+              {link.about.sources.map((s) => (
+                <li key={s.name}>
+                  <b>{s.name}</b>
+                  <span>{s.role}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(link.about.facts || []).length > 0 && (
+            <ul className="dr-banner-facts">
+              {link.about.facts.map((f) => (
+                <li key={f}>
+                  <i className="bi bi-check-circle-fill" aria-hidden="true" /> {f}
+                </li>
+              ))}
+            </ul>
+          )}
+          {link.about.url && (
+            <a className="dr-banner-more" href={link.about.url} target="_blank" rel="noopener noreferrer">
+              {link.about.action} <i className="bi bi-arrow-up-right" aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      )}
+      {link.note && <p className="dr-banner-note">{link.note}</p>}
+    </section>
+  );
+}
 
 // ---- Drug Reference: substance -> how it is coded ------------------------
 // Built from the CMS Table of Drugs and Chemicals plus HCPCS J codes.
@@ -14,6 +114,7 @@ export function DrugReference({ codeDB, dbStatus }) {
   const [NDC, setNDC] = React.useState(window.FDA_NDC || null);
 
   React.useEffect(() => {
+    if (!SHOW_SUBSTANCE_SEARCH) return undefined; // don't download the drug table while it is hidden
     if (window.ICD_DRUG) {
       setTBL(window.ICD_DRUG);
       return;
@@ -449,6 +550,9 @@ export function DrugReference({ codeDB, dbStatus }) {
           poisoning column fits the documented intent, and the HCPCS code for the product.
         </p>
       </div>
+      <DrugsAzBanner />
+      {SHOW_SUBSTANCE_SEARCH && (
+      <>
       <div style={{ position: 'relative', marginBottom: 12 }}>
         <input
           value={q}
@@ -597,6 +701,8 @@ export function DrugReference({ codeDB, dbStatus }) {
         <b>ndctext.zip</b>
         {' from accessdata.fda.gov and it will appear against every substance.'}
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -147,7 +147,7 @@ export default function AuditQueue() {
             page={list.page}
             pageSize={(data && data.limit) || 10}
             onPageChange={list.setPage}
-            pageSizeOptions={[10]}
+            pageSizeOptions={[(data && data.limit) || 10]}
             onRowClick={(r) => navigate(auditReviewPath(r.student.uid, r.chart))}
             emptyMessage={status === 'pending' ? 'Nothing to audit here — all caught up.' : 'No charts match these filters.'}
           />

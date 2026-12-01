@@ -1,7 +1,7 @@
 /* CODIVIA — coding workspace (scoped to .wsx). Ported from prototypes/coder-phase1.html. */
 .wsx{
   --w-brand:var(--teal,#F26722); --w-brand-d:var(--teal-d,#C4501A); --w-brand-lt:#FFF1E7; --w-brand-ln:#F8CDAF;
-  --w-navy:var(--navy,#0f2f56); --w-navy2:#16406f; --w-navy-lt:#EAF2FB; --w-navy-ln:#C9DCF1; --w-navy-mut:#BED3EC;
+  --w-navy:#a9521f; --w-navy2:#d2692a; --w-navy-lt:#fdeee2; --w-navy-ln:#f0c39e; --w-navy-mut:#f3cfb0;
   --w-ink:#1A1A1A; --w-muted:#6E6A64; --w-line:#E6E3DE; --w-line2:#F1EFEB; --w-bg:#F4F3F0;
   --w-ok:#0B7A55; --w-ok-lt:#E4F5EE; --w-warn:#9A6200; --w-warn-lt:#FFF5DC; --w-warn-ln:#F2D489; --w-err:#B42318; --w-err-lt:#FDECEA; --w-err-ln:#F4B9B2;
   --w-ev:#FFE9A8; --w-mono:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; --w-r:10px;
@@ -47,7 +47,7 @@
 .wsx .ibtn.x:hover{background:var(--w-err-lt);color:var(--w-err)}
 .wsx .chipf{border:1px solid var(--w-line);background:#fff;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:700}
 .wsx .chipf.on{background:var(--w-ink);color:#fff;border-color:var(--w-ink)}
-.wsx-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#141210;color:#fff;padding:11px 18px;border-radius:10px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:300;max-width:90vw}
+.wsx-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#3b2a1f;color:#fff;padding:11px 18px;border-radius:10px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:300;max-width:90vw}
 
 /* work bar + banner */
 .wsx-bar{display:flex;align-items:center;gap:10px;padding:9px 20px;background:#fff;border-bottom:1px solid var(--w-line);flex-wrap:wrap}
@@ -129,11 +129,11 @@
 .wsx-doc p{margin:0 0 8px;white-space:pre-wrap}
 .wsx-doc mark.ev{background:var(--w-ev);border-bottom:2px solid #E5B900;padding:0 1px;cursor:pointer;color:inherit}
 .wsx-doc mark.ev.flash{outline:3px solid var(--w-brand)}
-.wsx-doc mark.find{background:#C7E0FF;color:inherit}
-.wsx-selpop{position:fixed;z-index:250;background:#141210;color:#fff;border-radius:10px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.3);width:320px;max-height:60vh;overflow:auto}
+.wsx-doc mark.find{background:#fbdcc4;color:inherit}
+.wsx-selpop{position:fixed;z-index:250;background:#3b2a1f;color:#fff;border-radius:10px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.3);width:320px;max-height:60vh;overflow:auto}
 .wsx-selpop .h{font-size:12px;color:#A9A39B;padding:3px 6px 6px}
 .wsx-selpop button{display:block;width:100%;text-align:left;background:none;border:0;color:#fff;padding:6px 8px;border-radius:6px;font-size:13px}
-.wsx-selpop button:hover{background:#2a2521}
+.wsx-selpop button:hover{background:#5a3e2c}
 .wsx-selpop .code{color:#FFB48A}
 /* documents list: chart documents, then categories that open a record list in the right box */
 .wsx-docsep{height:1px;background:var(--w-line);margin:8px 4px 10px}
@@ -248,7 +248,7 @@
 .wsx-lvls{display:grid;gap:8px}
 .wsx-lv{border:1px solid var(--w-navy-ln);background:var(--w-navy-lt);color:var(--w-navy);border-radius:9px;padding:8px 5px;text-align:center}
 .wsx-lv .code{display:block;font-size:15px}
-.wsx-lv small{display:block;font-size:12px;color:#4f6c8e;margin-top:2px;font-weight:600}
+.wsx-lv small{display:block;font-size:12px;color:#8a5a3a;margin-top:2px;font-weight:600}
 .wsx-lv.on{background:var(--w-navy);border-color:var(--w-navy);color:#fff}
 .wsx-lv.on small{color:var(--w-navy-mut)}
 .wsx-los{display:grid;grid-template-columns:auto 1fr;gap:11px 16px;align-items:center}
@@ -265,7 +265,7 @@ table.wsx-lines{width:100%;border-collapse:separate;border-spacing:0}
 .wsx-mod.f{background:var(--w-brand-lt);border-color:var(--w-brand-ln);color:var(--w-brand-d)}
 .wsx-units{width:58px;height:32px;border:1px solid var(--w-line);border-radius:7px;text-align:center;font-size:14px;padding:0}
 .wsx-ptrs{display:flex;gap:4px;flex-wrap:wrap}
-.wsx-pc{width:28px;height:28px;border-radius:8px;border:1px solid var(--w-navy-ln);background:#fff;color:#5d7ea5;font-weight:800;font-size:13px;padding:0}
+.wsx-pc{width:28px;height:28px;border-radius:8px;border:1px solid var(--w-navy-ln);background:#fff;color:#b0531c;font-weight:800;font-size:13px;padding:0}
 .wsx-pc.on{background:var(--w-navy);border-color:var(--w-navy);color:#fff}
 .wsx .chg{background:#FFF1C9;border-radius:4px;padding:0 4px}
 .wsx .del{text-decoration:line-through;color:var(--w-err)}
@@ -301,7 +301,7 @@ table.wsx-simple{width:100%;border-collapse:collapse;font-size:14px}
 .wsx-act .t{color:var(--w-muted);font-size:12px}
 .wsx-q{margin:10px 13px;padding:10px 12px;border-radius:10px;background:var(--w-warn-lt);border:1px solid var(--w-warn-ln);font-size:13px}
 .wsx-q.ans{background:var(--w-ok-lt);border-color:#a6dcc5}
-.wsx-payer{margin:12px 14px;padding:12px;border-radius:10px;background:var(--w-navy-lt);font-size:13.5px;line-height:1.5;color:#1d3f66}
+.wsx-payer{margin:12px 14px;padding:12px;border-radius:10px;background:var(--w-navy-lt);font-size:13.5px;line-height:1.5;color:#5a3418}
 .wsx-payer b{display:block;margin-bottom:3px}
 
 /* denial */

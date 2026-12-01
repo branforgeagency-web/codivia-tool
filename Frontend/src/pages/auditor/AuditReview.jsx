@@ -100,10 +100,10 @@ function Worksheet({ sections, states, reviewed, findings, findingLabel, onAgree
                         </span>
                       ) : (
                         <>
-                          <button type="button" className={'au-mini' + (agreed ? ' on' : '')} onClick={() => onAgree(i.key)} aria-pressed={agreed}>
+                          <button type="button" className={'au-act' + (agreed ? ' on' : '')} onClick={() => onAgree(i.key)} aria-pressed={agreed}>
                             <i className="bi bi-check-lg" aria-hidden="true" /> Agree
                           </button>
-                          <button type="button" className="au-mini flag" onClick={() => onFlag(s, i)}>
+                          <button type="button" className="au-act flag" onClick={() => onFlag(s, i)}>
                             <i className="bi bi-flag" aria-hidden="true" /> Flag
                           </button>
                         </>

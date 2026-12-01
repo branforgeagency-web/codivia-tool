@@ -145,7 +145,7 @@ export const CR_TABS = [
   {
     key: 'rad',
     label: 'Rad',
-    color: '#2a5ea8',
+    color: '#c05c22',
     cols: [
       ['when', 'Ordered Date'],
       ['examEnd', 'End Exam Date'],
@@ -169,7 +169,7 @@ export const CR_TABS = [
   {
     key: 'meds',
     label: 'Meds',
-    color: '#1f2f6b',
+    color: '#8a4318',
     cols: [
       ['when', 'Start'],
       ['desc', 'Medication'],

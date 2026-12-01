@@ -100,6 +100,7 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 | Progress / certificates / resume | `myProgress.*`, `certificate.*`, `resume.*` · FE `pages/student/Progress.jsx`, `CertificatePage.jsx`, `resume/` |
 | Audit log | BE `audit.*`, `utils/auditDiff.js`, `config/auditLog.js` · FE `pages/admin/AuditLog.jsx` |
 | Media (S3) | BE `media.*`, `middlewares/uploadMedia.js`, folders in `config/media.js` (`charts` = chart files, `chartMedia` = scans / photos shown to students) · FE `services/media.service.js` (`MEDIA_FOLDERS` client check) · URL added on read: `utils/chartMedia.js` |
+| Outside website links (Drug Reference → Drugs.com A–Z banner) | BE `config/externalLinks.js` → sent as `externalLinks` with `GET /reference/work-queue` · FE `DrugsAzBanner` in `pages/student/DrugReference.jsx`, styles `.dr-banner` (end of `refinements.css`) |
 | Navigation / sidebar | FE `config/navigation.js`, `components/layout/Sidebar.jsx` |
 
 ## 6. Domain rules already decided (don't re-ask, don't undo)
@@ -107,7 +108,7 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 - Workspace must feel like **Epic charge review + denial flow**. The reference PDF contains PHI — never
   copy patient data from it. The EHR shell follows Epic's layout and workflow closely but never uses
   Epic's name, logo or icons (trade dress); evidence linking was removed from the Documents panel.
-- Workspace (EHR shell) colours are **mild orange** (2026-11-30), set by the `--w-*` / `--e-*` variables at the top of `ehr/ehr.css`; per-tab colour lines (Rad, ED …) stay as they are.
+- Workspace (EHR shell) colours are **mild orange** (2026-11-30), set by the `--w-*` / `--e-*` variables at the top of `ehr/ehr.css`, which also warms the app theme's text / line / background variables (`--navy`, `--ink`, `--muted`, `--line`, `--bg`) inside the workspace. No blue or slate colours in the workspace (2026-12-01): Rad / Meds tab lines are orange too; other tab colour lines (ED red, Labs green …) stay.
 - Work types: `code`, `review` (charge review), `denial`, `drg` (DRG validation).
 - Coding steps order (OP / professional): **E/M → CPT → HCPCS → ICD-10-CM → Modifiers & Dx link**
   (E/M first, user's choice). E/M step on **every chart with charge lines** (2026-11-30, all departments; students tick "None at this visit"); not on IP facility charts (no CPT lines).

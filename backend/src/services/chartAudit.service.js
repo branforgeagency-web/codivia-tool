@@ -347,7 +347,7 @@ const getMeta = () => ({
   itemStates: AUDIT_ITEM_STATES,
   rules: AUDIT_RULES,
   priorityBelow: AUDIT_PRIORITY_BELOW,
-  limits: { findings: AUDIT_LIMITS.findings, findingComment: AUDIT_LIMITS.findingComment, feedback: AUDIT_LIMITS.feedback, code: AUDIT_LIMITS.code },
+  limits: { pageSize: AUDIT_LIMITS.defaultLimit, dashboardPageSize: AUDIT_LIMITS.dashboardLimit, findings: AUDIT_LIMITS.findings, findingComment: AUDIT_LIMITS.findingComment, feedback: AUDIT_LIMITS.feedback, code: AUDIT_LIMITS.code },
 });
 
 module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit };

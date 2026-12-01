@@ -1,12 +1,16 @@
 /* CODIVIA platform — auditor dashboard (route: /auditor/dashboard).
    Reconnected 2026-11-26 when the auditor role came back: tiles from GET /audits/summary, the
-   priority charts waiting for audit and the latest completed audits (GET /audits/queue).
-   Styles: .ad-* / .au-* in refinements.css */
+   charts waiting for audit and the latest completed audits (GET /audits/queue, server-paged; rows
+   per page from GET /audits/meta limits.dashboardPageSize).
+   Styles: .ad-* / .au-* in auditor.css */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
+import { Pagination } from '../../components/ui/Pagination.jsx';
 import { StatTile, StatTiles } from '../../components/ui/StatTile.jsx';
 import { useSession } from '../../context/SessionContext.jsx';
+import { useApiList } from '../../hooks/useApiList.js';
+import { useAuditMeta } from '../../hooks/useAuditMeta.js';
 import { PATHS, auditReviewPath } from '../../routes/paths.js';
 import { get } from '../../services/apiHelper.js';
 import { AUDIT_QUEUE, AUDIT_SUMMARY } from '../../services/endpoints.js';
@@ -19,21 +23,25 @@ const ICON = {
   scale: 'M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0L5 7zM19 7l-3 7a4 4 0 0 0 6 0l-3-7z',
 };
 
-function MiniList({ title, rows, empty, more }) {
+// One dashboard list: a page of the audit queue in one status, with its own pager.
+function MiniList({ title, status, limit, empty, more }) {
   const navigate = useNavigate();
+  const list = useApiList(AUDIT_QUEUE, { params: { status }, limit });
   return (
     <section className="card au-mini">
       <header>
         <h3>{title}</h3>
         {more}
       </header>
-      {!rows ? (
+      {list.error ? (
+        <p className="au-err">{list.error}</p>
+      ) : list.loading && !list.data ? (
         <PageLoader variant="inline" label="Loading" />
-      ) : !rows.length ? (
+      ) : !list.results.length ? (
         <p className="sc-none">{empty}</p>
       ) : (
-        <ul>
-          {rows.map((r) => (
+        <ul className={list.loading ? 'is-loading' : ''}>
+          {list.results.map((r) => (
             <li key={r.student.uid + r.chart}>
               <button type="button" onClick={() => navigate(auditReviewPath(r.student.uid, r.chart))}>
                 <span className="au-who">
@@ -50,26 +58,21 @@ function MiniList({ title, rows, empty, more }) {
           ))}
         </ul>
       )}
+      <Pagination {...list.pagerProps} itemLabel="charts" showFirstLast={false} className="au-mini-pager" />
     </section>
   );
 }
 
 export default function AuditStation() {
   const { session } = useSession();
+  const meta = useAuditMeta();
   const [summary, setSummary] = useState(null);
-  const [priority, setPriority] = useState(null);
-  const [recent, setRecent] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const fail = (e) => setError(e.message || 'Could not load the dashboard');
-    get(AUDIT_SUMMARY).then(setSummary).catch(fail);
-    get(AUDIT_QUEUE, { params: { status: 'pending', limit: 6 } })
-      .then((r) => setPriority(r.results))
-      .catch(fail);
-    get(AUDIT_QUEUE, { params: { status: 'completed', limit: 6 } })
-      .then((r) => setRecent(r.results))
-      .catch(fail);
+    get(AUDIT_SUMMARY)
+      .then(setSummary)
+      .catch((e) => setError(e.message || 'Could not load the dashboard'));
   }, []);
 
   const s = summary || { students: 0, departments: 0, pending: 0, draft: 0, completed: 0, priority: 0, agreementRate: null, priorityBelow: null };
@@ -97,17 +100,21 @@ export default function AuditStation() {
           <h3>No students assigned yet</h3>
           <p>An administrator assigns students to you per department. Their submitted charts then appear in your Audit Queue.</p>
         </div>
+      ) : !meta ? (
+        <PageLoader variant="inline" label="Loading" />
       ) : (
         <div className="au-dash">
           <MiniList
             title="Next to audit"
-            rows={priority}
+            status="pending"
+            limit={meta.limits.dashboardPageSize}
             empty="Nothing waiting — every submitted chart is audited."
             more={<Link to={PATHS.auditorQueue}>Open queue →</Link>}
           />
           <MiniList
             title="Recently audited"
-            rows={recent}
+            status="completed"
+            limit={meta.limits.dashboardPageSize}
             empty="You haven't completed an audit yet."
             more={<Link to={PATHS.auditorQueue + '?status=completed'}>All audited →</Link>}
           />
