@@ -2169,7 +2169,8 @@ body.ehr-resizing-y * {
 }
 .ehr-cr-body.split {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 10px var(--prev-w, 62%);
+  /* the remembered width never squeezes the list below 220px on a narrow panel */
+  grid-template-columns: minmax(220px, 1fr) 10px minmax(0, min(var(--prev-w, 62%), calc(100% - 230px)));
 }
 .ehr-cr-body.split .ehr-preview {
   border-top: 0;
