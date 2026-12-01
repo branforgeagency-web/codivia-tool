@@ -186,7 +186,8 @@ export function NotesActivity({
             {tool('bi-share', 'Route', onRoute)}
             {tool('bi-flag', 'Flag For Chart Correction')}
             {tool('bi-tag', 'Tag')}
-            {open &&
+            {onUseCodes &&
+              open &&
               open.prev &&
               (open.prev.codes || []).length > 0 &&
               tool('bi-box-arrow-in-down', 'Use Codes', () => onUseCodes(open.prev))}

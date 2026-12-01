@@ -96,7 +96,40 @@
 .au-done { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .au-patient { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 12.5px; }
 .au-patient b { color: var(--muted); font-size: 10.5px; letter-spacing: 0.05em; margin-right: 4px; }
-.au-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.au-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .au-split { grid-template-columns: 1fr; } }
+/* Left: the student's chart in the EHR screens (read-only), scrolling on its own. */
+.au-ehr.card { position: sticky; top: 8px; height: calc(100vh - 120px); min-height: 480px; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.au-ehr .ehr-acttabs { flex: none; overflow-x: auto; }
+.au-ehr-stage { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.au-ehr-stage > * { flex: 1; min-height: 0; }
+/* Worksheet rows */
+.au-cmp h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.au-count { margin-left: auto; font-size: 11px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--acc-mid); }
+.au-count.ok { color: var(--acc-hi); }
+.au-tag { padding: 1px 8px; border-radius: 999px; background: #eef3ff; color: #24407f; font-size: 10.5px; text-transform: none; letter-spacing: 0; }
+.au-cmp tr.st-diff td { background: #fffaf0; }
+.au-cmp tr.done td { opacity: 0.78; }
+.au-cmp tr.done td.au-acts { opacity: 1; }
+.au-lbl { font-weight: 700; color: var(--muted); }
+.au-txt { display: block; white-space: pre-wrap; }
+.au-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.au-pill.ok { background: #e8f6ee; color: var(--acc-hi); }
+.au-pill.warn { background: #fff3dd; color: #8a5a00; }
+.au-pill.bad { background: #fdecea; color: var(--acc-lo); }
+.au-pill.info { background: #eef3ff; color: #24407f; }
+.au-acts { white-space: nowrap; }
+.au-mini { display: inline-flex; align-items: center; gap: 3px; margin: 0 4px 4px 0; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 11.5px; font-weight: 650; cursor: pointer; }
+.au-mini.on { border-color: var(--acc-hi); background: #e8f6ee; color: var(--acc-hi); }
+.au-mini.flag:hover { border-color: var(--acc-lo); color: var(--acc-lo); }
+.au-bulk { margin-top: 6px; font-size: 12px; }
+.au-progress { position: relative; height: 22px; margin-bottom: 8px; border-radius: 6px; background: #f3efe9; overflow: hidden; }
+.au-progress span { position: absolute; inset: 0 auto 0 0; background: #ffe2b8; transition: width 0.2s; }
+.au-progress.ok span { background: #cdeedb; }
+.au-progress b { position: relative; display: block; padding: 3px 8px; font-size: 12px; }
+.au-item { grid-column: 1 / -1; font-weight: 700; color: var(--muted); }
+.au-log { margin: 2px 0; font-size: 12.5px; }
+.au-log small { color: var(--muted); margin-right: 6px; }
 .au-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .au-side .card, .au-docs { padding: 14px 16px; }
 .au-side h3 { margin: 0 0 10px; font-size: 15px; }

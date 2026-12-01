@@ -108,7 +108,7 @@ export function PreviewPane({
           />
         )}
         <div className="sp" />
-        {!visit && row.prev && (row.prev.codes || []).length > 0 && (
+        {onUseCodes && !visit && row.prev && (row.prev.codes || []).length > 0 && (
           <button type="button" className="ehr-btn" onClick={() => onUseCodes(row.prev)}>
             <i className="bi bi-box-arrow-in-down" /> Use these codes
           </button>

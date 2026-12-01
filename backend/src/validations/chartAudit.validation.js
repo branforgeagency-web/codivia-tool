@@ -42,10 +42,12 @@ const saveAudit = {
           code: Joi.string().trim().uppercase().max(L.code).allow(''),
           type: Joi.string().valid(...FINDING_TYPE_KEYS).required(),
           comment: Joi.string().trim().max(L.findingComment).allow(''),
+          item: Joi.string().max(L.item).allow(''),
         })
       )
       .max(L.findings)
       .default([]),
+    reviewed: Joi.array().items(Joi.string().max(L.item)).unique().max(L.items).default([]),
     feedback: Joi.string().trim().max(L.feedback).allow('').default(''),
     complete: Joi.boolean().default(false),
   }),

@@ -9,6 +9,7 @@ const findingSchema = new mongoose.Schema(
     code: { type: String, default: '' }, // the code the finding is about (blank = whole chart)
     type: { type: String, enum: FINDING_TYPE_KEYS, required: true },
     comment: { type: String, default: '' },
+    item: { type: String, default: '' }, // the worksheet row it is about (utils/auditItems.js key)
   },
   { _id: false }
 );
@@ -28,6 +29,7 @@ const chartAuditSchema = new mongoose.Schema(
     autoAccuracy: { type: Number, min: 0, max: 100, required: true },
     finalAccuracy: { type: Number, min: 0, max: 100, default: undefined },
     findings: { type: [findingSchema], default: [] },
+    reviewed: { type: [String], default: [] }, // worksheet rows the auditor marked Agree
     feedback: { type: String, default: '' },
     completedAt: { type: Date, default: null },
   },

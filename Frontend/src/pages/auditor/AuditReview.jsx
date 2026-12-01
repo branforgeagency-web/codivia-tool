@@ -1,10 +1,14 @@
 /* CODIVIA platform — auditor: audit one student's submitted chart (route: /auditor/review/:studentId/:chartId).
-   Left: the chart's documents (read-only). Right: the student's codes next to the answer key, the
-   automatic grading checklist, the student's queries / comments, and the audit form (findings,
-   verdict — agree with the auto-score or adjust it — and feedback to the student).
-     GET /audits/:studentId/:chartId   chart (with answer key) + submission + checks + audit so far
-     PUT /audits/:studentId/:chartId   { resultAt, verdict, finalAccuracy, findings, feedback, complete }
-   Completing sets the student's official score. Styles: .au-* in refinements.css */
+   Left: the chart, read-only, in the same EHR screens the student coded from (AuditChart.jsx).
+   Right: the worksheet — everything the student did, step by step in workspace order (E/M → CPT →
+   HCPCS → ICD-10-CM → Modifiers & Dx link; inpatient facility: ICD-10-CM → PCS → Abstract → MS-DRG),
+   next to the answer key. Every row is marked Agree or flagged with a finding; the audit can be
+   completed only when no row is left. Then the grading checklist, the student's queries, comments
+   and activity, and the audit form (findings, verdict, feedback).
+     GET /audits/:studentId/:chartId   chart (with answer key) + worksheet `sections` + checks + audit so far
+     PUT /audits/:studentId/:chartId   { resultAt, verdict, finalAccuracy, findings, reviewed, feedback, complete }
+   Worksheet rows, states and rules come from the server (utils/auditItems.js, GET /audits/meta).
+   Styles: .au-* in styles/auditor.css */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
@@ -14,8 +18,8 @@ import { AUDIT, AUDIT_QUEUE } from '../../services/endpoints.js';
 import { accTone } from '../../utils/progress.js';
 import { useAuditMeta } from '../../hooks/useAuditMeta.js';
 import { StatusBadge, fmtDate, useWorkTypeLabel } from './auditUi.jsx';
+import { AuditChart } from './AuditChart.jsx';
 
-const norm = (s) => String(s || '').toUpperCase().replace(/[\s.]/g, '');
 // "visitType" -> "Visit type", "mrn" -> "MRN" (short keys are acronyms).
 const fieldLabel = (k) => (k.length <= 3 ? k.toUpperCase() : k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()));
 const fmtTime = (sec) => {
@@ -24,199 +28,110 @@ const fmtTime = (sec) => {
   const m = Math.round((s % 3600) / 60);
   return h ? `${h}h ${m}m` : `${m}m`;
 };
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Short name of a worksheet row, for its finding: "E/M level · 99213".
+const itemName = (section, item) => [section.label, (item.student || item.answer || {}).code || (item.student || item.answer || {}).label].filter(Boolean).join(' · ');
 
-// ---------- documents (read-only) ----------
-function DocumentViewer({ chart }) {
-  const docs = useMemo(() => {
-    const own = chart.documents && chart.documents.length ? chart.documents : [{ key: 'record', title: 'Medical record', sub: '', body: chart.record || '' }];
-    const prev = (chart.previousRecords || []).map((r, i) => ({ key: 'prev' + i, title: 'Previous: ' + (r.title || 'record'), sub: [r.dos, r.provider].filter(Boolean).join(' · '), body: r.body || '' }));
-    return [...own, ...prev];
-  }, [chart]);
-  const [active, setActive] = useState(0);
-  const [find, setFind] = useState('');
-  const doc = docs[active] || docs[0];
-  const re = find.trim().length > 1 ? new RegExp('(' + escapeRe(find.trim()) + ')', 'ig') : null;
-
-  return (
-    <section className="card au-docs">
-      <div className="au-doc-tabs" role="tablist" aria-label="Documents">
-        {docs.map((d, i) => (
-          <button key={d.key} type="button" role="tab" aria-selected={i === active} className={i === active ? 'on' : ''} onClick={() => setActive(i)}>
-            {d.title}
-          </button>
-        ))}
-      </div>
-      <div className="au-doc-find">
-        <i className="bi bi-search" aria-hidden="true" />
-        <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find in document…" aria-label="Find in document" />
-      </div>
-      {doc.sub && <p className="au-doc-sub">{doc.sub}</p>}
-      <div className="au-doc-body">
-        {String(doc.body || '')
-          .split('\n')
-          .map((line, i) => {
-            const heading = /^[A-Z][A-Z0-9 /&(),'-]{2,}:/.test(line.trim());
-            const parts = re ? line.split(re) : [line];
-            return (
-              <p key={i} className={heading ? 'h' : ''}>
-                {parts.map((p, j) => (re && j % 2 === 1 ? <mark key={j}>{p}</mark> : p))}
-                {!line && ' '}
-              </p>
-            );
-          })}
-      </div>
-    </section>
-  );
-}
-
-// ---------- student's codes vs the answer key ----------
-// One row per code: in both (ok), only the student's (extra), or only the key's (missed).
-function compareRows(studentRows, keyRows) {
-  const keyBy = new Map(keyRows.map((k) => [norm(k.code), k]));
-  const used = new Set();
-  const out = studentRows.map((s) => {
-    const k = keyBy.get(norm(s.code));
-    if (k) used.add(norm(k.code));
-    return { student: s, key: k || null, state: k ? 'ok' : 'extra' };
-  });
-  keyRows.filter((k) => !used.has(norm(k.code))).forEach((k) => out.push({ student: null, key: k, state: 'missed' }));
-  return out;
-}
-
-const STATE = { ok: ['✓', 'In key'], extra: ['✕', 'Not in key'], missed: ['!', 'Missed'] };
-
-function CompareTable({ title, rows, studentDetail, keyDetail }) {
-  if (!rows.length) return null;
-  return (
-    <div className="au-cmp">
-      <h4>{title}</h4>
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Student</th>
-            <th>Answer key</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className={'st-' + r.state}>
-              <td>{r.student ? i + 1 : ''}</td>
-              <td>
-                {r.student ? (
-                  <>
-                    <b className="as-mono">{r.student.code}</b>
-                    {studentDetail && <small>{studentDetail(r.student)}</small>}
-                  </>
-                ) : (
-                  <span className="muted">—</span>
-                )}
-              </td>
-              <td>
-                {r.key ? (
-                  <>
-                    <b className="as-mono">{r.key.code}</b> <span className="muted">{r.key.type}</span>
-                    <small>{r.key.desc}</small>
-                    {keyDetail && keyDetail(r.key) && <small>{keyDetail(r.key)}</small>}
-                    {r.key.why && <small className="au-why">{r.key.why}</small>}
-                  </>
-                ) : (
-                  <span className="muted">—</span>
-                )}
-              </td>
-              <td>
-                <span className={'au-st ' + r.state} title={STATE[r.state][1]}>
-                  {STATE[r.state][0]} {STATE[r.state][1]}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-// Details shown under a code: classification, POA, modifiers, units, diagnosis pointers — whatever the row has.
-const codeDetail = (r) =>
-  [
-    r.cls,
-    r.poa && 'POA ' + r.poa,
-    r.mods && r.mods.filter(Boolean).length ? 'Mod ' + r.mods.filter(Boolean).join(', ') : '',
-    r.units ? r.units + ' unit(s)' : '',
-    r.ptrs && r.ptrs.length ? 'Dx ' + r.ptrs.join(', ') : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-// One table per answer-key group from GET /audits/meta (keyGroups): group.types = answer-key row
-// types, group.field = where the submission holds those codes (a list, or a single value like drg).
-function CodeComparison({ chart, sub, groups }) {
-  const key = chart.answerKey || [];
-  const meta = chart.keyMeta || {};
-  const submitted = (field) => {
-    const v = field ? sub[field] : null;
-    if (!Array.isArray(v)) return v ? [{ code: String(v).trim().split(/[\s—–-]+/)[0], text: String(v) }] : []; // e.g. drg "291 Heart failure…"
-    return v.map((x) => (typeof x === 'string' ? { code: x } : x)).filter((x) => x && x.code);
-  };
-  // keyMeta holds graded extras that are not codes (disposition, denial decision …), shown generically.
-  const extras = Object.keys(meta)
-    .filter((k) => meta[k] != null && typeof meta[k] !== 'object')
-    .map((k) => [fieldLabel(k), sub[k] || '—', meta[k] || '—', !meta[k] || String(meta[k]) === String(sub[k])]);
-
+// ---------- worksheet: one table per coding step ----------
+function Cell({ v }) {
+  if (!v) return <span className="muted">—</span>;
   return (
     <>
-      {groups.map((g) => {
-        const keyRows = key.filter((k) => g.types.includes(k.type));
-        if (!g.field) {
-          return keyRows.length ? (
-            <div key={g.key} className="au-cmp">
-              <h4>{g.label}</h4>
-              <p className="au-why">{keyRows.map((m) => `${m.code} — ${m.desc}`).join(' · ')}</p>
-            </div>
-          ) : null;
-        }
-        return <CompareTable key={g.key} title={g.label} rows={compareRows(submitted(g.field), keyRows)} studentDetail={codeDetail} keyDetail={codeDetail} />;
-      })}
-      {extras.length > 0 && (
-        <div className="au-cmp">
-          <h4>Other graded fields</h4>
-          <table>
-            <tbody>
-              {extras.map(([label, s, k, ok]) => (
-                <tr key={label} className={'st-' + (ok ? 'ok' : 'extra')}>
-                  <td>{label}</td>
-                  <td>{s}</td>
-                  <td>{k}</td>
-                  <td>
-                    <span className={'au-st ' + (ok ? 'ok' : 'extra')}>{ok ? '✓' : '✕'}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {sub.comment && (
-        <div className="au-cmp">
-          <h4>Student’s claim comment</h4>
-          <p>{sub.comment}</p>
-        </div>
-      )}
+      {v.code ? <b className="as-mono">{v.code}</b> : v.label && <small className="au-lbl">{v.label}</small>}
+      {v.text && <span className="au-txt">{v.text}</span>}
+      {v.desc && <small>{v.desc}</small>}
+      {v.detail && <small>{v.detail}</small>}
+      {v.why && <small className="au-why">{v.why}</small>}
     </>
   );
 }
 
+function Worksheet({ sections, states, reviewed, findings, findingLabel, onAgree, onFlag, onAgreeMatching }) {
+  const flagged = new Map(findings.filter((f) => f.item).map((f) => [f.item, f]));
+  return sections.map((s) => {
+    const done = s.items.filter((i) => reviewed.includes(i.key) || flagged.has(i.key)).length;
+    return (
+      <div key={s.key} className="au-cmp">
+        <h4>
+          {s.label}
+          {s.none && <span className="au-tag">Student: none at this visit</span>}
+          {s.items.length > 0 && (
+            <span className={'au-count' + (done === s.items.length ? ' ok' : '')}>
+              {done}/{s.items.length} reviewed
+            </span>
+          )}
+        </h4>
+        {s.items.length === 0 ? (
+          <p className="sc-none">Nothing entered by the student, and nothing in the answer key.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Answer key</th>
+                <th>Status</th>
+                <th>Audit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.items.map((i) => {
+                const st = states[i.state] || { label: i.state, tone: 'info' };
+                const f = flagged.get(i.key);
+                const agreed = reviewed.includes(i.key);
+                return (
+                  <tr key={i.key} className={'st-' + i.state + (agreed || f ? ' done' : '')}>
+                    <td>
+                      <Cell v={i.student} />
+                    </td>
+                    <td>
+                      <Cell v={i.answer} />
+                    </td>
+                    <td>
+                      <span className={'au-pill ' + st.tone}>{st.label}</span>
+                      {i.notes.map((n) => (
+                        <small key={n} className="au-why">
+                          {n}
+                        </small>
+                      ))}
+                    </td>
+                    <td className="au-acts">
+                      {f ? (
+                        <span className="au-pill bad" title={f.comment || ''}>
+                          <i className="bi bi-flag-fill" aria-hidden="true" /> {findingLabel(f.type)}
+                        </span>
+                      ) : (
+                        <>
+                          <button type="button" className={'au-mini' + (agreed ? ' on' : '')} onClick={() => onAgree(i.key)} aria-pressed={agreed}>
+                            <i className="bi bi-check-lg" aria-hidden="true" /> Agree
+                          </button>
+                          <button type="button" className="au-mini flag" onClick={() => onFlag(s, i)}>
+                            <i className="bi bi-flag" aria-hidden="true" /> Flag
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        {s.items.some((i) => (i.state === 'ok' || i.state === 'none') && !reviewed.includes(i.key) && !flagged.has(i.key)) && (
+          <button type="button" className="sc-ghost au-bulk" onClick={() => onAgreeMatching(s)}>
+            <i className="bi bi-check2-all" aria-hidden="true" /> Agree with every row that matches the key
+          </button>
+        )}
+      </div>
+    );
+  });
+}
+
 // ---------- audit form ----------
-function AuditForm({ data, meta, onSaved }) {
+function AuditForm({ data, meta, total, left, findings, setFindings, reviewed, itemNames, onSaved }) {
   const L = meta.limits;
   const { result, audit, findingTypes, chart } = data;
   const completed = audit.status === 'completed';
   const [verdict, setVerdict] = useState(audit.verdict || '');
   const [score, setScore] = useState(audit.finalAccuracy != null && audit.verdict === 'adjusted' ? String(audit.finalAccuracy) : '');
-  const [findings, setFindings] = useState(audit.findings || []);
   const [feedback, setFeedback] = useState(audit.feedback || '');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -236,6 +151,7 @@ function AuditForm({ data, meta, onSaved }) {
     setError('');
     setFieldErrors({});
     const errs = {};
+    if (complete && meta.rules.reviewAll && left > 0) errs.reviewed = meta.rules.reviewAllMessage.replace('{n}', left);
     if (complete && !verdict) errs.verdict = 'Choose whether you agree with the automatic score or adjust it.';
     if (verdict === 'adjusted' && complete && (score === '' || Number(score) < 0 || Number(score) > 100)) errs.finalAccuracy = 'Enter the audited score (0–100).';
     if (verdict === 'adjusted' && complete && !feedback.trim()) errs.feedback = 'Explain the score adjustment to the student.';
@@ -246,7 +162,8 @@ function AuditForm({ data, meta, onSaved }) {
         resultAt: result.at,
         verdict: verdict || null,
         finalAccuracy: verdict === 'adjusted' && score !== '' ? Math.round(Number(score)) : null,
-        findings: findings.filter((f) => f.type).map((f) => ({ code: (f.code || '').trim(), type: f.type, comment: (f.comment || '').trim() })),
+        findings: findings.filter((f) => f.type).map((f) => ({ code: (f.code || '').trim(), type: f.type, comment: (f.comment || '').trim(), item: f.item || '' })),
+        reviewed,
         feedback: feedback.trim(),
         complete,
       });
@@ -261,18 +178,26 @@ function AuditForm({ data, meta, onSaved }) {
   };
 
   return (
-    <section className="card au-form">
+    <section className="card au-form" id="au-form">
       <header>
         <h3>Audit</h3>
         <StatusBadge status={audit.status} priority={result.priority} />
       </header>
       {audit.reaudit && <p className="ma-note">The student submitted this chart again after an earlier audit. Audit the new submission.</p>}
+      <div className={'au-progress' + (left ? '' : ' ok')}>
+        <span style={{ width: (total ? ((total - left) / total) * 100 : 100) + '%' }} />
+        <b>
+          {total - left} of {total} worksheet rows reviewed
+        </b>
+      </div>
+      {fieldErrors.reviewed && <em className="au-err">{fieldErrors.reviewed}</em>}
 
       <div className="au-sec">
         <h4>Findings</h4>
-        {findings.length === 0 && <p className="sc-none">No findings yet. Add one for each coding error you confirm in the documentation.</p>}
+        {findings.length === 0 && <p className="sc-none">No findings yet. Use “Flag” on a worksheet row, or add one for the whole chart.</p>}
         {findings.map((f, i) => (
           <div key={i} className="au-finding">
+            {f.item && <small className="au-item">{itemNames[f.item] || f.item}</small>}
             <input list="au-codes" value={f.code || ''} onChange={(e) => setFinding(i, { code: e.target.value.toUpperCase() })} placeholder="Code" aria-label="Code" maxLength={L.code} />
             <select value={f.type} onChange={(e) => setFinding(i, { type: e.target.value })} aria-label="Finding type">
               {findingTypes.map((t) => (
@@ -292,8 +217,8 @@ function AuditForm({ data, meta, onSaved }) {
             <option key={c} value={c} />
           ))}
         </datalist>
-        <button type="button" className="sc-ghost" onClick={() => setFindings((l) => [...l, { code: '', type: findingTypes[0].key, comment: '' }])} disabled={findings.length >= L.findings}>
-          <i className="bi bi-plus-lg" aria-hidden="true" /> Add finding
+        <button type="button" className="sc-ghost" onClick={() => setFindings((l) => [...l, { code: '', type: findingTypes[0].key, comment: '', item: '' }])} disabled={findings.length >= L.findings}>
+          <i className="bi bi-plus-lg" aria-hidden="true" /> Add finding for the whole chart
         </button>
       </div>
 
@@ -383,27 +308,110 @@ function Checklist({ checks }) {
   );
 }
 
+// The student's physician queries, comments, defer / transfer and the chart's activity log.
 function WorkNotes({ work }) {
-  if (!work || (!work.queries.length && !work.comments.length)) return null;
+  const [showLog, setShowLog] = useState(false);
+  if (!work) return null;
+  const { queries = [], comments = [], activity = [], defer, transfer } = work;
+  if (!queries.length && !comments.length && !activity.length && !defer && !transfer) return null;
   return (
     <section className="card au-notes">
-      <h3>Student’s queries & comments</h3>
-      {work.queries.map((q, i) => (
+      <h3>Student’s queries, comments & activity</h3>
+      {queries.map((q, i) => (
         <div key={'q' + i} className="au-note">
           <small>
             Physician query to {q.to} · {fmtDate(q.sentAt)}
+            {q.answered ? ' · answered ' + fmtDate(q.answeredAt) : ' · not answered'}
           </small>
           <p>{q.question}</p>
           {q.answer && <p className="au-why">Answer: {q.answer}</p>}
         </div>
       ))}
-      {work.comments.map((c, i) => (
+      {comments.map((c, i) => (
         <div key={'c' + i} className="au-note">
           <small>Comment · {fmtDate(c.at)}</small>
           <p>{c.text}</p>
         </div>
       ))}
+      {defer && (
+        <div className="au-note">
+          <small>Deferred</small>
+          <p>
+            {defer.reason}
+            {defer.comment ? ' — ' + defer.comment : ''}
+          </p>
+        </div>
+      )}
+      {transfer && (
+        <div className="au-note">
+          <small>Transferred</small>
+          <p>
+            {transfer.queue}
+            {transfer.comment ? ' — ' + transfer.comment : ''}
+          </p>
+        </div>
+      )}
+      {activity.length > 0 && (
+        <div className="au-note">
+          <button type="button" className="au-toggle" onClick={() => setShowLog((o) => !o)} aria-expanded={showLog}>
+            <small>Activity log</small>
+            <span>{activity.length} entries</span>
+            <i className={'bi ' + (showLog ? 'bi-chevron-up' : 'bi-chevron-down')} aria-hidden="true" />
+          </button>
+          {showLog &&
+            [...activity].reverse().map((a, i) => (
+              <p key={i} className="au-log">
+                <small>{fmtDate(a.at)}</small> {a.text}
+              </p>
+            ))}
+        </div>
+      )}
     </section>
+  );
+}
+
+// The right-hand column: worksheet + checklist + notes + form, sharing the rows the auditor marked.
+function AuditPanel({ data, meta, onSaved }) {
+  const { audit, result, sections } = data;
+  const [findings, setFindings] = useState(audit.findings || []);
+  const [reviewed, setReviewed] = useState(audit.reviewed || []);
+  const findingLabel = (k) => (data.findingTypes.find((t) => t.key === k) || { label: k }).label.split(' — ')[0];
+  const itemNames = useMemo(() => Object.fromEntries(sections.flatMap((s) => s.items.map((i) => [i.key, itemName(s, i)]))), [sections]);
+  const keys = sections.flatMap((s) => s.items.map((i) => i.key));
+  const flagged = new Set(findings.map((f) => f.item).filter(Boolean));
+  const left = keys.filter((k) => !reviewed.includes(k) && !flagged.has(k)).length;
+
+  const onAgree = (key) => setReviewed((r) => (r.includes(key) ? r.filter((x) => x !== key) : [...r, key]));
+  const onAgreeMatching = (s) =>
+    setReviewed((r) => [...new Set([...r, ...s.items.filter((i) => (i.state === 'ok' || i.state === 'none') && !flagged.has(i.key)).map((i) => i.key)])]);
+  const onFlag = (s, i) => {
+    if (findings.length >= meta.limits.findings) return;
+    const code = (i.student && i.student.code) || (i.answer && i.answer.code) || '';
+    setReviewed((r) => r.filter((x) => x !== i.key));
+    setFindings((l) => [...l, { code: String(code).toUpperCase(), type: i.finding || data.findingTypes[0].key, comment: '', item: i.key }]);
+    setTimeout(() => document.getElementById('au-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
+
+  return (
+    <>
+      <section className="card">
+        <h3>Student’s work vs answer key</h3>
+        {!result.submission && <p className="ma-note">This chart was submitted before audits kept the full submission; showing the student’s last saved work.</p>}
+        <Worksheet
+          sections={sections}
+          states={meta.itemStates}
+          reviewed={reviewed}
+          findings={findings}
+          findingLabel={findingLabel}
+          onAgree={onAgree}
+          onFlag={onFlag}
+          onAgreeMatching={onAgreeMatching}
+        />
+      </section>
+      <Checklist checks={result.checks} />
+      <WorkNotes work={data.work} />
+      <AuditForm data={data} meta={meta} total={keys.length} left={left} findings={findings} setFindings={setFindings} reviewed={reviewed} itemNames={itemNames} onSaved={onSaved} />
+    </>
   );
 }
 
@@ -430,12 +438,7 @@ export default function AuditReview() {
   }, [studentId, chartId, tick]);
 
   const onSaved = async (complete) => {
-    if (!complete) {
-      setDone('Draft saved.');
-      setTick((t) => t + 1);
-      return;
-    }
-    setDone('Audit completed. The student’s score is updated.');
+    setDone(complete ? 'Audit completed. The student’s score is updated.' : 'Draft saved.');
     setTick((t) => t + 1);
   };
 
@@ -464,7 +467,7 @@ export default function AuditReview() {
   if (!data || !meta) return <PageLoader variant="inline" label="Loading chart" />;
 
   const { chart, student, result, work } = data;
-  const sub = result.submission || (work && work.draft) || {};
+  const sheet = (result.submission && result.submission.draft) || (work && work.draft) || null;
   const enc = chart.encounter || {};
 
   return (
@@ -500,28 +503,22 @@ export default function AuditReview() {
         <span>
           <b>Patient</b> {chart.patient ? `${chart.patient.name}, ${chart.patient.age}${chart.patient.sex}` : '—'}
         </span>
-        {Object.keys(enc).filter((k) => enc[k] != null && enc[k] !== '' && typeof enc[k] !== 'object').map((k) => (
-          <span key={k}>
-            <b>{fieldLabel(k)}</b> {String(enc[k])}
-          </span>
-        ))}
+        {Object.keys(enc)
+          .filter((k) => enc[k] != null && enc[k] !== '' && typeof enc[k] !== 'object')
+          .map((k) => (
+            <span key={k}>
+              <b>{fieldLabel(k)}</b> {String(enc[k])}
+            </span>
+          ))}
         <span>
           <b>Difficulty</b> {chart.difficulty}
         </span>
       </div>
 
       <div className="au-split">
-        <DocumentViewer chart={chart} />
+        <AuditChart chart={chart} work={work} sheet={sheet} workLabel={workTypeLabel(chart.workType)} />
         <div className="au-side">
-          <section className="card">
-            <h3>Student’s codes vs answer key</h3>
-            {!result.submission && <p className="ma-note">This chart was submitted before audits kept the full submission; showing the student’s last saved work.</p>}
-            <CodeComparison chart={chart} sub={sub} groups={meta.keyGroups} />
-            {result.audit == null && result.miss && result.miss.length > 0 && <p className="au-why">Missed at grading: {result.miss.join(', ')}</p>}
-          </section>
-          <Checklist checks={result.checks} />
-          <WorkNotes work={work} />
-          <AuditForm key={data.audit.status + (data.audit.updatedAt || '')} data={data} meta={meta} onSaved={onSaved} />
+          <AuditPanel key={data.audit.status + (data.audit.updatedAt || '') + result.at} data={data} meta={meta} onSaved={onSaved} />
         </div>
       </div>
     </div>

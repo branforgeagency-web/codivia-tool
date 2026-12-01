@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { AuditAssignment, Chart, ChartAudit, ChartResult, ChartWork, User } = require('../src/models');
+const { AuditAssignment, Chart, ChartAudit, ChartResult, ChartWork, Department, User } = require('../src/models');
 const service = require('../src/services/chartAudit.service');
 
 const q = (value) => ({
@@ -16,7 +16,7 @@ const CHART = 'EM-0001';
 
 // Stubs the models one test needs and restores them afterwards.
 const stub = (t, overrides) => {
-  const models = { AuditAssignment, Chart, ChartAudit, ChartResult, ChartWork, User };
+  const models = { AuditAssignment, Chart, ChartAudit, ChartResult, ChartWork, Department, User };
   const keys = ['find', 'findOne', 'findById', 'exists', 'findOneAndUpdate', 'updateOne', 'distinct'];
   const saved = Object.fromEntries(Object.entries(models).map(([n, m]) => [n, Object.fromEntries(keys.map((k) => [k, m[k]]))]));
   t.after(() => Object.entries(models).forEach(([n, m]) => Object.assign(m, saved[n])));
@@ -25,11 +25,12 @@ const stub = (t, overrides) => {
 
 const writes = () => ({ audit: null, result: null, work: null });
 
-const baseStubs = (w, { assigned = true, at = 1000, accuracy = 70, autoAccuracy, existing = null } = {}) => ({
-  Chart: { findById: () => q({ _id: CHART, dept: 'EM' }) },
+const baseStubs = (w, { assigned = true, at = 1000, accuracy = 70, autoAccuracy, existing = null, submission = null } = {}) => ({
+  Chart: { findById: () => q({ _id: CHART, dept: 'EM', encounterType: 'OP', answerKey: [{ type: 'PDx', code: 'I10' }] }) },
+  Department: { findById: () => q({ _id: 'EM', name: 'E/M', elements: [] }) },
   AuditAssignment: { exists: async () => (assigned ? { _id: 'x' } : null) },
   ChartResult: {
-    findOne: () => q({ accuracy, autoAccuracy, at }),
+    findOne: () => q({ accuracy, autoAccuracy, at, submission }),
     updateOne: async (filter, update) => {
       w.result = { filter, update };
     },
@@ -42,6 +43,7 @@ const baseStubs = (w, { assigned = true, at = 1000, accuracy = 70, autoAccuracy,
     },
   },
   ChartWork: {
+    findOne: () => q(null),
     updateOne: async (filter, update) => {
       w.work = { filter, update };
     },
@@ -55,7 +57,7 @@ test('completing an adjusted audit sets the official score and keeps the automat
     resultAt: 1000,
     verdict: 'adjusted',
     finalAccuracy: 85,
-    findings: [{ code: 'I10', type: 'missing', comment: 'HTN documented' }],
+    findings: [{ code: 'I10', type: 'missing', comment: 'HTN documented', item: 'dx:I10' }],
     feedback: 'Hypertension was documented and should be coded.',
     complete: true,
   });
@@ -72,7 +74,7 @@ test('agreeing keeps the automatic score, also when re-auditing an already audit
   const w = writes();
   // accuracy 90 is a previous audited score; the automatic score is 70.
   stub(t, baseStubs(w, { accuracy: 90, autoAccuracy: 70 }));
-  const out = await service.saveAudit(auditor, STUDENT, CHART, { resultAt: 1000, verdict: 'agree', findings: [], feedback: '', complete: true });
+  const out = await service.saveAudit(auditor, STUDENT, CHART, { resultAt: 1000, verdict: 'agree', findings: [], reviewed: ['dx:I10'], feedback: '', complete: true });
   assert.equal(out.finalAccuracy, 70);
   assert.equal(w.result.update.$set.accuracy, 70);
 });
@@ -98,6 +100,12 @@ test('refuses: unassigned student, a newer submission, missing reason, draft ove
   await t.test('adjusted without feedback', async (tt) => {
     stub(tt, baseStubs(writes()));
     await assert.rejects(service.saveAudit(auditor, STUDENT, CHART, { resultAt: 1000, verdict: 'adjusted', finalAccuracy: 60, feedback: '', complete: true }), { statusCode: 400 });
+  });
+  await t.test('completing before every worksheet row is reviewed', async (tt) => {
+    stub(tt, baseStubs(writes(), { submission: { dx: [{ code: 'I10' }, { code: 'E78.5' }] } }));
+    const body = { resultAt: 1000, verdict: 'agree', complete: true };
+    await assert.rejects(service.saveAudit(auditor, STUDENT, CHART, { ...body, reviewed: ['dx:I10'] }), { statusCode: 400, message: /1 left/ });
+    await service.saveAudit(auditor, STUDENT, CHART, { ...body, reviewed: ['dx:I10'], findings: [{ item: 'dx:E785', type: 'unsupported' }] });
   });
   await t.test('draft after completion', async (tt) => {
     stub(tt, baseStubs(writes(), { existing: { status: 'completed', resultAt: 1000 } }));

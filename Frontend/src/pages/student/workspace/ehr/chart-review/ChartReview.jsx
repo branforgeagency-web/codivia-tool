@@ -217,14 +217,16 @@ export function ChartReview({
               <i className="bi bi-hospital" /> Encounter
             </button>
           )}
-          <button
-            type="button"
-            className="ehr-tb"
-            onClick={onRoute}
-            title="Route a question about this chart to the physician"
-          >
-            <i className="bi bi-share" /> Route
-          </button>
+          {onRoute && (
+            <button
+              type="button"
+              className="ehr-tb"
+              onClick={onRoute}
+              title="Route a question about this chart to the physician"
+            >
+              <i className="bi bi-share" /> Route
+            </button>
+          )}
           {tools ? (
             tools.map(([icon, label]) => (
               <button
@@ -265,7 +267,7 @@ export function ChartReview({
               </button>
             </>
           )}
-          {selected && selected.prev && (selected.prev.codes || []).length > 0 && (
+          {onUseCodes && selected && selected.prev && (selected.prev.codes || []).length > 0 && (
             <button type="button" className="ehr-tb" onClick={() => onUseCodes(selected.prev)}>
               <i className="bi bi-box-arrow-in-down" /> Use Codes
             </button>

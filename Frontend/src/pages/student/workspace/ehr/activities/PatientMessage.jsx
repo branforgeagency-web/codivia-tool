@@ -55,9 +55,11 @@ export function PatientMessage({ clinical, queries, onNew }) {
         title={`Physician Queries (${queries.length})`}
         icon="bi-chat-left-dots"
         action={
-          <EhrButton icon="bi-plus-lg" onClick={onNew}>
-            New query
-          </EhrButton>
+          onNew && (
+            <EhrButton icon="bi-plus-lg" onClick={onNew}>
+              New query
+            </EhrButton>
+          )
         }
       >
         <QueryList queries={queries} who={(q) => q.to || 'Physician'} />

@@ -66,6 +66,66 @@ const ANSWER_KEY_GROUPS = Object.freeze([
   { key: 'drg', label: 'MS-DRG', types: ['DRG'], field: 'drg' },
 ]);
 
+// The auditor's worksheet: everything the student worked on, one section per workspace step, in
+// workspace order (OP / professional: E/M → CPT → HCPCS → ICD-10-CM → Modifiers & Dx link; IP facility:
+// ICD-10-CM → ICD-10-PCS → Abstract → MS-DRG). `when`: lines = charts with charge lines, facility =
+// inpatient facility, denial = denial work; no `when` = every chart. `step` = the coding step whose
+// "None at this visit" tick (draft.noneSteps) the section shows. `finding` = the finding type a
+// flagged row starts with (missed rows: missing, rows not in the key: unsupported). Built by utils/auditItems.js.
+const AUDIT_SECTIONS = Object.freeze([
+  { key: 'decision', label: 'Denial decision', when: 'denial', finding: 'other' },
+  { key: 'em', label: 'E/M level', when: 'lines', step: 'em', finding: 'upcoding' },
+  { key: 'cpt', label: 'CPT procedures & services', when: 'lines', step: 'cpt' },
+  { key: 'hcpcs', label: 'HCPCS Level II', when: 'lines', step: 'hcpcs' },
+  { key: 'dx', label: 'ICD-10-CM diagnoses (in sequence)', step: 'dx', finding: 'sequencing' },
+  { key: 'pcs', label: 'ICD-10-PCS procedures', when: 'facility' },
+  { key: 'mods', label: 'Modifiers, units & diagnosis link', when: 'lines', step: 'mods', finding: 'modifier' },
+  { key: 'abs', label: 'Abstract', when: 'facility' },
+  { key: 'drg', label: 'MS-DRG', when: 'facility', finding: 'drg' },
+  { key: 'claim', label: 'E/M details, claim edits & notes' },
+]);
+
+// Which charge line goes in which section (same rules as the workspace's lineStep in model.js).
+const AUDIT_CODE_PATTERNS = Object.freeze({ em: '^99(2[0-1][1-5]|20[2-5]|28[1-5])$', hcpcs: '^[A-Z]\\d{4}$' });
+
+// Badge on each worksheet row.
+const AUDIT_ITEM_STATES = Object.freeze({
+  ok: { label: 'Matches key', tone: 'ok' },
+  diff: { label: 'Check details', tone: 'warn' },
+  extra: { label: 'Not in key', tone: 'bad' },
+  missed: { label: 'Missed', tone: 'warn' },
+  none: { label: 'Marked none', tone: 'info' },
+  info: { label: 'Student entry', tone: 'info' },
+});
+
+// Labels for the non-code entries on the worksheet.
+const AUDIT_FIELD_LABELS = Object.freeze({
+  admitType: 'Admission type',
+  admitSrc: 'Admission source',
+  disp: 'Discharge disposition',
+  attending: 'Attending physician',
+  ptGrid: 'E/M patient type',
+  emTime: 'E/M total time (minutes)',
+  notes: 'Student’s claim notes',
+  ack: 'Claim edit accepted',
+  decision: 'Decision',
+  comment: 'Comment',
+  notified: 'Charge review team notified',
+  drg: 'MS-DRG',
+  none: 'None at this visit',
+});
+const AUDIT_VALUE_LABELS = Object.freeze({
+  ptGrid: { new: 'New patient', est: 'Established patient', ed: 'Emergency department' },
+  decision: { correct: 'Correct the charge and resubmit', appeal: 'Appeal', writeoff: 'Write off' },
+  notified: { true: 'Yes', false: 'No' },
+});
+
+// Every worksheet row must be marked Agree or carry a finding before the audit can be completed.
+const AUDIT_RULES = Object.freeze({
+  reviewAll: true,
+  reviewAllMessage: 'Review every item first: mark it Agree or add a finding ({n} left).',
+});
+
 const AUDIT_LIMITS_CFG = Object.freeze({
   search: 100,
   defaultLimit: 10,
@@ -74,6 +134,8 @@ const AUDIT_LIMITS_CFG = Object.freeze({
   findingComment: 1000,
   feedback: 4000,
   code: 30,
+  item: 320,
+  items: 1000,
   assignStudents: 2000,
 });
 
@@ -92,4 +154,10 @@ module.exports = {
   AUDIT_STATUS_LIST,
   AUDIT_VERDICT_OPTIONS,
   ANSWER_KEY_GROUPS,
+  AUDIT_SECTIONS,
+  AUDIT_CODE_PATTERNS,
+  AUDIT_ITEM_STATES,
+  AUDIT_FIELD_LABELS,
+  AUDIT_VALUE_LABELS,
+  AUDIT_RULES,
 };

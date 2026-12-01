@@ -2,8 +2,10 @@ const { AuditAssignment, Chart, ChartAudit, ChartResult, ChartWork, Department, 
 const {
   ANSWER_KEY_GROUPS,
   AUDIT_LIMITS,
+  AUDIT_ITEM_STATES,
   AUDIT_PRIORITY_BELOW,
   AUDIT_QUEUE_TABS,
+  AUDIT_RULES,
   AUDIT_STATUS,
   AUDIT_STATUS_LIST,
   AUDIT_VERDICT_OPTIONS,
@@ -14,6 +16,10 @@ const { ROLES } = require('../config/roles');
 const { USER_STATUS } = require('../config/userStatus');
 const { WORK_LIMITS, WORK_TYPES } = require('../config/workQueue');
 const { encounterProfile } = require('../config/encounter');
+const { DEMOGRAPHICS } = require('../config/demographics');
+const { withMediaUrls } = require('../utils/chartMedia');
+const { buildAuditItems, unreviewedItems } = require('../utils/auditItems');
+const { toClientWork } = require('./chartWork.service');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 
@@ -193,24 +199,38 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
   };
 };
 
-// One submitted chart to audit: the full chart (with the answer key), the student's submission and
-// grading checklist, their saved work (draft, queries, time) and this auditor's audit so far.
+// The chart, its submission and the student's work, with the worksheet built from them. Submissions
+// made before the workspace sheet was kept with them fall back to the student's last saved draft.
+const loadSubmission = async (studentId, chart) => {
+  const [result, work, department] = await Promise.all([
+    ChartResult.findOne({ student: studentId, chart: chart._id }).select('-_id -student').lean(),
+    ChartWork.findOne({ student: studentId, chart: chart._id }).lean(),
+    Department.findById(chart.dept).select('name elements').lean(),
+  ]);
+  if (!result) throw new ApiError(httpStatus.NOT_FOUND, 'This chart has not been submitted yet');
+  const profile = encounterProfile(chart, (department && department.elements) || []);
+  const sub = result.submission || (work && work.draft) || {};
+  const sheet = (result.submission && result.submission.draft) || (work && work.draft) || {};
+  const sections = buildAuditItems({ chart: { ...chart, workType: chart.workType || WORK_TYPES.CODE }, profile, sub, sheet });
+  return { result, work, department, profile, sections };
+};
+
+// One submitted chart to audit: the full chart (with the answer key) shaped like the student's
+// workspace chart, the worksheet of everything the student did, the grading checklist, their saved
+// work (queries, comments, time, activity) and this auditor's audit so far.
 const getAudit = async (auditor, studentId, chartId) => {
   const chart = await Chart.findById(chartId).select('-createdAt -updatedAt -__v').lean();
   if (!chart) throw notFound();
   await assertAssigned(auditor, studentId, chart.dept);
-  const [result, work, audit, student, department] = await Promise.all([
-    ChartResult.findOne({ student: studentId, chart: chartId }).select('-_id -student').lean(),
-    ChartWork.findOne({ student: studentId, chart: chartId }).select('draft timeSpent queries submittedAt activity').lean(),
+  const [{ result, work, department, profile, sections }, audit, student] = await Promise.all([
+    loadSubmission(studentId, chart),
     ChartAudit.findOne({ student: studentId, chart: chartId }).lean(),
     studentsById([studentId]),
-    Department.findById(chart.dept).select('name elements').lean(),
   ]);
-  if (!result) throw new ApiError(httpStatus.NOT_FOUND, 'This chart has not been submitted yet');
   const elements = (department && department.elements) || [];
-  const profile = encounterProfile(chart, elements);
   const { _id, ...rest } = chart;
   const current = audit && audit.resultAt === result.at ? audit : null;
+  const client = toClientWork(work);
 
   return {
     student: student.get(String(studentId)),
@@ -222,21 +242,28 @@ const getAudit = async (auditor, studentId, chartId) => {
       elements,
       encounterType: profile.encounterType,
       billingType: profile.billingType,
+      encounterTypeSet: profile.explicit,
       isInpatient: profile.facilityIP,
+      clinical: withMediaUrls(chart.clinical), // Media items carry their scan / photo URL
+      demographics: DEMOGRAPHICS,
     },
     result: { ...result, autoAccuracy: autoOf(result), priority: autoOf(result) < AUDIT_PRIORITY_BELOW },
+    sections,
     work: work
       ? {
-          draft: work.draft || null,
-          timeSpent: work.timeSpent || 0,
-          submittedAt: work.submittedAt,
-          queries: (work.queries || []).map((q) => ({ to: q.to, question: q.question, answer: q.answer || '', sentAt: q.sentAt, answeredAt: q.answeredAt || q.answerAt || null })),
+          draft: client.draft,
+          timeSpent: client.timeSpent,
+          submittedAt: client.submittedAt,
+          queries: client.queries,
+          defer: client.defer,
+          transfer: client.transfer,
           comments: (work.activity || []).filter((a) => a.kind === 'comment').map((a) => ({ at: a.at, text: a.text })),
+          activity: (work.activity || []).map((a) => ({ at: a.at, kind: a.kind, text: a.text })),
         }
       : null,
     audit: current
-      ? { status: current.status, verdict: current.verdict || null, finalAccuracy: current.finalAccuracy ?? null, findings: current.findings || [], feedback: current.feedback || '', completedAt: current.completedAt, updatedAt: current.updatedAt }
-      : { status: AUDIT_STATUS.PENDING, verdict: null, finalAccuracy: null, findings: [], feedback: '', completedAt: null, reaudit: Boolean(audit) },
+      ? { status: current.status, verdict: current.verdict || null, finalAccuracy: current.finalAccuracy ?? null, findings: current.findings || [], reviewed: current.reviewed || [], feedback: current.feedback || '', completedAt: current.completedAt, updatedAt: current.updatedAt }
+      : { status: AUDIT_STATUS.PENDING, verdict: null, finalAccuracy: null, findings: [], reviewed: [], feedback: '', completedAt: null, reaudit: Boolean(audit) },
     findingTypes: FINDING_TYPES,
   };
 };
@@ -246,8 +273,9 @@ const pushActivity = (text) => ({ $push: { activity: { $each: [{ at: new Date(),
 // Save the audit (draft) or complete it. `resultAt` is the submission the auditor reviewed: if the
 // student submitted again meanwhile, the save is refused so the auditor reloads the new submission.
 // Completing sets the official score: agree = the automatic score, adjusted = finalAccuracy.
-const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, finalAccuracy, findings = [], feedback = '', complete = false }) => {
-  const chart = await Chart.findById(chartId).select('dept').lean();
+// Completing also needs every worksheet row marked Agree (`reviewed`) or carrying a finding (`item`).
+const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, finalAccuracy, findings = [], reviewed = [], feedback = '', complete = false }) => {
+  const chart = await Chart.findById(chartId).select('dept answerKey keyMeta workType encounterType billingType').lean();
   if (!chart) throw notFound();
   await assertAssigned(auditor, studentId, chart.dept);
   const result = await ChartResult.findOne({ student: studentId, chart: chartId }).select('accuracy autoAccuracy at').lean();
@@ -265,6 +293,11 @@ const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, final
       if (finalAccuracy == null) throw fieldError('finalAccuracy', 'Enter the audited score');
       if (!feedback.trim()) throw fieldError('feedback', 'Explain the score adjustment in the feedback to the student');
     }
+    if (AUDIT_RULES.reviewAll) {
+      const { sections } = await loadSubmission(studentId, chart);
+      const left = unreviewedItems(sections, reviewed, findings);
+      if (left.length) throw fieldError('reviewed', AUDIT_RULES.reviewAllMessage.replace('{n}', left.length));
+    }
   }
   const final = verdict === AUDIT_VERDICTS.AGREE ? auto : finalAccuracy;
   const set = {
@@ -275,6 +308,7 @@ const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, final
     verdict: verdict || undefined,
     finalAccuracy: final ?? undefined,
     findings,
+    reviewed,
     feedback,
     status: complete ? AUDIT_STATUS.COMPLETED : AUDIT_STATUS.DRAFT,
     completedAt: complete ? new Date() : null,
@@ -310,6 +344,8 @@ const getMeta = () => ({
   verdicts: AUDIT_VERDICT_OPTIONS,
   findingTypes: FINDING_TYPES,
   keyGroups: ANSWER_KEY_GROUPS,
+  itemStates: AUDIT_ITEM_STATES,
+  rules: AUDIT_RULES,
   priorityBelow: AUDIT_PRIORITY_BELOW,
   limits: { findings: AUDIT_LIMITS.findings, findingComment: AUDIT_LIMITS.findingComment, feedback: AUDIT_LIMITS.feedback, code: AUDIT_LIMITS.code },
 });
