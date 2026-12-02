@@ -97,11 +97,12 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 | Physician queries (admin answers) | FE `pages/admin/Queries.jsx` · BE `adminQuery.*` |
 | Code search / ICD index & notes | FE `components/code-search/FindACode.jsx`, `services/codeDb.js`, `public/data/codes/*.js` · BE `code.*`, `icd*.model.js` |
 | Medicare fees (RVU) | BE `fee.*`, `scripts/seedFees.js`, data `backend/src/data/RVU26A|B|C/` |
+| Student Dashboard (stat tiles, Accuracy by Department, dept cards) | FE `pages/student/Dashboard.jsx` (`DeptAccuracy`, styles `.da-*` end of `refinements.css`) · BE `getMyDepartments` in `myChart.service.js` (`statistics.deptAccuracy` = every allocated dept). The E/M · ED · inpatient quick reference (`GuidelinesPanel`) lives on the Coding Guidelines page, not the Dashboard (2026-12-02) |
 | Progress / certificates / resume | `myProgress.*`, `certificate.*`, `resume.*` · FE `pages/student/Progress.jsx`, `CertificatePage.jsx`, `resume/` |
 | Audit log | BE `audit.*`, `utils/auditDiff.js`, `config/auditLog.js` · FE `pages/admin/AuditLog.jsx` |
 | Media (S3) | BE `media.*`, `middlewares/uploadMedia.js`, folders in `config/media.js` (`charts` = chart files, `chartMedia` = scans / photos shown to students) · FE `services/media.service.js` (`MEDIA_FOLDERS` client check) · URL added on read: `utils/chartMedia.js` |
 | Outside website links (Drug Reference → Drugs.com A–Z banner) | BE `config/externalLinks.js` → sent as `externalLinks` with `GET /reference/work-queue` · FE `DrugsAzBanner` in `pages/student/DrugReference.jsx`, styles `.dr-banner` (end of `refinements.css`) |
-| Navigation / sidebar | FE `config/navigation.js`, `components/layout/Sidebar.jsx` |
+| Navigation / sidebar | FE `config/navigation.js`, `components/layout/Sidebar.jsx`. Hamburger open/close (all roles): button in `Header.jsx`, state in `DashboardLayout.jsx` (desktop slides closed, saved in localStorage `cv.sidebarOpen`; ≤820px = drawer, closes on navigate / backdrop / Esc), CSS end of `refinements.css` |
 
 ## 6. Domain rules already decided (don't re-ask, don't undo)
 

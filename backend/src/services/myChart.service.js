@@ -107,6 +107,7 @@ const overallStats = async (student) => {
 // My Charts page and student Dashboard: department cards (search + status tabs + pages) and the
 // stat tiles. Statistics and tab counts cover every allocated department.
 //   statistics: { assigned, worked, remaining, departments,          <- inside the allocated ranges
+//                 deptAccuracy: [{ key, name, worked, assigned, avg }],
 //                 totalWorked, overallAvg, certificates: { threshold, earned, depts, anyCertified } }
 const getMyDepartments = async (student, { search, status = 'all', page = 1, limit = 10 } = {}) => {
   const [cards, overall] = await Promise.all([buildCards(student), overallStats(student)]);
@@ -123,7 +124,15 @@ const getMyDepartments = async (student, { search, status = 'all', page = 1, lim
     totalPages: Math.max(1, Math.ceil(matched.length / limit)),
     totalResults: matched.length,
     filters: MY_CHART_FILTERS.map((f) => ({ ...f, count: f.key === 'all' ? all.length : all.filter((d) => d.status === f.key).length })),
-    statistics: { assigned: sum('assigned'), worked: sum('worked'), remaining: sum('remaining'), departments: all.length, ...overall },
+    statistics: {
+      assigned: sum('assigned'),
+      worked: sum('worked'),
+      remaining: sum('remaining'),
+      departments: all.length,
+      // Dashboard "Accuracy by department": every allocated department, not just this page.
+      deptAccuracy: all.map(({ key, name, worked, assigned, avg }) => ({ key, name, worked, assigned, avg })),
+      ...overall,
+    },
   };
 };
 

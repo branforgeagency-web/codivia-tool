@@ -3,9 +3,22 @@ import { brand } from '../../config/brand.js';
 
 export function Header({ session, onLogout, 
   // extra,
-   title }) {
+   title, navOpen, onToggleNav }) {
   return (
     <header className="topbar">
+      {onToggleNav && (
+        <button
+          type="button"
+          className="nav-toggle"
+          onClick={onToggleNav}
+          aria-controls="main-nav"
+          aria-expanded={navOpen}
+          aria-label={navOpen ? 'Close menu' : 'Open menu'}
+          title={navOpen ? 'Close menu' : 'Open menu'}
+        >
+          <i className={'bi ' + (navOpen ? 'bi-x-lg' : 'bi-list')} aria-hidden="true" />
+        </button>
+      )}
       <div className="brand">
         <img src={brand.logoWhite} alt="CODIVIA" />
       </div>

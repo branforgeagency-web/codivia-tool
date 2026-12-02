@@ -1,4 +1,5 @@
 import React from 'react';
+import { GuidelinesPanel } from '../../components/guidelines/GuidelinesPanel.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { get } from '../../services/apiHelper.js';
 import { CODING_GUIDELINES } from '../../services/endpoints.js';
@@ -323,6 +324,9 @@ export function CodingGuide() {
           })}
         </div>
       )}
+
+      {/* E/M, ED and inpatient quick reference (moved here from the student Dashboard) */}
+      <GuidelinesPanel />
 
       <footer className="cg-note">
         <Icon d={ICON.shield} size={16} />

@@ -5251,3 +5251,74 @@ tbody tr:hover {
 .dr-banner-facts i { flex: none; margin-top: 3px; }
 @media (max-width: 900px) { .dr-banner-top { flex-wrap: wrap; } .dr-banner-icon { width: 64px; height: 64px; font-size: 32px; } }
 @media (max-width: 640px) { .dr-banner-cta { width: 100%; justify-content: center; } .dr-banner-feats, .dr-banner-stats, .dr-banner-sources { grid-template-columns: 1fr; } .dr-banner::before { width: 200px; height: 200px; } }
+
+/* ---- Student Dashboard: Accuracy by Department (Dashboard.jsx DeptAccuracy) ---- */
+.da-card { margin-bottom: 20px; overflow: hidden; }
+.da-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.da-sort { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+.da-sort button { border: 0; background: none; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.da-sort button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.da-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px 16px 0; }
+.da-summary > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); min-width: 0; }
+.da-summary span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.da-summary b { font-size: 18px; color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.da-summary small { font-size: 12px; color: var(--muted); }
+.da-summary .good { background: #ecfdf5; border-color: #a7f3d0; }
+.da-summary .good span { color: #047857; }
+.da-summary .weak { background: #fff7ed; border-color: #fed7aa; }
+.da-summary .weak span { color: #c2410c; }
+.da-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; padding: 14px 16px 16px; }
+.da-tile { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; min-width: 0; }
+.da-tile:hover { border-color: var(--teal); box-shadow: 0 4px 14px rgba(0,0,0,.08); transform: translateY(-1px); }
+.da-tile:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.da-tile.good { border-color: #6ee7b7; }
+.da-tile.weak { border-color: #fdba74; }
+.da-tx { display: flex; flex-direction: column; min-width: 0; }
+.da-tx b { font-size: 13px; color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.da-tx small { font-size: 11px; color: var(--muted); }
+.da-ring { flex: none; width: 48px; height: 48px; }
+.da-ring circle { fill: none; stroke-width: 5; }
+.da-ring-bg { stroke: var(--line); }
+.da-ring-fg { stroke: var(--teal); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .5s; }
+.da-tile.good .da-ring-fg { stroke: #10b981; }
+.da-tile.weak .da-ring-fg { stroke: #f97316; }
+.da-ring text { font-size: 11px; font-weight: 800; fill: var(--navy); }
+.da-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 10px; border: 0; border-top: 1px solid var(--line); background: var(--bg); font-size: 13px; font-weight: 600; color: var(--teal-d); cursor: pointer; }
+.da-more:hover { background: var(--teal-lt); }
+@media (max-width: 720px) { .da-summary { grid-template-columns: 1fr; } }
+
+/* ---- Sidebar open / close: hamburger in Header.jsx, state in DashboardLayout.jsx ---- */
+.nav-toggle { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex-shrink: 0; margin-right: -8px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 9px; background: rgba(255, 255, 255, 0.06); color: #f4f1ed; font-size: 20px; cursor: pointer; transition: background 0.15s; }
+.nav-toggle:hover { background: rgba(255, 255, 255, 0.14); }
+.nav-toggle:focus-visible { outline: 2px solid #ffb68b; outline-offset: 2px; }
+.dashboard-layout .shell { transition: grid-template-columns 0.25s ease; }
+.dashboard-layout .sidebar { transition: visibility 0.25s; }
+.dashboard-layout.nav-closed .shell { grid-template-columns: 0 minmax(0, 1fr); }
+.dashboard-layout.nav-closed .sidebar { visibility: hidden; padding-left: 0; padding-right: 0; border-right: 0; }
+.nav-backdrop { display: none; }
+@media (max-width: 820px) {
+  /* Narrow screens: the sidebar is a drawer over the page, with full labels (not the old icon rail). */
+  .dashboard-layout .shell,
+  .dashboard-layout.nav-closed .shell { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-layout .sidebar,
+  .dashboard-layout.nav-closed .sidebar { position: fixed; top: 64px; left: 0; bottom: 0; z-index: 70; width: min(280px, 85vw); padding: 18px 12px; gap: 4px; visibility: hidden; transform: translateX(-100%); transition: transform 0.25s ease, visibility 0.25s; }
+  .dashboard-layout.nav-open .sidebar { visibility: visible; transform: none; box-shadow: 8px 0 28px rgba(20, 16, 12, 0.22); }
+  .dashboard-layout.nav-open .nav-backdrop { display: block; position: fixed; inset: 64px 0 0; z-index: 65; border: 0; padding: 0; background: rgba(20, 16, 12, 0.38); cursor: default; }
+  .dashboard-layout .sidebar .side-heading,
+  .dashboard-layout .sidebar .side-score,
+  .dashboard-layout .sidebar .side-foot { display: block; }
+  .dashboard-layout .sidebar .side-tile { justify-content: flex-start; padding: 9px 12px; }
+  .dashboard-layout .sidebar .side-tile .lbl { display: inline; }
+  .dashboard-layout .sidebar .side-tile .badge-count { position: static; padding: 2px 8px; font-size: 10px; }
+}
+@media (max-width: 520px) {
+  .dashboard-layout .sidebar,
+  .dashboard-layout.nav-closed .sidebar { top: 58px; }
+  .dashboard-layout.nav-open .nav-backdrop { inset: 58px 0 0; }
+  .nav-toggle { width: 34px; height: 34px; font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-layout .shell,
+  .dashboard-layout .sidebar { transition: none; }
+}
+@media print { .nav-toggle, .nav-backdrop { display: none !important; } }

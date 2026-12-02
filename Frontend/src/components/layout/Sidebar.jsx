@@ -27,7 +27,7 @@ export function Sidebar({ items, children }) {
   const { pathname } = useLocation();
   const isActive = (path) => pathname === path || pathname.startsWith(path + '/');
   return (
-    <nav className="sidebar" aria-label="Main navigation">
+    <nav className="sidebar" id="main-nav" aria-label="Main navigation">
       <div className="side-heading">Workspace</div>
       {items.map((item) => (
         <SidebarTile
