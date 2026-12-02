@@ -102,6 +102,11 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 | Audit log | BE `audit.*`, `utils/auditDiff.js`, `config/auditLog.js` · FE `pages/admin/AuditLog.jsx` |
 | Media (S3) | BE `media.*`, `middlewares/uploadMedia.js`, folders in `config/media.js` (`charts` = chart files, `chartMedia` = scans / photos shown to students) · FE `services/media.service.js` (`MEDIA_FOLDERS` client check) · URL added on read: `utils/chartMedia.js` |
 | Outside website links (Drug Reference → Drugs.com A–Z banner) | BE `config/externalLinks.js` → sent as `externalLinks` with `GET /reference/work-queue` · FE `DrugsAzBanner` in `pages/student/DrugReference.jsx`, styles `.dr-banner` (end of `refinements.css`) |
+| Role permissions (Access Control) | BE `config/modules.js` (modules, actions, `restricted` / `adminOnly` / `ownRecords` flags), `config/access.js` (`defaultPermissions`; `RolePermission` rows store overrides only), `middlewares/permission.js` (`permit(module, action)` after `auth()`), `access.*` (`GET /access`, `PATCH /access/:role/:module`) |
+| Admin Activity (deferred / transferred / stuck student work) | FE `pages/admin/Activity.jsx`, sidebar badge from `ADMIN_WORK_SUMMARY` in `AdminContext` · BE `adminWork.*` (`/admin/work`: list, summary, return to student, resolve transfer, notes) |
+| Admin Overview dashboard | FE `pages/admin/Overview.jsx` |
+| Student Code Search / Coding Guidelines / My Charts / My Certificates pages | FE `pages/student/CodeSearch.jsx`, `CodingGuidelines.jsx` (BE `codingGuideline.*`, `GET /guidelines`), `MyCharts.jsx`, `MyCertificates.jsx` |
+| Pagination speed | FE `components/ui/Pagination.jsx` + `hooks/useApiList.js` (see §4) · BE DB pool `MONGODB_MIN_POOL` / `MONGODB_MAX_POOL` in `config/env.js` → `config/db.js` (keeps Atlas connections open so parallel queries don't wait) |
 | Navigation / sidebar | FE `config/navigation.js`, `components/layout/Sidebar.jsx`. Hamburger open/close (all roles): button in `Header.jsx`, state in `DashboardLayout.jsx` (desktop slides closed, saved in localStorage `cv.sidebarOpen`; ≤820px = drawer, closes on navigate / backdrop / Esc), CSS end of `refinements.css` |
 
 ## 6. Domain rules already decided (don't re-ask, don't undo)
@@ -160,7 +165,8 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
   `public/data/codes/*.js`, `backend/src/data/RVU*` — always targeted reads.
 - After a backend change touching tested areas, run `node --test test/` in `backend/`.
   After a frontend change, `npm run build` in `Frontend/` catches import/syntax errors.
-- Commit only when asked. Working branch is usually `modify` (EHR work: `redesign`); main branch is `master`.
+- Commit only when asked. Current working branch is `redesign-corrections` (earlier: `modify`, `redesign`); the
+  Razorpay chart store lives on `redesign-corrections-ecom` and is not on this branch yet; main branch is `master`.
 - **Chart Review tabs must match the real EHR.** When the user pastes a tab description and asks "correct? do we follow it?": answer with a short real-vs-ours table, then the plan; they then ask to implement it. Pattern: upload file line/block (`config/chartImport.js`) → chart field (Joi + both models + upload service) → rows in `chartReviewRows` (own columns, filters, preview) → test in `test/readChartText.test.js`. Show only data from the uploaded chart (derived values like anesthesia duration are fine); never invent clinical data. Test charts are made by the user; don't add sample data to the repo.
 
 ## 8. Keep this file current
