@@ -28,6 +28,14 @@ export function useApiList(endpoint, { params = {}, limit = 10, initialPage = 1,
   );
   const paramsKey = JSON.stringify(clean);
   const lastParams = useRef(paramsKey);
+  // Pages already fetched, so going back is instant (then refreshed quietly). Emptied on reload.
+  const cache = useRef(new Map());
+  const generation = useRef(0); // bumped on reload, so a late background fetch can't refill old data
+  const keyOf = (p) => JSON.stringify([endpoint, paramsKey, p, limit]);
+  useEffect(() => {
+    cache.current.clear();
+    generation.current += 1;
+  }, [reloadKey, tick]);
 
   // New filter / search: back to page 1 (not on mount, so `initialPage` is kept).
   useEffect(() => {
@@ -39,16 +47,31 @@ export function useApiList(endpoint, { params = {}, limit = 10, initialPage = 1,
   useEffect(() => {
     if (!enabled) return undefined;
     let cancelled = false;
-    setLoading(true);
+    const fetchPage = (p) => get(endpoint, { params: { ...clean, page: p, limit } });
+    // Next / previous page in the background, so the pager's arrows answer at once.
+    const gen = generation.current;
+    const prefetch = (r) =>
+      [page + 1, page - 1]
+        .filter((p) => p >= 1 && p <= (r.totalPages || 1) && !cache.current.has(keyOf(p)))
+        .forEach((p) =>
+          fetchPage(p)
+            .then((x) => gen === generation.current && cache.current.set(keyOf(p), x))
+            .catch(() => {}),
+        );
+    const cached = cache.current.get(keyOf(page));
+    if (cached) setData(cached);
+    setLoading(!cached);
     setError('');
-    get(endpoint, { params: { ...clean, page, limit } })
+    fetchPage(page)
       .then((r) => {
         if (cancelled) return;
         // Past the last page (rows were removed): jump back to the last one.
-        if (r.totalPages && page > r.totalPages) setPage(r.totalPages);
-        else setData(r);
+        if (r.totalPages && page > r.totalPages) return setPage(r.totalPages);
+        cache.current.set(keyOf(page), r);
+        setData(r);
+        prefetch(r);
       })
-      .catch((e) => !cancelled && setError(e.message || 'Could not load data.'))
+      .catch((e) => !cancelled && !cached && setError(e.message || 'Could not load data.'))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -74,6 +97,7 @@ export function useApiList(endpoint, { params = {}, limit = 10, initialPage = 1,
       total: (data && data.totalResults) || 0,
       totalPages: data && data.totalPages,
       onPageChange: setPage,
+      loading: loading && !!data, // a page change (the first load has the page's own loader)
     },
   };
 }

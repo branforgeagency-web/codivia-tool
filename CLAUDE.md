@@ -63,7 +63,7 @@ no `try/catch`/`catchAsync` (Express 5 forwards async errors). Guard routes with
 `src/services/apiHelper.js` + a constant/builder from `src/services/endpoints.js` (ids through
 `encodeURIComponent`, query strings in `options.params`). Page URLs live in `src/routes/paths.js`;
 routes in `src/routes/AppRoutes.jsx` (lazy pages, per role). Shared data: `SessionContext`,
-`StudentContext`, `AdminContext`; reference lists via `useReference()`; paged lists via `useApiList`.
+`StudentContext`, `AdminContext`; reference lists via `useReference()`; paged lists via `useApiList` (caches seen pages, prefetches next/prev, `pagerProps.loading` → pager spinner + rows fade; spread `{...list.pagerProps}` into `<Pagination>` to get it).
 Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; workspace has
 `workspace.css`), colours from `src/theme/theme.js` → CSS variables. Bootstrap Icons for icons.
 

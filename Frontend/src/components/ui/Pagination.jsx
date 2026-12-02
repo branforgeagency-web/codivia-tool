@@ -48,6 +48,7 @@ export function Pagination({
   itemLabel = 'items',
   showFirstLast = true,
   className = '',
+  loading = false, // a page is being fetched: spinner here; CSS fades the rows beside the pager
 }) {
   if (!total) return null;
   const pageCount = Math.max(1, totalPages || Math.ceil(total / pageSize));
@@ -81,12 +82,21 @@ export function Pagination({
   );
 
   return (
-    <nav className={'pager ' + className} aria-label="Pagination" onKeyDown={onKeyDown}>
-      <span className="pager-info">
-        <b>
-          {start}–{end}
-        </b>{' '}
-        of {total} {itemLabel}
+    <nav className={'pager ' + className} aria-label="Pagination" aria-busy={loading || undefined} onKeyDown={onKeyDown}>
+      <span className="pager-info" aria-live="polite">
+        {loading ? (
+          <>
+            <span className="pager-spin" aria-hidden="true" />
+            Loading page {page}…
+          </>
+        ) : (
+          <>
+            <b>
+              {start}–{end}
+            </b>{' '}
+            of {total} {itemLabel}
+          </>
+        )}
       </span>
 
       {pageCount > 1 && (

@@ -5322,3 +5322,10 @@ tbody tr:hover {
   .dashboard-layout .sidebar { transition: none; }
 }
 @media print { .nav-toggle, .nav-backdrop { display: none !important; } }
+
+/* ---- Paged lists: page change in progress (Pagination loading, useApiList) ---- */
+.pager-spin { display: inline-block; width: 12px; height: 12px; margin-right: 7px; vertical-align: -1px; border: 2px solid var(--line); border-top-color: var(--teal); border-radius: 50%; animation: pager-spin 0.7s linear infinite; }
+@keyframes pager-spin { to { transform: rotate(360deg); } }
+/* The old rows fade (and can't be clicked) until the new page arrives. */
+:has(> .pager[aria-busy='true']) > :not(.pager) { opacity: 0.45; pointer-events: none; transition: opacity 0.15s 0.1s; }
+@media (prefers-reduced-motion: reduce) { .pager-spin { animation-duration: 2s; } }
