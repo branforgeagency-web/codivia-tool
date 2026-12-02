@@ -5,7 +5,7 @@ const config = {
   isProduction: env.NODE_ENV === 'production',
   isTest: env.NODE_ENV === 'test',
   port: env.PORT,
-  mongo: { url: env.MONGODB_URL },
+  mongo: { url: env.MONGODB_URL, minPoolSize: env.MONGODB_MIN_POOL, maxPoolSize: Math.max(env.MONGODB_MIN_POOL, env.MONGODB_MAX_POOL) },
   cors: {
     origins: env.CORS_ORIGIN.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean),
   },

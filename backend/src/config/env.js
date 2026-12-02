@@ -9,6 +9,9 @@ const envSchema = Joi.object({
   PORT: Joi.number().port().default(3000),
 
   MONGODB_URL: Joi.string().uri({ scheme: ['mongodb', 'mongodb+srv'] }).required(),
+  // Connections kept open to the database (a remote one costs ~0.5 s per new connection).
+  MONGODB_MIN_POOL: Joi.number().integer().min(0).max(50).default(8),
+  MONGODB_MAX_POOL: Joi.number().integer().min(1).max(200).default(30),
   CORS_ORIGIN: Joi.string().default('http://localhost:8080').description('Comma separated list of allowed origins'),
 
   JWT_ACCESS_SECRET: Joi.string().min(32).required(),
