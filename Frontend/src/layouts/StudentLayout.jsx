@@ -1,5 +1,9 @@
 /* CODIVIA platform — student dashboard layout: header + sidebar menu + routed page */
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { cartHydrated, cartReset, selectCartCount } from '../store/cartSlice.js';
+import { loadCart } from '../store/cartStorage.js';
 import { DashboardLayout } from '../components/layout/DashboardLayout.jsx';
 import { CERT_THRESHOLD } from '../config/constants.js';
 import { STUDENT_NAV } from '../config/navigation.js';
@@ -23,9 +27,19 @@ export function StudentLayout() {
     setCertificatePreview,
   } = useStudent();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const cartCount = useSelector(selectCartCount);
+  // This student's saved cart (chart store); emptied from memory when they leave.
+  const uid = stu && stu.uid;
+  useEffect(() => {
+    if (!uid) return undefined;
+    dispatch(cartHydrated({ owner: uid, items: loadCart(uid) }));
+    return () => dispatch(cartReset());
+  }, [uid, dispatch]);
 
   const navItems = STUDENT_NAV.map((item) => {
     if (item.id === 'charts') return { ...item, count: stats.totalWorked };
+    if (item.id === 'cart') return { ...item, count: cartCount };
     if (item.id === 'certificate') {
       return {
         ...item,

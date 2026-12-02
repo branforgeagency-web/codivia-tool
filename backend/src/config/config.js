@@ -18,6 +18,12 @@ const config = {
   },
   bcrypt: { saltRounds: env.BCRYPT_SALT_ROUNDS },
   seedAdmin: { name: env.ADMIN_NAME, email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD },
+  razorpay: {
+    keyId: env.RAZORPAY_KEY_ID,
+    keySecret: env.RAZORPAY_KEY_SECRET,
+    webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+    enabled: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET),
+  },
   s3: {
     region: env.AWS_REGION,
     bucket: env.AWS_S3_BUCKET,

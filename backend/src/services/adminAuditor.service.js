@@ -1,4 +1,5 @@
-const { Allocation, AuditAssignment, ChartAudit, Department, User } = require('../models');
+const { AuditAssignment, ChartAudit, Department, User } = require('../models');
+const { departmentsOf, studentsInDept } = require('./chartAccess.service');
 const { AUDITOR_STATUS_FILTERS, AUDIT_STATUS } = require('../config/auditors');
 const { ROLES } = require('../config/roles');
 const { USER_STATUS } = require('../config/userStatus');
@@ -118,12 +119,14 @@ const deleteAuditor = async (userId, actor) => {
 const getAssignments = async (userId, { dept } = {}) => {
   const auditor = await findAuditor(userId);
   const studentIds = await User.find(LISTED_STUDENT).distinct('_id');
-  const [departments, allocated, mine] = await Promise.all([
+  // A student "in" a department has allocated or bought charts there (chartAccess.departmentsOf).
+  const [departments, deptsByStudent, mine] = await Promise.all([
     Department.find({ isActive: true }).select('name icon group order').sort({ order: 1, _id: 1 }).lean(),
-    Allocation.aggregate([{ $match: { student: { $in: studentIds } } }, { $group: { _id: '$dept', n: { $sum: 1 } } }]),
+    departmentsOf(studentIds),
     AuditAssignment.aggregate([{ $match: { auditor: auditor._id } }, { $group: { _id: '$dept', n: { $sum: 1 } } }]),
   ]);
-  const allocatedIn = new Map(allocated.map((x) => [x._id, x.n]));
+  const allocatedIn = new Map();
+  deptsByStudent.forEach((set) => set.forEach((d) => allocatedIn.set(d, (allocatedIn.get(d) || 0) + 1)));
   const mineIn = new Map(mine.map((x) => [x._id, x.n]));
   const out = {
     auditor: auditorView(auditor),
@@ -135,8 +138,7 @@ const getAssignments = async (userId, { dept } = {}) => {
   };
   if (!dept) return out;
 
-  const allocations = await Allocation.find({ dept, student: { $in: studentIds } }).select('student').lean();
-  const ids = allocations.map((a) => a.student);
+  const ids = await studentsInDept(dept, studentIds);
   const [students, assignments] = await Promise.all([
     User.find({ _id: { $in: ids } }).select('name email studentId status').sort({ name: 1, _id: 1 }).lean(),
     AuditAssignment.find({ dept, student: { $in: ids } }).select('student auditor').populate('auditor', 'name email').lean(),
@@ -164,7 +166,7 @@ const setAssignments = async (userId, { dept, students }, actor) => {
   const department = await Department.findById(dept).select('name').lean();
   if (!department) throw fieldError('dept', `Department ${dept} not found`);
   const unique = [...new Set(students.map(String))];
-  const allocated = await Allocation.find({ dept, student: { $in: unique } }).distinct('student');
+  const allocated = await studentsInDept(dept, unique);
   const valid = await User.find({ _id: { $in: allocated }, ...LISTED_STUDENT }).distinct('_id');
   if (valid.length !== unique.length) throw fieldError('students', `Some students are not allocated to ${department.name}`);
 

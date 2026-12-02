@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Allocation, Chart, ChartResult, Department } = require('../src/models');
+const { Allocation, Chart, ChartGrant, ChartResult, Department } = require('../src/models');
 const { getMyProgress } = require('../src/services/myProgress.service');
 
 const queryResult = (rows) => ({
@@ -11,7 +11,7 @@ const queryResult = (rows) => ({
 });
 
 test('returns only the signed-in student progress and server-filtered status counts', async (t) => {
-  const models = { Allocation, Chart, ChartResult, Department };
+  const models = { Allocation, Chart, ChartGrant, ChartResult, Department };
   const originals = Object.fromEntries(
     Object.entries(models).map(([name, model]) => [name, { find: model.find, aggregate: model.aggregate }])
   );
@@ -20,9 +20,14 @@ test('returns only the signed-in student progress and server-filtered status cou
   });
 
   const studentId = '0123456789abcdef01234567';
+  // Departments come from allocations and bought charts (chartAccess.departmentsOf).
   Allocation.find = (query) => {
-    assert.deepEqual(query, { student: studentId });
-    return queryResult([{ dept: 'CARDIO' }, { dept: 'GI' }, { dept: 'FP' }]);
+    assert.deepEqual(query, { student: { $in: [studentId] } });
+    return queryResult([{ student: studentId, dept: 'CARDIO' }, { student: studentId, dept: 'GI' }]);
+  };
+  ChartGrant.aggregate = async (pipeline) => {
+    assert.deepEqual(pipeline[0], { $match: { student: { $in: [studentId] } } });
+    return [{ _id: { student: studentId, dept: 'FP' } }];
   };
   Department.find = (query) => {
     assert.deepEqual(query, {

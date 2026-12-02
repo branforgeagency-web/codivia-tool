@@ -2,10 +2,12 @@ import { Card } from '../../components/ui/Card.jsx';
 import { DataTable } from '../../components/ui/DataTable.jsx';
 import { StatCard } from '../../components/ui/StatCard.jsx';
 import { ELEMENT_LABELS } from '../../config/constants.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { SalesSummary } from '../../components/shop/index.js';
 import { useAdmin } from '../../context/AdminContext.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
-import { DEPARTMENT_POOLS } from '../../services/endpoints.js';
+import { get } from '../../services/apiHelper.js';
+import { ADMIN_ORDER_STATS, DEPARTMENT_POOLS } from '../../services/endpoints.js';
 
 // Row fields: GET /department-pools results.
 const POOL_COLUMNS = [
@@ -37,6 +39,13 @@ export function AdminOverview({ reloadKey }) {
     reloadKey,
   });
   const a = (list.data && list.data.analytics) || { departments: 0, totalPool: 0, allocated: 0, students: 0 };
+  // Chart store sales (optional: the overview still works if it fails).
+  const [sales, setSales] = useState(null);
+  useEffect(() => {
+    get(ADMIN_ORDER_STATS)
+      .then(setSales)
+      .catch(() => setSales(null));
+  }, [reloadKey]);
   return (
     <div>
       <div className="page-head">
@@ -49,6 +58,7 @@ export function AdminOverview({ reloadKey }) {
         <StatCard k="Allocated" v={a.allocated.toLocaleString()} s="assigned to students" />
         <StatCard k="Students" v={a.students} s="active" />
       </div>
+      <SalesSummary stats={sales} showLink={true} />
       {list.error && (
         <div className="cvx-msg err" role="alert">
           {list.error}

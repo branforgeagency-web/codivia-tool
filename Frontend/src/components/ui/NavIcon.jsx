@@ -14,6 +14,10 @@ const paths = {
   upload: 'M12 16V3 M7 8l5-5 5 5 M3 15v6h18v-6',
   audit: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 7v5l3 3',
   locked: 'M5 10h14v12H5z M8 10V6a4 4 0 0 1 8 0v4',
+  store: 'M4 8h16l-1 13H5z M9 8V6a3 3 0 0 1 6 0v2',
+  cart: 'M3 4h2l2.5 11h11L21 7H6.2 M10 20a1 1 0 1 0 0-.01 M17 20a1 1 0 1 0 0-.01',
+  orders: 'M6 2h12v20l-3-2-3 2-3-2-3 2z M9 7h6 M9 11h6 M9 15h4',
+  pricing: 'M20 12l-8 8-9-9V3h8z M7.5 7.5h.01',
 };
 
 export function NavIcon({ name }) {

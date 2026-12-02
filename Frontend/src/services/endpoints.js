@@ -97,3 +97,21 @@ export const AUDIT_SUMMARY = `${AUDITS}/summary`; // GET dashboard tiles
 export const AUDIT_STUDENTS = `${AUDITS}/students`; // GET ?search=&dept=&page=
 export const AUDIT_QUEUE = `${AUDITS}/queue`; // GET ?status=pending|draft|completed|all&student=&dept=&priority=&search=&page=
 export const AUDIT = (studentId, chartId) => `${AUDITS}/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}`; // GET · PUT { resultAt, verdict, finalAccuracy, findings, feedback, complete }
+
+// Chart store (student): catalog, chart previews, server cart pricing.
+export const SHOP_CATALOG = '/shop/catalog'; // GET { settings, difficulties, departments }
+export const SHOP_CHARTS = '/shop/charts'; // GET ?dept=&difficulty=&workType=&available=&page=
+export const SHOP_CART_QUOTE = '/shop/cart/quote'; // POST { charts } -> { items, total, problems }
+// Orders + Razorpay payments (student). The server prices and verifies everything.
+export const ORDERS = '/orders'; // GET ?status=&page= · POST { charts } -> { order, checkout }
+export const ORDERS_SUMMARY = `${ORDERS}/summary`; // GET dashboard: bought charts, spent, recent
+export const ORDER = (orderId) => `${ORDERS}/${encodeURIComponent(orderId)}`;
+export const ORDER_VERIFY = (orderId) => `${ORDER(orderId)}/verify`; // POST Razorpay Checkout response
+export const ORDER_EVENTS = (orderId) => `${ORDER(orderId)}/events`; // POST { type: dismissed | client_failed }
+// Admin: orders, sales, prices.
+export const ADMIN_SHOP = '/admin/shop';
+export const ADMIN_ORDERS = `${ADMIN_SHOP}/orders`; // GET ?status=&search=&dept=&page=
+export const ADMIN_ORDER_STATS = `${ADMIN_ORDERS}/stats`; // GET ?days=
+export const ADMIN_ORDER = (orderId) => `${ADMIN_ORDERS}/${encodeURIComponent(orderId)}`;
+export const ADMIN_ORDER_RECHECK = (orderId) => `${ADMIN_ORDER(orderId)}/recheck`; // POST
+export const ADMIN_PRICING = `${ADMIN_SHOP}/pricing`; // GET grid · PUT { prices: [{ dept, difficulty, amount }] }

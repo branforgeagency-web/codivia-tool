@@ -20,6 +20,10 @@ module.exports.ChartUpload = require('./chartUpload.model');
 module.exports.AuditLog = require('./auditLog.model');
 module.exports.AuditAssignment = require('./auditAssignment.model');
 module.exports.ChartAudit = require('./chartAudit.model');
+// Chart store (Razorpay): prices, orders and the charts students bought.
+module.exports.ChartPrice = require('./chartPrice.model');
+module.exports.Order = require('./order.model');
+module.exports.ChartGrant = require('./chartGrant.model');
 // Medicare Physician Fee Schedule (npm run seed:fees) — separate from the code DB.
 module.exports.FeeRelease = require('./feeRelease.model');
 module.exports.FeeRvu = require('./feeRvu.model');

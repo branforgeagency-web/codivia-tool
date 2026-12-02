@@ -1,4 +1,4 @@
-const { Allocation, ChartResult, Department, User } = require('../models');
+const { Allocation, ChartGrant, ChartResult, Department, User } = require('../models');
 const { STUDENT_STATUS_FILTERS, BULK_ALLOCATION } = require('../config/adminStudents');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -56,8 +56,10 @@ const studentView = (s) => ({
 const buildCards = async () => {
   const students = await User.find(LISTED_STUDENT).select(STUDENT_FIELDS).sort({ name: 1, _id: 1 }).lean();
   const ids = students.map((s) => s._id);
-  const [allocations, scores, levels, departments] = await Promise.all([
+  const [allocations, bought, scores, levels, departments] = await Promise.all([
     Allocation.find({ student: { $in: ids } }).select('student dept start end level').lean(),
+    // Charts bought in the store, per student and department.
+    ChartGrant.aggregate([{ $match: { student: { $in: ids } } }, { $group: { _id: { student: '$student', dept: '$dept' }, n: { $sum: 1 } } }]),
     ChartResult.aggregate([
       { $match: { student: { $in: ids } } },
       { $group: { _id: { student: '$student', dept: '$dept' }, n: { $sum: 1 }, sum: { $sum: '$accuracy' } } },
@@ -69,23 +71,31 @@ const buildCards = async () => {
   const orderOf = new Map(departments.map((d) => [d._id, d.order]));
   const allocBy = groupBy(allocations, 'student');
   const scoresBy = groupBy(scores.map((s) => ({ ...s._id, n: s.n, sum: s.sum })), 'student');
+  const boughtBy = groupBy(bought.map((b) => ({ ...b._id, n: b.n })), 'student');
 
   return students.map((s) => {
     const myScores = scoresBy.get(String(s._id)) || [];
     const workedIn = Object.fromEntries(myScores.map((x) => [x.dept, x.n]));
-    const depts = (allocBy.get(String(s._id)) || [])
-      .filter((a) => poolOf(levels, a) > 0)
+    const boughtIn = new Map((boughtBy.get(String(s._id)) || []).map((x) => [x.dept, x.n]));
+    const allocs = (allocBy.get(String(s._id)) || []).filter((a) => poolOf(levels, a) > 0);
+    // Departments with only bought charts have no range (start / end null).
+    const onlyBought = [...boughtIn.keys()].filter((d) => !allocs.some((a) => a.dept === d)).map((dept) => ({ dept, start: null, end: null }));
+    const depts = [...allocs, ...onlyBought]
       .sort((a, b) => (orderOf.get(a.dept) ?? 999) - (orderOf.get(b.dept) ?? 999))
       .map((a) => {
-        const pool = poolOf(levels, a);
-        const assigned = rangeCount(a.start, a.end, pool);
+        const ranged = a.start != null;
+        const pool = ranged ? poolOf(levels, a) : 0;
+        const purchased = boughtIn.get(a.dept) || 0;
+        // The store never sells a chart already in the student's range, so the two simply add up.
+        const assigned = (ranged ? rangeCount(a.start, a.end, pool) : 0) + purchased;
         const worked = workedIn[a.dept] || 0;
         return {
           key: a.dept,
           name: nameOf.get(a.dept) || a.dept,
           start: a.start,
-          end: Math.min(a.end, pool),
-          level: levelOf(a),
+          end: ranged ? Math.min(a.end, pool) : null,
+          level: ranged ? levelOf(a) : null,
+          bought: purchased,
           assigned,
           worked,
           complete: assigned > 0 && worked >= assigned,

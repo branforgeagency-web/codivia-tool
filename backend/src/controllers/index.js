@@ -22,3 +22,6 @@ module.exports.mediaController = require('./media.controller');
 module.exports.feeController = require('./fee.controller');
 module.exports.adminAuditorController = require('./adminAuditor.controller');
 module.exports.chartAuditController = require('./chartAudit.controller');
+module.exports.shopController = require('./shop.controller');
+module.exports.paymentController = require('./payment.controller');
+module.exports.adminShopController = require('./adminShop.controller');

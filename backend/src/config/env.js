@@ -36,6 +36,12 @@ const envSchema = Joi.object({
   AWS_S3_PUBLIC_URL: Joi.string().trim().uri({ scheme: ['https', 'http'] }).default('https://codivia.s3.ap-south-1.amazonaws.com'),
   AWS_ACCESS_KEY_ID: Joi.string().trim().allow(''),
   AWS_SECRET_ACCESS_KEY: Joi.string().trim().allow(''),
+
+  // Razorpay (chart store payments). Optional so the API boots without them; the store then
+  // shows "payments are not set up" and refuses checkout. The secrets never leave the server.
+  RAZORPAY_KEY_ID: Joi.string().trim().allow('').default(''),
+  RAZORPAY_KEY_SECRET: Joi.string().trim().allow('').default(''),
+  RAZORPAY_WEBHOOK_SECRET: Joi.string().trim().allow('').default(''),
 }).unknown();
 
 const { value: env, error } = envSchema

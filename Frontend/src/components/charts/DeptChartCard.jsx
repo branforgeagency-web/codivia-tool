@@ -39,7 +39,9 @@ export function DeptChartCard({ dept: d, onOpen }) {
         <span>{d.worked ? d.avg + '% avg accuracy' : 'Your next challenge'}</span>
       </div>
       <div className="chart-department-footer">
-        <span>{d.range ? `Charts ${d.range.start}–${d.range.end}` : 'No charts assigned'}</span>
+        <span>
+          {[d.range && `Charts ${d.range.start}–${d.range.end}`, d.bought > 0 && `${d.bought} bought`].filter(Boolean).join(' · ') || 'No charts assigned'}
+        </span>
         <button
           type="button"
           className={'btn ' + (done ? 'btn-ghost' : 'btn-teal')}

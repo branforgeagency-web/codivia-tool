@@ -35,7 +35,15 @@ const levelText = (level) => (level && level !== 'all' ? level.charAt(0).toUpper
 function deptChips(student) {
   return (student.departments || []).map((d) => ({
     dk: d.key,
-    text: d.name + ' · ' + levelText(d.level) + d.start + '–' + d.end + ' · ' + d.worked + '/' + d.assigned,
+    // Bought charts: "+5 bought"; a department with only bought charts has no range.
+    text:
+      d.name +
+      ' · ' +
+      [d.start != null && levelText(d.level) + d.start + '–' + d.end, d.bought > 0 && '+' + d.bought + ' bought'].filter(Boolean).join(' ') +
+      ' · ' +
+      d.worked +
+      '/' +
+      d.assigned,
     complete: d.complete,
   }));
 }

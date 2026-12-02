@@ -38,6 +38,7 @@
     "mongoose": "^9.12.0",
     "multer": "^2.5.0",
     "pdfjs-dist": "^4.10.38",
+    "razorpay": "^2.9.8",
     "word-extractor": "^1.0.4"
   },
   "devDependencies": {

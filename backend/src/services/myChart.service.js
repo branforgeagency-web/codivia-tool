@@ -1,8 +1,8 @@
-const { Allocation, Certificate, Chart, ChartResult, ChartWork, Department } = require('../models');
+const { Certificate, Chart, ChartResult, ChartWork, Department } = require('../models');
 const { CERT_THRESHOLD } = require('../config/certificates');
 const { QUEUE_TABS, WORK_STATUS, WORK_TYPES, WORK_TYPE_LIST } = require('../config/workQueue');
 const chartWorkService = require('./chartWork.service');
-const { allocationScope, countLevels, poolOf } = require('./allocation.service');
+const { deptScope, studentScopes } = require('./chartAccess.service');
 const { ALL_LEVELS } = require('../config/allocations');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -44,29 +44,25 @@ const scoresWithPosition = (studentId, depts) =>
     { $project: { _id: 0, chart: 1, dept: 1, accuracy: 1, position: { $arrayElemAt: ['$chart.position', 0] } } },
   ]);
 
-// Every allocated, active department with charts, as a card with progress. Ordered like the admin list.
+// Every active department the student has charts in (allocated range and / or bought charts), as a
+// card with progress. Ordered like the admin list.
 const buildCards = async (student) => {
-  const allocations = await Allocation.find({ student: student._id }).select('dept start end level').lean();
-  const keys = allocations.map((a) => a.dept);
+  const scopes = await studentScopes(student);
+  const keys = scopes.map((s) => s.dept);
   if (!keys.length) return [];
 
-  const [departments, levels, scores] = await Promise.all([
+  const [departments, scores] = await Promise.all([
     Department.find({ _id: { $in: keys }, isActive: true }).select('name icon group elements order').lean(),
-    countLevels(keys),
     scoresWithPosition(student._id, keys),
   ]);
   const deptByKey = new Map(departments.map((d) => [d._id, d]));
-  // Each allocation's charts (by position, or the first N of a difficulty level).
-  const scoped = await Promise.all(
-    allocations.filter((a) => deptByKey.has(a.dept)).map(async (a) => ({ a, pool: poolOf(levels, a), scope: await allocationScope(a, poolOf(levels, a)) }))
-  );
 
-  return scoped
-    .filter(({ scope }) => scope)
-    .map(({ a, pool, scope }) => {
-      const d = deptByKey.get(a.dept);
-      const { range, assigned, level } = scope;
-      const inRange = scores.filter((s) => s.dept === a.dept && scope.has({ _id: s.chart, position: s.position }));
+  return scopes
+    .filter(({ dept }) => deptByKey.has(dept))
+    .map(({ dept, scope }) => {
+      const d = deptByKey.get(dept);
+      const { range, assigned, level, pool } = scope;
+      const inRange = scores.filter((s) => s.dept === dept && scope.has({ _id: s.chart, position: s.position }));
       const worked = inRange.length;
       return {
         key: d._id,
@@ -79,10 +75,11 @@ const buildCards = async (student) => {
         range,
         level,
         assigned,
+        bought: scope.grantIds.length,
         worked,
         remaining: assigned - worked,
         avg: average(inRange.map((s) => s.accuracy)),
-        percent: Math.round((worked / assigned) * 100),
+        percent: assigned ? Math.round((worked / assigned) * 100) : 0,
         status: statusOf(assigned, worked),
       };
     })
@@ -136,19 +133,15 @@ const getMyDepartments = async (student, { search, status = 'all', page = 1, lim
   };
 };
 
-// The student's allocated range in one department, or 404.
-// scope = the charts it covers (allocationService.allocationScope); pool = charts of its level.
+// The student's charts in one department (allocated range and / or bought charts), or 404.
+// scope = chartAccess.deptScope (match, has, assigned …); range is null without an allocation.
 const findMyRange = async (student, deptKey) => {
-  const [allocation, department, levels] = await Promise.all([
-    Allocation.findOne({ student: student._id, dept: deptKey }).select('dept start end level').lean(),
+  const [department, scope] = await Promise.all([
     Department.findOne({ _id: deptKey, isActive: true }).select('name icon group elements').lean(),
-    countLevels([deptKey]),
+    deptScope(student, deptKey),
   ]);
-  if (!allocation || !department) throw notAllocated();
-  const pool = poolOf(levels, allocation);
-  const scope = await allocationScope(allocation, pool);
-  if (!scope) throw notAllocated();
-  return { department, pool, scope, range: scope.range };
+  if (!department || !scope) throw notAllocated();
+  return { department, pool: scope.pool, scope, range: scope.range };
 };
 
 // Where a chart sits in the student's queue: deferred, done (scored or transferred) or to do.
@@ -194,7 +187,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
   const typeCounts = WORK_TYPE_LIST.map((t) => ({ key: t, count: inTab.filter((c) => (c.workType || WORK_TYPES.CODE) === t).length }));
   const ids = inTab.filter((c) => type === 'all' || (c.workType || WORK_TYPES.CODE) === type).map((c) => c._id);
 
-  const match = { dept: deptKey, _id: { $in: ids } }; // ids are already inside the allocation
+  const match = { dept: deptKey, _id: { $in: ids } }; // ids are already the student's charts
   if (search) {
     const term = escapeRegex(search);
     match.$or = [
@@ -224,6 +217,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
       range,
       level: scope.level || ALL_LEVELS,
       assigned,
+      bought: scope.grantIds.length,
       worked: scored.length,
       avg: average(scored.map((c) => scoreOf.get(c._id).accuracy)),
       percent: assigned ? Math.round((scored.length / assigned) * 100) : 0,

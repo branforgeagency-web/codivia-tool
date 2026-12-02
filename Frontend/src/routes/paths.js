@@ -11,6 +11,9 @@ export const PATHS = {
   certificate: '/certificate',
   myCertificates: '/my-certificates',
   resume: '/resume',
+  store: '/store',
+  cart: '/cart',
+  orders: '/orders',
   // admin
   adminOverview: '/admin/overview',
   adminDepartments: '/admin/departments',
@@ -20,6 +23,8 @@ export const PATHS = {
   adminQueries: '/admin/queries',
   adminActivity: '/admin/activity',
   adminAudit: '/admin/audit',
+  adminOrders: '/admin/orders',
+  adminPricing: '/admin/pricing',
   // auditor
   auditorDashboard: '/auditor/dashboard',
   auditorStudents: '/auditor/students',

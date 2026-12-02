@@ -5,6 +5,7 @@ import { ElementTiles } from '../../components/ui/ElementTiles.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
 import { StatCard } from '../../components/ui/StatCard.jsx';
+import { PurchasesCard } from '../../components/shop/index.js';
 import { useNavigate } from 'react-router-dom';
 import { useStudent } from '../../context/StudentContext.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
@@ -43,6 +44,7 @@ export function Dashboard({ stu, reloadKey, onGoDept }) {
             />
           </div>
           <DeptAccuracy rows={st.deptAccuracy || []} onGoDept={onGoDept} />
+          <PurchasesCard />
           <Card title="Your Departments">
             <div style={{ padding: 16 }}>
               {!list.total ? (

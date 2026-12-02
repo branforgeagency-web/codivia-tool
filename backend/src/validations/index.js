@@ -20,3 +20,4 @@ module.exports.mediaValidation = require('./media.validation');
 module.exports.feeValidation = require('./fee.validation');
 module.exports.adminAuditorValidation = require('./adminAuditor.validation');
 module.exports.chartAuditValidation = require('./chartAudit.validation');
+module.exports.shopValidation = require('./shop.validation');

@@ -1,7 +1,8 @@
 const path = require('path');
 const mammoth = require('mammoth');
 const WordExtractor = require('word-extractor');
-const { Chart, ChartResult, ChartUpload, ChartWork, Department } = require('../models');
+const { Chart, ChartGrant, ChartResult, ChartUpload, ChartWork, Department } = require('../models');
+const { PAID_CHART_LOCK } = require('../config/payments');
 const { UPLOAD_STATUS } = require('../models/chartUpload.model');
 const { CHART_UPLOAD, UPLOAD_LIMITS } = require('../config/chartUploads');
 const { WORK_LIMITS, WORK_TYPES } = require('../config/workQueue');
@@ -353,13 +354,18 @@ const publishAndSave = async (upload, deptName) => {
 // Takes the chart back out of the pool. Refused once a student has submitted it, so no score is lost.
 const unpublish = async (upload) => {
   if (upload.chart) {
-    if (await ChartResult.exists({ chart: upload.chart })) {
-      throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay published');
-    }
+    await assertRemovable(upload.chart);
     await removeFromPool(upload.chart);
   }
   upload.chart = null;
   upload.status = UPLOAD_STATUS.DRAFT;
+};
+
+// A chart leaves the pool only while no student has submitted it or paid for it.
+const assertRemovable = async (chartId) => {
+  const [submitted, bought] = await Promise.all([ChartResult.exists({ chart: chartId }), ChartGrant.exists({ chart: chartId })]);
+  if (submitted) throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay published');
+  if (bought) throw new ApiError(httpStatus.CONFLICT, PAID_CHART_LOCK);
 };
 
 // Newest first, paged; `filters` counts cover every upload.
@@ -482,4 +488,4 @@ const deleteUpload = async (id) => {
   if (upload.sourceFile && upload.sourceFile.key) await deleteFile(upload.sourceFile.key);
 };
 
-module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, getSourceFile, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };
+module.exports = { assertRemovable, removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, getSourceFile, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };

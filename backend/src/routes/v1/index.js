@@ -24,6 +24,9 @@ const mediaRoute = require('./media.route');
 const feeRoute = require('./fee.route');
 const adminAuditorRoute = require('./adminAuditor.route');
 const chartAuditRoute = require('./chartAudit.route');
+const shopRoute = require('./shop.route');
+const orderRoute = require('./order.route');
+const adminShopRoute = require('./adminShop.route');
 
 const router = express.Router();
 
@@ -42,6 +45,7 @@ const routes = [
   { path: '/admin/work', route: adminWorkRoute },
   { path: '/admin/audit', route: auditRoute },
   { path: '/admin/auditors', route: adminAuditorRoute },
+  { path: '/admin/shop', route: adminShopRoute },
   { path: '/audits', route: chartAuditRoute },
   { path: '/media-upload', route: mediaRoute },
   { path: '/reference', route: referenceRoute },
@@ -53,6 +57,8 @@ const routes = [
   { path: '/certificates', route: certificateRoute },
   { path: '/my-charts', route: myChartRoute },
   { path: '/my-progress', route: myProgressRoute },
+  { path: '/shop', route: shopRoute },
+  { path: '/orders', route: orderRoute },
 ];
 
 routes.forEach(({ path, route }) => router.use(path, route));

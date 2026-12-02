@@ -1,4 +1,4 @@
-const { Allocation, Chart, ChartResult, ChartWork, Code, Department } = require('../models');
+const { Chart, ChartResult, ChartWork, Code, Department } = require('../models');
 const { CHARGE_SESSION, WORK_LIMITS, WORK_STATUS, WORK_TYPES } = require('../config/workQueue');
 const { CODE_SYSTEMS } = require('../config/codes');
 const { DX_CLASS_LABELS, encounterProfile } = require('../config/encounter');
@@ -9,23 +9,21 @@ const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { gradeWork, toSaved } = require('../utils/gradeWork');
 const certificateService = require('./certificate.service');
-const { inAllocation } = require('./allocation.service');
+const { canOpenChart } = require('./chartAccess.service');
 
 // ---------- Student chart work: autosave, defer, transfer, physician query, comments, submit ----------
-// Every call is scoped to the signed-in student and to charts inside their allocated range.
+// Every call is scoped to the signed-in student and to their charts (allocated range or bought).
 
 const DUPLICATE_KEY = 11000;
 const MAX_TIME_SPENT = 24 * 60 * 60; // seconds
 
-// The chart if it is in the student's allocation for this department (404 otherwise).
+// The chart if the student has it: in their allocation range or bought (404 otherwise).
 const findChart = async (student, deptKey, chartId, select = '_id dept deptName position difficulty workType') => {
   const filter = { _id: chartId };
   if (deptKey) filter.dept = deptKey;
   const chart = await Chart.findOne(filter).select(select).lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
-  const allocation = await Allocation.findOne({ student: student._id, dept: chart.dept }).select('start end level').lean();
-  // By position, or (a level allocation) the chart's place among that difficulty's charts.
-  if (!(await inAllocation(allocation, chart))) {
+  if (!(await canOpenChart(student, chart))) {
     throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
   }
   return chart;

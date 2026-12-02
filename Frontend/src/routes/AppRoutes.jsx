@@ -24,6 +24,9 @@ const DrugReference = lazy(() => import('../pages/student/DrugReference.jsx'));
 const Certificate = lazy(() => import('../pages/student/CertificatePage.jsx'));
 const MyCertificates = lazy(() => import('../pages/student/MyCertificates.jsx'));
 const ResumeBuilder = lazy(() => import('../pages/student/resume/ResumeBuilder.jsx'));
+const ChartStore = lazy(() => import('../pages/student/shop/ChartStore.jsx'));
+const Cart = lazy(() => import('../pages/student/shop/Cart.jsx'));
+const MyOrders = lazy(() => import('../pages/student/shop/MyOrders.jsx'));
 // admin pages
 const AdminOverview = lazy(() => import('../pages/admin/Overview.jsx'));
 const AdminDepartments = lazy(() => import('../pages/admin/Departments.jsx'));
@@ -33,6 +36,8 @@ const AdminUpload = lazy(() => import('../pages/admin/Upload.jsx'));
 const AdminQueries = lazy(() => import('../pages/admin/Queries.jsx'));
 const AdminActivity = lazy(() => import('../pages/admin/Activity.jsx'));
 const AdminAudit = lazy(() => import('../pages/admin/AuditLog.jsx'));
+const AdminOrders = lazy(() => import('../pages/admin/Orders.jsx'));
+const AdminPricing = lazy(() => import('../pages/admin/Pricing.jsx'));
 
 // auditor pages (code search / guidelines / drug reference are the students' pages)
 const AuditorDashboard = lazy(() => import('../pages/auditor/AuditStation.jsx'));
@@ -70,6 +75,9 @@ function StudentRoutes() {
           <Route path={PATHS.certificate} element={<Certificate />} />
           <Route path={PATHS.myCertificates} element={<MyCertificates />} />
           <Route path={PATHS.resume} element={<ResumeBuilder />} />
+          <Route path={PATHS.store} element={<ChartStore />} />
+          <Route path={PATHS.cart} element={<Cart />} />
+          <Route path={PATHS.orders} element={<MyOrders />} />
         </Route>
         <Route path={PATHS.charts + '/:dept/:chartId'} element={<Coder />} />
         <Route path="*" element={<StudentHome />} />
@@ -91,6 +99,8 @@ function AdminRoutes() {
         <Route path="queries" element={<AdminQueries />} />
         <Route path="activity" element={<AdminActivity />} />
         <Route path="audit" element={<AdminAudit />} />
+        <Route path="orders" element={<AdminOrders />} />
+        <Route path="pricing" element={<AdminPricing />} />
       </Route>
       <Route path="*" element={<Navigate to={PATHS.adminOverview} replace />} />
     </Routes>

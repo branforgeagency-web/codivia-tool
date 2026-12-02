@@ -6,6 +6,10 @@ import { get, SESSION_EXPIRED_EVENT } from '../services/apiHelper.js';
 import { CHART_RESULTS, DEPARTMENTS, MY_CHARTS } from '../services/endpoints.js';
 import * as authApi from '../services/auth.service.js';
 import { clearLocalDrafts } from '../offline/draftStore.js';
+import { store } from '../store/index.js';
+import { cartReset } from '../store/cartSlice.js';
+import { checkoutReset } from '../store/checkoutSlice.js';
+import { clearStoredCart } from '../store/cartStorage.js';
 
 const SessionContext = createContext(null);
 
@@ -157,7 +161,12 @@ export function SessionProvider({ children }) {
 
   const logout = () => {
     // Shared lab PCs: signing out removes this user's unsynced workspace drafts from the device.
-    if (session && session.user && session.user.uid) clearLocalDrafts(session.user.uid);
+    if (session && session.user && session.user.uid) {
+      clearLocalDrafts(session.user.uid);
+      clearStoredCart(session.user.uid); // and their chart store cart
+    }
+    store.dispatch(cartReset());
+    store.dispatch(checkoutReset());
     navigate(PATHS.signIn);
     setSession(null);
     authApi.logout();

@@ -1,4 +1,5 @@
-const { Allocation, Chart, ChartResult, Department } = require('../models');
+const { Chart, ChartResult, Department } = require('../models');
+const { departmentsOf } = require('./chartAccess.service');
 const { CERT_THRESHOLD } = require('../config/certificates');
 
 const FILTERS = [
@@ -12,8 +13,9 @@ const statusOf = (worked) =>
   worked >= CERT_THRESHOLD ? 'certified' : worked > 0 ? 'in-progress' : 'not-started';
 
 const getMyProgress = async (student, { status = 'all' } = {}) => {
-  const [allocations, aggregates] = await Promise.all([
-    Allocation.find({ student: student._id }).select('dept').lean(),
+  // Departments with allocated or bought charts.
+  const [owned, aggregates] = await Promise.all([
+    departmentsOf([student._id]),
     ChartResult.aggregate([
       { $match: { student: student._id } },
       {
@@ -25,7 +27,7 @@ const getMyProgress = async (student, { status = 'all' } = {}) => {
     ]),
   ]);
 
-  const keys = allocations.map((allocation) => allocation.dept);
+  const keys = [...(owned.get(String(student._id)) || [])];
   const [departments, pools] = keys.length
     ? await Promise.all([
         Department.find({ _id: { $in: keys }, isActive: true })

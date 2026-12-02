@@ -8,6 +8,9 @@ export const STUDENT_NAV = [
   { id: 'dashboard', path: PATHS.dashboard, ic: '🏠', lbl: 'Dashboard', ...tiles.dashboard },
   { id: 'charts', path: PATHS.charts, ic: '📋', lbl: 'My Charts', ...tiles.charts },
   { id: 'progress', path: PATHS.progress, ic: '📊', lbl: 'My Progress', ...tiles.progress },
+  { id: 'store', path: PATHS.store, ic: '🛍️', lbl: 'Chart Store', ...tiles.upload },
+  { id: 'cart', path: PATHS.cart, ic: '🛒', lbl: 'Cart', ...tiles.upload },
+  { id: 'orders', path: PATHS.orders, ic: '🧾', lbl: 'My Orders', ...tiles.myCertificates },
   { id: 'findcode', path: PATHS.codeSearch, ic: '🔍', lbl: 'CODIVIA Code Search', ...tiles.codeSearch },
   { id: 'guide', path: PATHS.guidelines, ic: '📘', lbl: 'Coding Guidelines', ...tiles.guidelines },
   { id: 'drugref', path: PATHS.drugReference, ic: '💊', lbl: 'Drug Reference', ...tiles.drugReference },
@@ -24,6 +27,8 @@ export const ADMIN_NAV = [
   { id: 'activity', path: PATHS.adminActivity, ic: '🧾', lbl: 'Chart Activity', ...tiles.resume },
   { id: 'upload', path: PATHS.adminUpload, ic: '📤', lbl: 'Upload Charts', ...tiles.upload },
   { id: 'queries', path: PATHS.adminQueries, ic: '💬', lbl: 'Physician Queries', ...tiles.guidelines },
+  { id: 'orders', path: PATHS.adminOrders, ic: '🧾', lbl: 'Orders & Sales', ...tiles.upload },
+  { id: 'pricing', path: PATHS.adminPricing, ic: '🏷️', lbl: 'Chart Prices', ...tiles.certificate },
   { id: 'audit', path: PATHS.adminAudit, ic: '📜', lbl: 'Audit Log', ...tiles.codeSearch },
 ];
 

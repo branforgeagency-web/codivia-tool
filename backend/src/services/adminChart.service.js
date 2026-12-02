@@ -1,5 +1,5 @@
-const { Chart, ChartResult, ChartUpload, Department } = require('../models');
-const { applyChartFields, applyUploadEdits, chartFields, checkPublishable, deleteUpload, removeFromPool } = require('./chartUpload.service');
+const { Chart, ChartUpload, Department } = require('../models');
+const { applyChartFields, applyUploadEdits, assertRemovable, chartFields, checkPublishable, deleteUpload, removeFromPool } = require('./chartUpload.service');
 const { DIFFICULTIES } = require('../models/chart.model');
 const { DEPARTMENT_GROUPS } = require('../config/departments');
 const { DEPARTMENT_FILTERS } = require('../config/adminDepartments');
@@ -194,9 +194,7 @@ const deleteChart = async (chartId) => {
   const upload = await ChartUpload.findOne({ chart: chartId }).select('_id').lean();
   if (upload) await deleteUpload(upload._id);
   else {
-    if (await ChartResult.exists({ chart: chartId })) {
-      throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay published');
-    }
+    await assertRemovable(chartId);
     await removeFromPool(chartId);
   }
   return { id: chartId, title: chart.title, deptName: chart.deptName || chart.dept };
