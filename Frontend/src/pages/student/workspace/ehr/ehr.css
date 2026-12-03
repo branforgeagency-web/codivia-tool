@@ -2419,3 +2419,10 @@ body.ehr-resizing-y * {
   line-height: 16px;
   color: var(--w-line);
 }
+
+/* Inpatient step 5 (Group & Validate): what is still open before the claim is final. */
+.ehr-validate { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; padding: 9px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: var(--e-bg, #fbf7f3); border: 1px solid var(--line); }
+.ehr-validate.err { color: #b42318; background: #fdecea; border-color: #f4b9b2; }
+.ehr-validate.warn { color: #8a5a00; background: #fff6e0; border-color: #f1d79a; }
+.ehr-validate.ok { color: #1f7a3f; background: #eaf6ee; border-color: #bfe3cb; }
+.ehr-validate .btn { margin-left: auto; }

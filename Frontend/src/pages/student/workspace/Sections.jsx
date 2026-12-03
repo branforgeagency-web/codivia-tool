@@ -82,11 +82,15 @@ function DxEditRow({ x, set, editDx, onDone, colSpan }) {
 }
 
 // letters: show each diagnosis's pointer letter (A, B, C …), the letter charge lines link to.
-export function DxSection({ draft, change, set, lists, readOnly, evidence, docs, onGoEvidence, onInfo, removeDx, editDx, letters }) {
+// show: 'first' = only the principal / primary row, 'secondary' = only the others (inpatient steps 2
+// and 3), unset = all rows. Row numbers stay the claim sequence.
+export function DxSection({ draft, change, set, lists, readOnly, evidence, docs, onGoEvidence, onInfo, removeDx, editDx, letters, show }) {
   const [dragId, setDragId] = useState(null);
   const [over, setOver] = useState(null);
   const [editing, setEditing] = useState(null);
   const P = set.firstListed;
+  const rows = draft.dx.map((x, i) => [x, i]).filter(([x]) => !show || (show === 'first' ? x.cls === P : x.cls !== P));
+  const heading = show === 'first' ? (P === 'principal' ? 'Principal diagnosis' : 'Primary diagnosis') : show === 'secondary' ? 'Secondary diagnoses' : 'Diagnoses';
   const pinned = draft.dx[0] && draft.dx[0].cls === P; // row 1 holds the first-listed diagnosis
   const movable = (i) => !readOnly && !(pinned && i === 0) && draft.dx[i].cls !== P;
   const canMoveTo = (to) => !(pinned && to === 0);
@@ -107,17 +111,21 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
   return (
     <div className="sec">
       <div className="sh">
-        <h3>Diagnoses</h3>
+        <h3>{heading}</h3>
         <span className="hint">
           {readOnly
             ? 'As billed.'
-            : `Sequence 1 is the ${firstTerm(set)}${set.ip ? '' : ' (first-listed)'}. Drag ⣿ or use ▲▼ to re-sequence secondary diagnoses.${letters ? ' Letters A, B, C… are linked to charge lines in step 5.' : ''}`}
+            : show === 'first'
+              ? `The condition established after study to be chiefly responsible for the admission. It is always sequence 1. Choose its POA indicator.`
+              : show === 'secondary'
+                ? 'Conditions that coexisted or developed and affected the stay. Choose a POA indicator for each; drag ⣿ or use ▲▼ to re-sequence.'
+                : `Sequence 1 is the ${firstTerm(set)}${set.ip ? '' : ' (first-listed)'}. Drag ⣿ or use ▲▼ to re-sequence secondary diagnoses.${letters ? ' Letters A, B, C… are linked to charge lines in step 5.' : ''}`}
         </span>
         <span className="r">
           {draft.dx.length} of {set.maxDx}
         </span>
       </div>
-      {draft.dx.length ? (
+      {rows.length ? (
         <table className="wsx-lines wsx-dxt">
           <thead>
             <tr>
@@ -130,7 +138,7 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
             </tr>
           </thead>
           <tbody>
-            {draft.dx.map((x, i) =>
+            {rows.map(([x, i]) =>
               editing === x.id ? (
                 <DxEditRow key={x.id} x={x} set={set} editDx={editDx} colSpan={cols} onDone={() => setEditing(null)} />
               ) : (
@@ -227,7 +235,13 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
           </tbody>
         </table>
       ) : (
-        <div className="empty">No diagnoses yet. Choose the diagnosis type, type an ICD-10-CM code in the box above and press Enter.</div>
+        <div className="empty">
+          {show === 'first'
+            ? 'No principal diagnosis yet. Type its ICD-10-CM code in the box above and press Enter.'
+            : show === 'secondary'
+              ? 'No secondary diagnoses yet. Type an ICD-10-CM code in the box above and press Enter, or tick the box below if there are none.'
+              : 'No diagnoses yet. Choose the diagnosis type, type an ICD-10-CM code in the box above and press Enter.'}
+        </div>
       )}
     </div>
   );

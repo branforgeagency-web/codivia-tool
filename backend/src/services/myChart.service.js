@@ -9,6 +9,7 @@ const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
 const { chartHeader, HEADER_FIELDS } = require('../utils/chartHeader');
 const { encounterProfile, isInpatientElements } = require('../config/encounter');
+const { CODING_SETTINGS, CODING_SETTING_LIST, SETTING_INFO, settingOf } = require('../config/codingSettings');
 const { DEMOGRAPHICS } = require('../config/demographics');
 const { CODING_STEP_RULES } = require('../config/codingSteps');
 const { DRAFT_SYNC } = require('../config/drafts');
@@ -171,23 +172,48 @@ const queueColumns = (c) => {
     facility: e.facility || h.facility,
     provider: e.provider || h.provider,
     ptype,
+    admit: e.admit || '',
+    discharge: e.discharge || '',
+    los: lengthOfStay(e),
+    disposition: e.disposition || '',
   };
 };
 
-// Chart queue for one department: the student's allocated charts, 10 per page. Tabs follow the
-// student's own work (to do / deferred / completed), chips filter by work type, search covers the
-// chart ID, patient name and record header.
-const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', page = 1, limit = 10 } = {}) => {
+// Days from admit to discharge (midnights), else the LOS written on the chart.
+const DAY = 24 * 60 * 60 * 1000;
+const lengthOfStay = (e) => {
+  const a = Date.parse(e.admit);
+  const d = Date.parse(e.discharge);
+  if (!Number.isNaN(a) && !Number.isNaN(d) && d >= a) return String(Math.round((d - a) / DAY));
+  return e.los ? String(e.los) : '';
+};
+
+// The asked coding setting when it has charts, else the first one that has charts (outpatient first).
+const pickSetting = (asked, counts) => {
+  if (asked && counts[asked]) return asked;
+  return CODING_SETTING_LIST.find((k) => counts[k]) || asked || CODING_SETTINGS.OP;
+};
+
+// Chart queue for one department: the student's allocated charts, 10 per page. The coding setting
+// (outpatient / inpatient) picks which charts, counts and columns; tabs follow the student's own work
+// (to do / deferred / completed), chips filter by work type, search covers the chart ID, patient
+// name and record header.
+const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', setting: asked, page = 1, limit = 10 } = {}) => {
   const { department, pool, scope, range } = await findMyRange(student, deptKey);
   const inRange = scope.match;
 
-  const [rangeCharts, results, works] = await Promise.all([
-    Chart.find(inRange).select('_id workType').lean(),
+  const [allCharts, results, works] = await Promise.all([
+    Chart.find(inRange).select('_id workType encounterType billingType').lean(),
     ChartResult.find({ student: student._id, dept: deptKey }).select('chart accuracy at audit.verdict').lean(),
     ChartWork.find({ student: student._id, dept: deptKey }).select('chart status defer transfer updatedAt').lean(),
   ]);
   const scoreOf = new Map(results.map((r) => [r.chart, r]));
   const workOf = new Map(works.map((w) => [w.chart, w]));
+  const settingCounts = Object.fromEntries(CODING_SETTING_LIST.map((k) => [k, 0]));
+  const settingById = new Map(allCharts.map((c) => [c._id, settingOf(c, department.elements)]));
+  settingById.forEach((k) => settingCounts[k]++);
+  const setting = pickSetting(asked, settingCounts);
+  const rangeCharts = allCharts.filter((c) => settingById.get(c._id) === setting);
   const byTab = { todo: [], deferred: [], done: [] };
   rangeCharts.forEach((c) => byTab[tabOf(workOf.get(c._id), scoreOf.has(c._id))].push(c));
   const inTab = status === 'all' ? rangeCharts : byTab[status];
@@ -216,12 +242,16 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
     Chart.countDocuments(match),
   ]);
   const scored = rangeCharts.filter((c) => scoreOf.has(c._id));
-  const { assigned } = scope;
+  const assigned = rangeCharts.length; // in this setting
 
   return {
     department: { key: department._id, name: department.name, icon: department.icon, group: department.group, elements: department.elements, pool },
+    setting,
+    settings: CODING_SETTING_LIST.map((k) => ({ key: k, ...SETTING_INFO[k], columns: undefined, count: settingCounts[k] })),
+    columns: SETTING_INFO[setting].columns,
     summary: {
       range,
+      allAssigned: scope.assigned,
       level: scope.level || ALL_LEVELS,
       assigned,
       worked: scored.length,

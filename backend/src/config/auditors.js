@@ -78,7 +78,7 @@ const AUDIT_SECTIONS = Object.freeze([
   { key: 'cpt', label: 'CPT procedures & services', when: 'lines', step: 'cpt' },
   { key: 'hcpcs', label: 'HCPCS Level II', when: 'lines', step: 'hcpcs' },
   { key: 'dx', label: 'ICD-10-CM diagnoses (in sequence)', step: 'dx', finding: 'sequencing' },
-  { key: 'pcs', label: 'ICD-10-PCS procedures', when: 'facility' },
+  { key: 'pcs', label: 'ICD-10-PCS procedures', when: 'facility', step: 'pcs' },
   { key: 'mods', label: 'Modifiers, units & diagnosis link', when: 'lines', step: 'mods', finding: 'modifier' },
   { key: 'abs', label: 'Abstract', when: 'facility' },
   { key: 'drg', label: 'MS-DRG', when: 'facility', finding: 'drg' },

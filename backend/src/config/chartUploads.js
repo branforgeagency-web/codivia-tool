@@ -21,7 +21,7 @@ const UPLOAD_LIMITS = Object.freeze({
 
 // Work-queue fields an uploaded chart can carry (documents, encounter, original charges, denial …).
 const CASE_LIMITS = Object.freeze({
-  documents: 12,
+  documents: 60, // inpatient stays carry many notes (H&P, daily progress notes, consults, op notes, DS …)
   previousRecords: 20,
   previousCodes: 50,
   episodes: 10,

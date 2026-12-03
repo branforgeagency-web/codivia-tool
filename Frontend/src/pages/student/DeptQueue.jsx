@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
@@ -83,14 +83,119 @@ function Status({ c }) {
 
 const actionLabel = (c, info) => (c.accuracy !== null ? 'Redo' : c.deferReason || c.transferredTo ? 'Resume' : c.inProgress ? 'Continue' : info.act);
 
+// The last coding setting picked per department (outpatient / inpatient), kept on this device.
+const settingKey = (dept) => 'cv.setting.' + dept;
+const savedSetting = (dept) => {
+  try {
+    return localStorage.getItem(settingKey(dept)) || undefined;
+  } catch {
+    return undefined;
+  }
+};
+const saveSetting = (dept, k) => {
+  try {
+    localStorage.setItem(settingKey(dept), k);
+  } catch {
+    /* private mode: the URL still holds it */
+  }
+};
+
+const withSetting = (k) => (p) => {
+  const next = new URLSearchParams(p);
+  next.set('setting', k);
+  return next;
+};
+
+// Coding setting cards above the queue (?setting=OP|IP). A setting without charts is disabled.
+function SettingPicker({ settings, value, onPick }) {
+  return (
+    <div className="setting-pick">
+      <div className="setting-pick-h">
+        <strong>Coding setting</strong> — choose before you open a chart
+      </div>
+      <div className="setting-pick-row" role="group" aria-label="Coding setting">
+        {settings.map((s) => (
+          <button
+            type="button"
+            key={s.key}
+            aria-pressed={value === s.key}
+            disabled={!s.count}
+            title={s.count ? undefined : s.empty}
+            onClick={() => onPick(s.key)}
+          >
+            <span className="setting-pick-t">{s.label}</span>
+            <span className="setting-pick-s">{[...s.codeSets, s.count + ' chart' + (s.count === 1 ? '' : 's')].join(' · ')}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const cellText = { fontSize: 12.5 };
+
+// One queue cell by column key (columns come from the server per coding setting).
+function Cell({ col, c, t, onOpen }) {
+  switch (col) {
+    case 'mrn':
+      return (
+        <>
+          <div style={{ fontWeight: 600, fontFamily: "'SF Mono',monospace", fontSize: 12.5 }}>{c.mrn || '—'}</div>
+          <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+            {c.id}
+            {c.handwritten ? <span style={{ ...pill(TYPE_TONE.brand), marginLeft: 6, fontSize: 9.5, padding: '1px 6px' }}>✎ HANDWRITTEN</span> : null}
+          </div>
+        </>
+      );
+    case 'payer':
+      return (
+        <>
+          <div style={cellText}>{c.payer || '—'}</div>
+          {c.facility && <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>{c.facility}</div>}
+        </>
+      );
+    case 'stay':
+      return <div style={{ ...cellText, whiteSpace: 'nowrap' }}>{c.admit || c.discharge ? (c.admit || '—') + ' → ' + (c.discharge || '—') : '—'}</div>;
+    case 'notes':
+      return <WorkNotes c={c} info={t} />;
+    case 'status':
+      return <Status c={c} />;
+    case 'action':
+      return (
+        <button className={'btn ' + (c.accuracy !== null ? 'btn-ghost' : 'btn-teal')} style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c)}>
+          {actionLabel(c, t)}
+        </button>
+      );
+    default: // provider, los, disposition …
+      return <div style={cellText}>{c[col] || '—'}</div>;
+  }
+}
+
 export function DeptQueue({ dept, results, onBack, onOpen }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('todo');
   const [type, setType] = useState('all');
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('setting') || savedSetting(dept);
   const search = useDebounced(q.trim());
   const { ref } = useReference(); // work-type labels from the database
   // Reload when a chart is submitted (results change), so scores and counts stay current.
-  const list = useApiList(MY_DEPT_CHARTS(dept), { params: { status, type, search }, reloadKey: Object.keys(results).length });
+  const list = useApiList(MY_DEPT_CHARTS(dept), { params: { setting: asked, status, type, search }, reloadKey: Object.keys(results).length });
+  const shown = list.data && list.data.setting;
+  // The server picks the setting when none is in the URL or the URL's one has no charts: show it there.
+  // (Counts are per department, so they stay right while a newly picked setting is still loading.)
+  const inUrl = params.get('setting');
+  const settings = (list.data && list.data.settings) || [];
+  const urlUsable = settings.some((s) => s.key === inUrl && s.count > 0);
+  useEffect(() => {
+    if (!shown || urlUsable) return;
+    saveSetting(dept, shown);
+    setParams(withSetting(shown), { replace: true });
+  }, [shown, urlUsable, dept, setParams]);
+  const pickSetting = (k) => {
+    saveSetting(dept, k);
+    setParams(withSetting(k));
+  };
 
   if (list.error && !list.data) {
     return (
@@ -107,6 +212,7 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
   const d = list.data.department;
   const sum = list.data.summary;
   const charts = list.results;
+  const columns = list.data.columns || [];
 
   return (
     <div className="chart-queue">
@@ -115,8 +221,9 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
       </button>
       <div className="page-head">
         <h1>{d.name}</h1>
-        <p>{sum.assigned + ' charts allocated to you · ' + (d.elements || []).map((x) => ELEMENT_LABELS[x] || x).join(' · ')}</p>
+        <p>{(sum.allAssigned ?? sum.assigned) + ' charts allocated to you · ' + (d.elements || []).map((x) => ELEMENT_LABELS[x] || x).join(' · ')}</p>
       </div>
+      {settings.length > 0 && <SettingPicker settings={settings} value={shown} onPick={pickSetting} />}
       <div className="stat-row">
         <StatCard k="Allocated" v={sum.assigned} s="assigned to you" />
         <StatCard k="Worked" v={sum.worked} s="in this allocation" teal={true} />
@@ -153,9 +260,9 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
             <caption className="sr-only">Allocated charts for {d.name}</caption>
             <thead>
               <tr>
-                {['MRN · Chart', 'Provider', 'Payer', 'Work notes', 'Status', 'Action'].map((h) => (
-                  <th key={h} scope="col">
-                    {h}
+                {columns.map((h) => (
+                  <th key={h.key} scope="col">
+                    {h.label}
                   </th>
                 ))}
               </tr>
@@ -165,31 +272,11 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
                 const t = workTypeInfo(ref, c.workType || 'code');
                 return (
                   <tr key={c.id}>
-                    <td>
-                      <div style={{ fontWeight: 600, fontFamily: "'SF Mono',monospace", fontSize: 12.5 }}>{c.mrn || '—'}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                        {c.id}
-                        {c.handwritten ? <span style={{ ...pill(TYPE_TONE.brand), marginLeft: 6, fontSize: 9.5, padding: '1px 6px' }}>✎ HANDWRITTEN</span> : null}
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ fontSize: 12.5 }}>{c.provider || '—'}</div>
-                    </td>
-                    <td>
-                      <div style={{ fontSize: 12.5 }}>{c.payer || '—'}</div>
-                      {c.facility && <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>{c.facility}</div>}
-                    </td>
-                    <td>
-                      <WorkNotes c={c} info={t} />
-                    </td>
-                    <td>
-                      <Status c={c} />
-                    </td>
-                    <td>
-                      <button className={'btn ' + (c.accuracy !== null ? 'btn-ghost' : 'btn-teal')} style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c)}>
-                        {actionLabel(c, t)}
-                      </button>
-                    </td>
+                    {columns.map((h) => (
+                      <td key={h.key}>
+                        <Cell col={h.key} c={c} t={t} onOpen={onOpen} />
+                      </td>
+                    ))}
                   </tr>
                 );
               })}

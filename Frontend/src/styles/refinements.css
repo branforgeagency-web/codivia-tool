@@ -5329,3 +5329,19 @@ tbody tr:hover {
 /* The old rows fade (and can't be clicked) until the new page arrives. */
 :has(> .pager[aria-busy='true']) > :not(.pager) { opacity: 0.45; pointer-events: none; transition: opacity 0.15s 0.1s; }
 @media (prefers-reduced-motion: reduce) { .pager-spin { animation-duration: 2s; } }
+
+/* Department page: coding setting cards (Outpatient / Inpatient) above the queue — DeptQueue.jsx */
+.setting-pick { margin: 0 0 16px; }
+.setting-pick-h { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+.setting-pick-h strong { text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink); }
+.setting-pick-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.setting-pick-row button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 16px; border: 0; background: transparent; color: var(--ink); cursor: pointer; text-align: center; }
+.setting-pick-row button + button { border-left: 1px solid var(--line); }
+.setting-pick-row button:hover:not(:disabled):not([aria-pressed='true']) { background: #fff8f2; }
+.setting-pick-row button[aria-pressed='true'] { background: var(--teal); color: #fff; }
+.setting-pick-row button:disabled { cursor: not-allowed; opacity: 0.5; }
+.setting-pick-row button:focus-visible { outline: 2px solid var(--teal-d); outline-offset: -3px; }
+.setting-pick-t { font-size: 14px; font-weight: 600; }
+.setting-pick-s { font-size: 11.5px; opacity: 0.85; }
+.setting-pick-row button[aria-pressed='true'] .setting-pick-s { font-weight: 600; opacity: 1; }
+@media (max-width: 560px) { .setting-pick-row button + button { border-left: 0; border-top: 1px solid var(--line); } }

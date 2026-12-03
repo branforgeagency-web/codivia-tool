@@ -146,7 +146,12 @@ const gradeWork = (chart, sub) => {
     add(drgOk, `MS-DRG ${mine || '(none)'}` + (drgOk ? ' matches the audit' : ` → audited MS-DRG ${drgKey.code}`), drgKey.why, 'drg');
   }
   if (meta.disp) {
-    const ok = sub.disp === meta.disp;
+    // By the UB-04 status code ("03 · SNF" = "03 Skilled nursing facility"); text when there is no code.
+    const dispCode = (s) => {
+      const m = String(s || '').match(/^\s*(\d{1,2})\b/);
+      return m ? m[1].padStart(2, '0') : norm(s);
+    };
+    const ok = !!sub.disp && dispCode(sub.disp) === dispCode(meta.disp);
     add(ok, `Discharge disposition ${sub.disp || '(blank)'}` + (ok ? '' : ` → should be ${meta.disp}`), meta.dispWhy || 'Read the discharge summary: disposition changes the payment for post-acute transfer DRGs.', 'abs');
   }
 

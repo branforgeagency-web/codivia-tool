@@ -107,11 +107,14 @@ import {
   useDragWidth,
 } from './ehr/index.js';
 
-const IP_TABS = [
-  ['dx', 'Diagnoses'],
-  ['pcs', 'Procedures (PCS)'],
+// Inpatient facility (IPDRG) steps, in the order an inpatient coder works a stay. Labels and rules
+// come from the chart (backend config/codingSteps.js); these are the fallbacks.
+const IP_STEPS = [
   ['abs', 'Abstract'],
-  ['drg', 'MS-DRG'],
+  ['pdx', 'Principal Dx'],
+  ['sdx', 'Secondary Dx + POA'],
+  ['pcs', 'ICD-10-PCS'],
+  ['drg', 'Group & Validate'],
 ];
 const TAB_NAMES = {
   em: 'Level of service',
@@ -130,12 +133,12 @@ const STEP_NAMES = {
   lines: 'Step 5 · Modifiers & Dx link',
   mods: 'Step 5 · Modifiers & Dx link',
 };
-// The coding tabs of a chart: inpatient facility as above; charts with charge lines (OP and IP
+// The coding steps of a chart: inpatient facility as above; charts with charge lines (OP and IP
 // professional) are coded in 5 steps — CPT, E/M, HCPCS, ICD-10-CM, then modifiers & Dx links.
 const tabsOf = (set) =>
-  set.inpatient ? IP_TABS : usesSteps(set) ? CODING_STEPS : [['dx', 'Diagnoses']];
+  set.inpatient ? IP_STEPS : usesSteps(set) ? CODING_STEPS : [['dx', 'Diagnoses']];
 // The entry box shown on each step, and the step each entry box (or the E/M box) belongs to.
-const STEP_BOX = { cpt: 'cpt', hcpcs: 'hcpcs', dx: 'icd' };
+const STEP_BOX = { cpt: 'cpt', hcpcs: 'hcpcs', dx: 'icd', pdx: 'icd', sdx: 'icd', pcs: 'pcs' };
 const BOX_STEP = { cpt: 'cpt', hcpcs: 'hcpcs', icd: 'dx', pcs: 'pcs', em: 'em' };
 
 // The header clock. It ticks on its own, so the rest of the workspace does not re-render every
@@ -471,7 +474,9 @@ export default function WorkspacePage() {
 
   // ---------------------------------------------------------------- derived
   const set = settingOf(chart);
-  const stepMode = usesSteps(set); // coded in 5 steps (CPT, E/M, HCPCS, ICD-10-CM, modifiers & Dx link)
+  // Coded in 5 steps: OP / professional (E/M, CPT, HCPCS, ICD-10-CM, modifiers & Dx link) or
+  // inpatient facility (abstract, principal dx, secondary dx + POA, ICD-10-PCS, group & validate).
+  const stepMode = usesSteps(set) || set.inpatient;
   const type = workTypeInfo(lists, chart.workType || 'code');
   const queries = (work && work.queries) || [];
   const docs = docsCached; // = documentsOf(chart, queries), cached above
@@ -529,7 +534,7 @@ export default function WorkspacePage() {
     if (draft.dx.length >= set.maxDx) toast(`A claim holds at most ${set.maxDx} diagnoses`);
     setEncSel(null);
     setEncQ('');
-    if (set.inpatient) setTab('dx');
+    if (set.inpatient) setTab(principal ? 'pdx' : 'sdx');
   };
   const addPcs = (row) => {
     if (draft.pcs.some((p) => norm(p.code) === norm(row[2])))
@@ -576,8 +581,13 @@ export default function WorkspacePage() {
   };
   // Typed code entry (CodeEntry): each box saves one code at a time. CPT / HCPCS first, then ICD.
   // A save returns an error message, or '' when the code was added.
-  // The diagnosis type chosen next to the ICD-10-CM box: first-listed until there is one, then secondary.
-  const entryCls = dxCls || (hasFirst ? 'secondary' : P);
+  // The diagnosis type chosen next to the ICD-10-CM box: first-listed until there is one, then
+  // secondary. Inpatient steps decide it themselves: step 2 = principal, step 3 = secondary.
+  const entryCls = set.inpatient
+    ? tab === 'pdx' || (tab !== 'sdx' && !hasFirst)
+      ? P
+      : 'secondary'
+    : dxCls || (hasFirst ? 'secondary' : P);
   const onlyOne = (code) =>
     `Only one ${firstTerm(set)} is allowed — ${code} is already the ${firstTerm(set)}. Edit it first, or add this code as secondary.`;
   const saveDx = (row) => {
@@ -590,7 +600,7 @@ export default function WorkspacePage() {
       else d.dx.push(newDx(row[2], row[3], 'secondary'));
     });
     setDxCls('');
-    setTab('dx');
+    setTab(set.inpatient ? (entryCls === P ? 'pdx' : 'sdx') : 'dx');
     toast(`${row[2]} added as ${entryCls === P ? firstTerm(set) : 'secondary diagnosis'}`);
     return '';
   };
@@ -682,10 +692,15 @@ export default function WorkspacePage() {
       label: 'ICD-10-CM',
       sys: [0],
       placeholder: 'e.g. J18.9',
-      help: `Choose the diagnosis type, type the code and press Enter. Only one ${firstTerm(set)} is allowed; it is always sequence 1.`,
+      help: !set.inpatient
+        ? `Choose the diagnosis type, type the code and press Enter. Only one ${firstTerm(set)} is allowed; it is always sequence 1.`
+        : entryCls === P
+          ? 'Type the principal diagnosis code and press Enter. Only one principal diagnosis is allowed.'
+          : 'Type each secondary diagnosis code and press Enter, then choose its POA indicator below.',
       save: saveDx,
-      button: 'Add diagnosis',
-      extra: (
+      button: set.inpatient ? (entryCls === P ? 'Add principal' : 'Add secondary') : 'Add diagnosis',
+      // Inpatient: the step decides the type, so no picker.
+      extra: set.inpatient ? null : (
         <select
           className="inp dxtype"
           value={entryCls}
@@ -870,23 +885,54 @@ export default function WorkspacePage() {
   ];
   const codingTabs = tabsOf(set);
   const errTab = (t) => edits.some((e) => e.sev === 'err' && e.tab === t);
-  // Steps: the charge-line edits are fixed in step 5; the sidebar names steps, not tabs.
-  const editTab = (t) => (stepMode && t === 'lines' ? 'mods' : t);
+  // Steps: the charge-line edits are fixed in step 5; the sidebar names steps, not tabs. Inpatient
+  // diagnosis edits open step 2 until there is a principal diagnosis, then step 3.
+  const editTab = (t) =>
+    set.inpatient && t === 'dx'
+      ? hasFirst
+        ? 'sdx'
+        : 'pdx'
+      : stepMode && t === 'lines'
+        ? 'mods'
+        : t;
+  // The diagnoses a step holds (inpatient steps 2 and 3), else null.
+  const stepDx = (k) =>
+    k === 'pdx'
+      ? draft.dx.filter((x) => x.cls === P)
+      : k === 'sdx'
+        ? draft.dx.filter((x) => x.cls !== P)
+        : null;
   const stepCount = (k) =>
-    k === 'dx'
-      ? draft.dx.length
-      : k === 'mods'
-        ? draft.lines.length
-        : draft.lines.filter((l) => lineStep(l, set) === k).length;
+    stepDx(k)
+      ? stepDx(k).length
+      : k === 'pcs'
+        ? draft.pcs.length
+        : k === 'abs' || k === 'drg'
+          ? 0
+          : k === 'dx'
+            ? draft.dx.length
+            : k === 'mods'
+              ? draft.lines.length
+              : draft.lines.filter((l) => lineStep(l, set) === k).length;
   // ---- step order: a step opens only when every step before it is done (rules: chart.codingSteps,
   // backend config/codingSteps.js). Steps with "codesOrNone" are done with a code or a "none" tick.
   const stepRules = (chart.codingSteps && chart.codingSteps.steps) || {};
   const stepText = (chart.codingSteps && chart.codingSteps.labels) || {};
+  const stepLabel = ([k, l]) => (stepRules[k] || {}).label || l;
+  // "Step n · label" for the edits sidebar (inpatient: by the step the edit opens).
+  const ipStepName = (t) => {
+    const i = codingTabs.findIndex(([k]) => k === editTab(t));
+    return i > -1 ? `Step ${i + 1} · ${stepLabel(codingTabs[i])}` : TAB_NAMES[t];
+  };
   const noneSteps = draft.noneSteps || [];
   const stepOff = (k) => k === 'em' && !set.hasEM;
+  const poaMissing = (k) => !!(stepRules[k] || {}).poa && (stepDx(k) || []).some((x) => !x.poa);
   const stepDone = (k) => {
     const rule = (stepRules[k] || {}).done;
     if (stepOff(k) || !rule || rule === 'last') return true;
+    if (rule === 'fields')
+      return ((stepRules[k] || {}).fields || []).every((f) => draft.abs && draft.abs[f]);
+    if (poaMissing(k)) return false;
     return stepCount(k) > 0 || (rule === 'codesOrNone' && noneSteps.includes(k));
   };
   const stepLocked = (k) => {
@@ -896,7 +942,12 @@ export default function WorkspacePage() {
   const firstOpenStep = (codingTabs.find(([k]) => !stepOff(k) && !stepDone(k)) ||
     codingTabs[codingTabs.length - 1])[0];
   // The step shown: the one asked for (Alt+n, a "Fix" link …) unless it is still locked.
-  const curTab = stepMode && (stepLocked(tab) || stepOff(tab)) ? firstOpenStep : tab;
+  const askedTab = editTab(tab);
+  const curTab =
+    stepMode &&
+    (!codingTabs.some(([k]) => k === askedTab) || stepLocked(askedTab) || stepOff(askedTab))
+      ? firstOpenStep
+      : askedTab;
   const toggleNone = (k, on) =>
     change(
       (d) =>
@@ -921,11 +972,45 @@ export default function WorkspacePage() {
       onInfo={showInfo}
       removeDx={removeDx}
       editDx={editDx}
-      letters={stepMode}
+      letters={stepMode && !set.inpatient}
+      show={curTab === 'pdx' ? 'first' : curTab === 'sdx' ? 'secondary' : undefined}
     />
   );
+  // Step 5 (inpatient): the MS-DRG plus what is still open before the claim is final.
+  const groupStep = (
+    <>
+      <DrgSection draft={draft} change={change} original={chart.original} lists={lists} />
+      <div className={'ehr-validate ' + statusText[0]}>
+        <span>{statusText[1]}</span>
+        {(errs > 0 || openWarns > 0) && (
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => {
+              openCodingPanel();
+              setSideTab('todo');
+            }}
+          >
+            Review edits in To Do ›
+          </button>
+        )}
+      </div>
+    </>
+  );
   const stepBody =
-    curTab === 'cpt' ? (
+    curTab === 'abs' ? (
+      <AbstractSection draft={draft} change={change} chart={chart} lists={lists} />
+    ) : curTab === 'pcs' ? (
+      <PcsSection
+        draft={draft}
+        change={change}
+        evidence={draft.evidence}
+        docs={docs}
+        onGoEvidence={goEvidence}
+      />
+    ) : curTab === 'drg' ? (
+      groupStep
+    ) : curTab === 'cpt' ? (
       <ChargeList
         draft={draft}
         change={change}
@@ -1118,9 +1203,9 @@ export default function WorkspacePage() {
         const before = codingTabs.slice(0, i).find(([x]) => !stepDone(x));
         return {
           key: k,
-          label: l,
+          label: (stepRules[k] || {}).label || l,
           count: stepOff(k) ? 0 : n,
-          bad: errTab(k === 'mods' ? 'lines' : k),
+          bad: k === 'pdx' || k === 'sdx' ? errTab('dx') && editTab('dx') === k : errTab(k === 'mods' ? 'lines' : k),
           state: stepOff(k)
             ? 'off'
             : before
@@ -1132,14 +1217,30 @@ export default function WorkspacePage() {
             ? 'Not a separate step in this department'
             : !n && noneSteps.includes(k)
               ? stepText.noneChosen
-              : k === 'dx'
-                ? draft.dx.map((x) => x.code).join(', ')
-                : draft.lines
-                    .filter((x) => k === 'mods' || lineStep(x, set) === k)
-                    .map((x) => x.code)
-                    .join(', '),
+              : stepDx(k)
+                ? stepDx(k)
+                    .map((x) => x.code + (x.poa ? ' · POA ' + x.poa : ''))
+                    .join(', ')
+                : k === 'abs'
+                  ? ((stepRules.abs || {}).fields || [])
+                      .map((f) => draft.abs && draft.abs[f])
+                      .filter(Boolean)
+                      .join(' · ')
+                  : k === 'pcs'
+                    ? draft.pcs.map((x) => x.code).join(', ')
+                    : k === 'drg'
+                      ? draft.drg || ''
+                      : k === 'dx'
+                        ? draft.dx.map((x) => x.code).join(', ')
+                        : draft.lines
+                            .filter((x) => k === 'mods' || lineStep(x, set) === k)
+                            .map((x) => x.code)
+                            .join(', '),
           lockedText: before
-            ? fillStep(stepText.locked, { n: codingTabs.indexOf(before) + 1, label: before[1] })
+            ? fillStep(stepText.locked, {
+                n: codingTabs.indexOf(before) + 1,
+                label: (stepRules[before[0]] || {}).label || before[1],
+              })
             : '',
         };
       })}
@@ -1159,15 +1260,17 @@ export default function WorkspacePage() {
       <div className="wsx-stepnav">
         {prevStep && (
           <button type="button" className="btn sm" onClick={() => setTab(prevStep[0])}>
-            ‹ Back: {prevStep[1]}
+            ‹ Back: {stepLabel(prevStep)}
           </button>
         )}
         <div className="sp" />
         {!curDone && (
           <span className="ehr-stephint">
-            {curRule.done === 'codes'
-              ? curRule.need
-              : fillStep(stepText.needCodes, { none: curRule.none })}
+            {poaMissing(curTab)
+              ? stepText.needPoa
+              : curRule.done === 'codes' || curRule.done === 'fields'
+                ? curRule.need
+                : fillStep(stepText.needCodes, { none: curRule.none })}
           </span>
         )}
         {nextStep ? (
@@ -1177,7 +1280,7 @@ export default function WorkspacePage() {
             disabled={!curDone}
             onClick={() => setTab(nextStep[0])}
           >
-            {fillStep(stepText.next, { label: nextStep[1] }) || 'Next: ' + nextStep[1]} ›
+            {fillStep(stepText.next, { label: stepLabel(nextStep) }) || 'Next: ' + stepLabel(nextStep)} ›
           </button>
         ) : (
           <button type="button" className="btn sm primary" onClick={() => setActivity('wrap')}>
@@ -1390,8 +1493,8 @@ export default function WorkspacePage() {
               : [...d.acks, k].slice(-100)),
         )
       }
-      tabName={(t) => (stepMode ? STEP_NAMES[t] : TAB_NAMES[t]) || t}
-      currentTab={stepMode && tab === 'mods' ? 'lines' : tab}
+      tabName={(t) => (set.inpatient ? ipStepName(t) : stepMode ? STEP_NAMES[t] : TAB_NAMES[t]) || t}
+      currentTab={set.inpatient && (curTab === 'pdx' || curTab === 'sdx') ? 'dx' : stepMode && tab === 'mods' ? 'lines' : tab}
       goTab={(t) =>
         setTab(codingTabs.some(([k]) => k === editTab(t)) ? editTab(t) : codingTabs[0][0])
       }
@@ -1547,6 +1650,8 @@ export default function WorkspacePage() {
         <BottomBar
           dxCount={draft.dx.length}
           onAddDx={() => goCoding('dx')}
+          procCount={draft.pcs.length}
+          onAddProc={set.inpatient ? () => goCoding('pcs') : undefined}
           status={statusText}
           actions={[
             {
