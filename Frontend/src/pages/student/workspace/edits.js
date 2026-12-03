@@ -132,6 +132,7 @@ export function runEdits({ chart, draft: d, notes = {}, describe = () => '', loo
     if (!d.abs.disp) add('err', 'abs', 'Discharge disposition missing', 'Choose the discharge disposition (UB-04 FL 17).', 'UB-04 required field');
     if (!d.abs.admitType) add('warn', 'abs', 'Admission type missing', 'Choose the admission type (UB-04 FL 14).', 'UB-04');
     if (set.hasPCS && !d.pcs.length) add('info', 'pcs', 'Procedure check', 'No ICD-10-PCS procedure coded. Check the record for reportable procedures (ventilation, lines, surgery…).', 'Coder prompt');
+    if (!d.abs.admitDx) add('warn', 'abs', 'Admitting diagnosis missing', 'Enter the admitting diagnosis (UB-04 FL 69): the reason for admission as known at the time of admission.', 'UB-04 FL 69');
     if (!d.abs.admitSrc) add('warn', 'abs', 'Point of origin missing', 'Choose the point of origin for admission (UB-04 FL 15).', 'UB-04');
     // UB-04 FL 74: every ICD-10-PCS procedure carries its date, within the stay; FL 76-77: the operating physician.
     const enc = chart.encounter || {};

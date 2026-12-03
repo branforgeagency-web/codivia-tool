@@ -84,7 +84,7 @@ const chartSchema = new mongoose.Schema(
     // ---- work queue (all optional; plain charts are "code from the documentation") ----
     workType: { type: String, enum: WORK_TYPE_LIST, default: WORK_TYPES.CODE },
     documents: { type: [documentSchema], default: undefined },
-    // Banner fields: { mrn, acct, encounterId, dos, admit, discharge, los, provider, specialty,
+    // Banner fields: { mrn, acct, priority, encounterId, dos, admit, discharge, los, provider, specialty,
     //   visitType, pos, facility, payer, plan, member, ptype ('new'|'est'), lastSeen, allergy }
     encounter: { type: Mixed, default: undefined },
     // What arrives with a review / DRG-validation / denial chart:

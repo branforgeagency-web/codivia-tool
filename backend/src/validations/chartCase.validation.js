@@ -86,6 +86,7 @@ const previousRecords = Joi.array()
 const encounter = Joi.object({
   mrn: text(L.short),
   acct: text(L.short),
+  priority: text(L.short),
   encounterId: text(L.short),
   dos: text(L.short),
   admit: text(L.short),
@@ -157,6 +158,7 @@ const keyMeta = Joi.object({
   ip: Joi.object({
     admitType: text(L.short),
     admitSrc: text(L.short),
+    admitDx: code, // UB-04 FL 69 admitting diagnosis
     queryExpected: Joi.string().valid('', 'yes', 'no'),
     queryWhy: text(L.why),
     mode: Joi.string().valid('', ...CHART_MODES),

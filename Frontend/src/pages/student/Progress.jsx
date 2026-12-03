@@ -129,6 +129,18 @@ export function ProgressView() {
         ))}
       </StatTiles>
 
+      {/* Coder productivity (backend config/productivity.js): pace from the time recorded on submitted charts. */}
+      {progress?.productivity && (
+        <>
+          <h2 className="pg-sub">{progress.productivity.title}</h2>
+          <StatTiles>
+            {progress.productivity.tiles.map((t) => (
+              <StatTile key={t.key} icon={ICON.files} label={t.label} value={t.value} caption={t.sub} />
+            ))}
+          </StatTiles>
+        </>
+      )}
+
       <div className="pg-section">
         <div>
           <h2>Department Breakdown</h2>

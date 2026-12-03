@@ -321,3 +321,20 @@ OUTCOME MESSAGE | Survey received | 03/11/2026 | Care team | Patient | Knee reco
   assert.equal(outcomeMessages[0].body, 'Thank you');
   assert.ok(record.includes('Follow-up visit') && !record.includes('Survey received'));
 });
+
+test('reads code suggestions and the inpatient answer-key extras', () => {
+  const { fields } = readChartText(
+    `===== CHART =====
+SUGGEST | SDx | N17.9 | Acute kidney failure, unspecified | creatinine rose to 2.1 | Progress Note 03/15
+===== ANSWER KEY =====
+PDx | S72.031A | Displaced midcervical fracture of right femur
+Admitting Diagnosis: S72.001A
+Query Expected: yes
+Mode: assessment`,
+    { departments }
+  );
+  assert.deepEqual(fields.clinical.suggestions[0], { type: 'SDx', code: 'N17.9', desc: 'Acute kidney failure, unspecified', text: 'creatinine rose to 2.1', source: 'Progress Note 03/15' });
+  assert.equal(fields.keyMeta.ip.admitDx, 'S72.001A');
+  assert.equal(fields.keyMeta.ip.queryExpected, 'yes');
+  assert.equal(fields.keyMeta.ip.mode, 'assessment');
+});

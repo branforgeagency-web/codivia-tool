@@ -1,5 +1,6 @@
 const { Allocation, Chart, ChartResult, ChartWork, Code, Department } = require('../models');
 const { CHARGE_SESSION, WORK_LIMITS, WORK_STATUS, WORK_TYPES } = require('../config/workQueue');
+const { QUERY_NUMBER } = require('../config/queries');
 const { CODE_SYSTEMS } = require('../config/codes');
 const { DX_CLASS_LABELS, encounterProfile } = require('../config/encounter');
 const { checkDiagnoses, norm: normCode } = require('../utils/diagnosis');
@@ -77,6 +78,12 @@ const toClientWork = (work) => {
       const answered = Boolean(answeredAt);
       return {
         id: String(q._id),
+        number: q.number || '',
+        template: q.template || '',
+        status: q.closedAt ? 'closed' : answered ? 'responded' : 'pending',
+        drgBefore: q.drgBefore || '',
+        drgAfter: q.drgAfter || '',
+        closedAt: q.closedAt || null,
         to: q.to,
         indicators: q.indicators,
         question: q.question,
@@ -166,13 +173,30 @@ const transferChart = async (student, deptKey, chartId, { queue, reason, comment
 };
 
 // A physician query: the chart is on hold until an admin answers it (Physician Queries page).
-const sendQuery = async (student, deptKey, chartId, { to, indicators = '', question, options = [] }) => {
+const sendQuery = async (student, deptKey, chartId, { to, indicators = '', question, options = [], template = '', drgBefore = '' }) => {
   const chart = await findChart(student, deptKey, chartId, '_id dept deptName position difficulty');
   const existing = await ChartWork.findOne({ student: student._id, chart: chartId }).select('queries').lean();
   if (existing && existing.queries.length >= WORK_LIMITS.queries) throw new ApiError(httpStatus.BAD_REQUEST, 'Too many queries on this chart');
-  const query = { to, indicators, question, options, sentAt: new Date(), answer: '', answeredAt: null };
-  const work = await upsertWork(student, chart, { $push: { queries: query, activity: { $each: [activity('query', `Physician query sent to ${to}`)], $slice: -WORK_LIMITS.activity } } });
+  const number = QUERY_NUMBER.prefix + String(await counterService.nextSequence(QUERY_NUMBER.counter)).padStart(QUERY_NUMBER.digits, '0');
+  const query = { number, template, to, indicators, question, options, drgBefore, sentAt: new Date(), answer: '', answeredAt: null };
+  const work = await upsertWork(student, chart, { $push: { queries: query, activity: { $each: [activity('query', `Physician query ${number} sent to ${to}`)], $slice: -WORK_LIMITS.activity } } });
   return toClientWork(work);
+};
+
+// Close an answered query (its answer is used in the coding), keeping the DRG impact.
+const closeQuery = async (student, deptKey, chartId, queryId, { drgAfter = '' }) => {
+  await findChart(student, deptKey, chartId); // in the student's allocation
+  const work = await ChartWork.findOne({ student: student._id, chart: chartId }).select('queries').lean();
+  const q = work && work.queries.find((x) => String(x._id) === queryId);
+  if (!q) throw new ApiError(httpStatus.NOT_FOUND, 'Query not found');
+  if (!answeredAtOf(q)) throw new ApiError(httpStatus.CONFLICT, 'The physician has not answered this query yet');
+  if (q.closedAt) throw new ApiError(httpStatus.CONFLICT, 'This query is already closed');
+  const updated = await ChartWork.findOneAndUpdate(
+    { student: student._id, chart: chartId, 'queries._id': q._id },
+    { $set: { 'queries.$.closedAt': new Date(), 'queries.$.drgAfter': drgAfter }, ...pushActivity(activity('query', q.number ? `Physician query ${q.number} closed` : 'Physician query closed')) },
+    { new: true }
+  ).lean();
+  return toClientWork(updated);
 };
 
 // Denial: accepting the charge correction opens a pending session. One number per student and chart.
@@ -251,4 +275,4 @@ const submitWork = async (student, chartId, submission) => {
   return { result, saved, certificate };
 };
 
-module.exports = { dxChanges, answeredAtOf, hasPendingQuery, toClientWork, getWork, saveDraft, deferChart, transferChart, sendQuery, openSession, addComment, submitWork, findChart };
+module.exports = { dxChanges, answeredAtOf, hasPendingQuery, toClientWork, getWork, saveDraft, deferChart, transferChart, sendQuery, closeQuery, openSession, addComment, submitWork, findChart };

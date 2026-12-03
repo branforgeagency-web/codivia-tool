@@ -9,12 +9,14 @@ const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
 const { chartHeader, HEADER_FIELDS } = require('../utils/chartHeader');
 const { encounterProfile, isInpatientElements } = require('../config/encounter');
-const { CODING_SETTINGS, CODING_SETTING_LIST, SETTING_INFO, settingOf } = require('../config/codingSettings');
+const { CODING_SETTINGS, CODING_SETTING_LIST, SETTING_INFO, QUEUE_SORTS, settingOf } = require('../config/codingSettings');
 const { DEMOGRAPHICS } = require('../config/demographics');
 const { CODING_STEP_RULES } = require('../config/codingSteps');
 const { DRAFT_SYNC } = require('../config/drafts');
 const { withMediaUrls } = require('../utils/chartMedia');
-const { groupChart } = require('../utils/msdrgGrouper');
+const { groupChart, chartInput } = require('../utils/msdrgGrouper');
+const { mceEdits } = require('../utils/mce');
+const { QUERY_TEMPLATES, QUERY_STATES } = require('../config/queries');
 const { MSDRG_TEXT } = require('../config/msdrg');
 
 // ---------- Student "My Charts" ----------
@@ -168,6 +170,8 @@ const queueColumns = (c) => {
   const ptype = e.ptype ? (e.ptype === 'new' ? 'New patient' : 'Established patient') : h.ptype;
   return {
     mrn: e.mrn || h.mrn,
+    acct: e.acct || '',
+    priority: e.priority || '',
     dos: e.dos || e.discharge || h.dos,
     dosLabel: e.discharge && !e.dos ? 'Discharge' : h.dosLabel,
     payer: e.payer || h.payer,
@@ -200,7 +204,8 @@ const pickSetting = (asked, counts) => {
 // (outpatient / inpatient) picks which charts, counts and columns; tabs follow the student's own work
 // (to do / deferred / completed), chips filter by work type, search covers the chart ID, patient
 // name and record header.
-const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', setting: asked, page = 1, limit = 10 } = {}) => {
+const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', setting: asked, sort = 'position', page = 1, limit = 10 } = {}) => {
+  const sortBy = (QUEUE_SORTS.find((x) => x.key === sort) || QUEUE_SORTS[0]).by;
   const { department, pool, scope, range } = await findMyRange(student, deptKey);
   const inRange = scope.match;
 
@@ -236,7 +241,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
 
   const [rows, totalResults] = await Promise.all([
     Chart.find(match)
-      .sort({ position: 1 })
+      .sort(sortBy)
       .skip((page - 1) * limit)
       .limit(limit)
       .select('position handwritten difficulty record patient workType encounterType billingType encounter original.rules original.lines denial.invoice')
@@ -258,6 +263,8 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
     setting,
     settings: CODING_SETTING_LIST.map((k) => ({ key: k, ...SETTING_INFO[k], columns: undefined, count: settingCounts[k] })),
     columns: SETTING_INFO[setting].columns,
+    sort,
+    sorts: QUEUE_SORTS.map(({ key, label }) => ({ key, label })),
     summary: {
       range,
       allAssigned: scope.assigned,
@@ -360,7 +367,8 @@ const getMyChart = async (student, deptKey, chartId) => {
     encounterType: profile.encounterType,
     billingType: profile.billingType,
     encounterTypeSet: profile.explicit,
-    clinical: withMediaUrls(chart.clinical), // Media items carry their scan / photo URL
+    // Media items carry their scan / photo URL; code suggestions are practice only (not on assessment charts).
+    clinical: withMediaUrls(isAssessment(modeOf) && chart.clinical ? { ...chart.clinical, suggestions: undefined } : chart.clinical),
     // Inpatient hospital (facility) claim: POA, ICD-10-PCS, abstract, MS-DRG.
     isInpatient: profile.facilityIP,
     position: { index: queue.findIndex((c) => c._id === _id) + 1, of: queue.length },
@@ -374,6 +382,9 @@ const getMyChart = async (student, deptKey, chartId) => {
     demographics: DEMOGRAPHICS,
     // Which coding step opens when (config/codingSteps.js).
     codingSteps: CODING_STEP_RULES,
+    // Physician query form: templates and status labels (config/queries.js).
+    queryTemplates: QUERY_TEMPLATES,
+    queryStates: QUERY_STATES,
     // Inpatient: live MS-DRG grouping (POST …/group); hidden until submit on assessment charts.
     grouper: profile.facilityIP ? { ...MSDRG_TEXT, hidden: isAssessment(modeOf) && !result } : null,
   };
@@ -391,9 +402,12 @@ const groupMyChart = async (student, deptKey, chartId, body) => {
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
   if (!encounterProfile(chart, department.elements).facilityIP)
     throw new ApiError(httpStatus.BAD_REQUEST, 'MS-DRG grouping is for inpatient hospital charts');
+  // Medicare Code Editor edits come back even when the DRG is hidden: they don't give the DRG away.
+  const input = chartInput(chart, body);
+  const mce = mceEdits({ ...input, sdx: input.sdx.map((x) => x.code) });
   if (isAssessment(chart) && !(await ChartResult.exists({ student: student._id, chart: chartId })))
-    return { available: true, hidden: true, message: MSDRG_TEXT.hiddenNote };
-  return groupChart(chart, body);
+    return { available: true, hidden: true, message: MSDRG_TEXT.hiddenNote, mce };
+  return { ...groupChart(chart, body), mce };
 };
 
 module.exports = { getMyDepartments, getMyQueue, getMyChart, groupMyChart, findMyRange, isInpatientDept };

@@ -4,7 +4,8 @@ const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
 const { CHART_ID_PATTERN } = require('../config/certificates');
 const { DENIAL_DECISIONS, WORK_LIMITS: W, WORK_TYPE_LIST } = require('../config/workQueue');
 const { DX_CLASS_LIST } = require('../config/encounter');
-const { CODING_SETTING_LIST } = require('../config/codingSettings');
+const { CODING_SETTING_LIST, QUEUE_SORTS } = require('../config/codingSettings');
+const { QUERY_TEMPLATES } = require('../config/queries');
 
 const page = Joi.number().integer().min(1).default(1);
 const limit = Joi.number().integer().min(1).max(100).default(10);
@@ -24,7 +25,7 @@ const draft = Joi.object({
   dx: Joi.array()
     // cls: diagnosis classification (primary / principal / secondary); the sequence is the list order.
     // Drafts may be incomplete (no first-listed diagnosis yet); submitting checks them (utils/diagnosis.js).
-    .items(Joi.object({ id: id.required(), code: code.required(), desc: str(W.desc), poa: str(6), cls: Joi.string().valid('', ...DX_CLASS_LIST), ev: Joi.array().items(id).max(W.evidence) }))
+    .items(Joi.object({ id: id.required(), code: code.required(), desc: str(W.desc), poa: str(6), cls: Joi.string().valid('', ...DX_CLASS_LIST), note: str(300), ev: Joi.array().items(id).max(W.evidence) }))
     .max(W.dx),
   lines: Joi.array()
     .items(
@@ -39,10 +40,10 @@ const draft = Joi.object({
     )
     .max(W.lines),
   pcs: Joi.array()
-    .items(Joi.object({ id: id.required(), code: code.required(), desc: str(W.desc), date: str(20), surgeon: str(W.short), ev: Joi.array().items(id).max(W.evidence) }))
+    .items(Joi.object({ id: id.required(), code: code.required(), desc: str(W.desc), date: str(20), surgeon: str(W.short), note: str(300), ev: Joi.array().items(id).max(W.evidence) }))
     .max(W.pcs),
   drg: str(300),
-  abs: Joi.object({ admitType: str(W.short), admitSrc: str(W.short), disp: str(W.short), attending: str(W.short) }),
+  abs: Joi.object({ admitType: str(W.short), admitSrc: str(W.short), admitDx: code, disp: str(W.short), attending: str(W.short) }),
   emTime: str(4),
   ptGrid: Joi.string().valid('new', 'est', 'ed'),
   evidence: Joi.array()
@@ -51,6 +52,8 @@ const draft = Joi.object({
   notes: str(W.notes),
   acks: Joi.array().items(str(300)).max(100),
   // Coding steps the student confirmed have no codes at this visit (config/codingSteps.js).
+  // Code suggestions the student accepted / rejected, by code (chart.clinical.suggestions).
+  suggest: Joi.object().pattern(Joi.string().max(W.code), Joi.string().valid('accepted', 'rejected')).max(100),
   noneSteps: Joi.array().items(Joi.string().valid(...CODING_STEP_KEYS)).unique().max(CODING_STEP_KEYS.length),
   decision: Joi.string().valid('', ...DENIAL_DECISIONS),
   comment: str(W.comment),
@@ -70,6 +73,7 @@ const getMyQueue = {
     status: Joi.string().valid('all', 'todo', 'deferred', 'done').default('todo'),
     type: Joi.string().valid('all', ...WORK_TYPE_LIST).default('all'),
     setting: Joi.string().trim().uppercase().valid(...CODING_SETTING_LIST), // none = the first setting with charts
+    sort: Joi.string().valid(...QUEUE_SORTS.map((x) => x.key)).default('position'),
     page,
     limit,
   }),
@@ -107,7 +111,15 @@ const sendQuery = {
     indicators: str(W.comment),
     question: Joi.string().trim().min(10).max(W.comment).required(),
     options: Joi.array().items(Joi.string().trim().max(200)).max(8),
+    template: Joi.string().valid('', ...QUERY_TEMPLATES.map((t) => t.key)),
+    drgBefore: str(300), // working DRG when sent (query impact)
   }),
+};
+
+// The student closes an answered query after using the answer; drgAfter = working DRG now.
+const closeQuery = {
+  params: Joi.object({ deptKey, chartId, queryId: Joi.string().hex().length(24).required() }),
+  body: Joi.object({ drgAfter: str(300) }),
 };
 
 // Live MS-DRG grouping: the codes on screen (first diagnosis = principal), not the saved draft.
@@ -117,6 +129,7 @@ const groupChart = {
     dx: Joi.array().items(Joi.object({ code: code.required(), poa: str(6) })).max(W.dx).default([]),
     pcs: Joi.array().items(code).max(W.pcs).default([]),
     disp: str(W.short),
+    admitDx: code,
   }),
 };
 
@@ -125,4 +138,4 @@ const addComment = {
   body: Joi.object({ text: Joi.string().trim().min(1).max(W.comment).required() }),
 };
 
-module.exports = { draft, getMyDepartments, getMyQueue, getMyChart, groupChart, getWork, openSession, saveWork, deferChart, transferChart, sendQuery, addComment };
+module.exports = { draft, closeQuery, getMyDepartments, getMyQueue, getMyChart, groupChart, getWork, openSession, saveWork, deferChart, transferChart, sendQuery, addComment };

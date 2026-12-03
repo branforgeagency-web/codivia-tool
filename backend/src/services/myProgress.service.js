@@ -1,4 +1,5 @@
-const { Allocation, Chart, ChartResult, Department } = require('../models');
+const { Allocation, Chart, ChartResult, ChartWork, Department } = require('../models');
+const { PRODUCTIVITY } = require('../config/productivity');
 const { CERT_THRESHOLD } = require('../config/certificates');
 
 const FILTERS = [
@@ -11,8 +12,35 @@ const FILTERS = [
 const statusOf = (worked) =>
   worked >= CERT_THRESHOLD ? 'certified' : worked > 0 ? 'in-progress' : 'not-started';
 
+// Charts submitted, average minutes per chart, charts per hour and the last N days (config/productivity.js).
+const productivityOf = async (studentId) => {
+  const since = new Date(Date.now() - PRODUCTIVITY.recentDays * 24 * 60 * 60 * 1000);
+  const [row] = await ChartWork.aggregate([
+    { $match: { student: studentId, submittedAt: { $ne: null } } },
+    {
+      $group: {
+        _id: null,
+        submitted: { $sum: { $cond: [{ $gt: ['$timeSpent', 0] }, 1, 0] } },
+        seconds: { $sum: { $cond: [{ $gt: ['$timeSpent', 0] }, '$timeSpent', 0] } },
+        recent: { $sum: { $cond: [{ $gte: ['$submittedAt', since] }, 1, 0] } },
+      },
+    },
+  ]);
+  const r = row || { submitted: 0, seconds: 0, recent: 0 };
+  const values = {
+    submitted: String(r.submitted),
+    avgMinutes: r.submitted ? (r.seconds / r.submitted / 60).toFixed(1) : '—',
+    perHour: r.seconds ? ((r.submitted * 3600) / r.seconds).toFixed(1) : '—',
+    recent: String(r.recent),
+  };
+  return {
+    title: PRODUCTIVITY.title,
+    tiles: PRODUCTIVITY.tiles.map((t) => ({ key: t.key, label: t.label.replace('{days}', PRODUCTIVITY.recentDays), value: values[t.key], sub: t.sub })),
+  };
+};
+
 const getMyProgress = async (student, { status = 'all' } = {}) => {
-  const [allocations, aggregates] = await Promise.all([
+  const [allocations, aggregates, productivity] = await Promise.all([
     Allocation.find({ student: student._id }).select('dept').lean(),
     ChartResult.aggregate([
       { $match: { student: student._id } },
@@ -23,6 +51,7 @@ const getMyProgress = async (student, { status = 'all' } = {}) => {
         },
       },
     ]),
+    productivityOf(student._id),
   ]);
 
   const keys = allocations.map((allocation) => allocation.dept);
@@ -74,6 +103,7 @@ const getMyProgress = async (student, { status = 'all' } = {}) => {
       started: all.filter((department) => department.worked > 0).length,
       certified: count('certified'),
     },
+    productivity,
     filters: FILTERS.map((filter) => ({ ...filter, count: count(filter.key) })),
     results,
     totalResults: results.length,

@@ -18,6 +18,9 @@ export function WrapUp({
   onDefer,
   onTransfer,
   onQuery,
+  queryStates,
+  queryTemplates,
+  onCloseQuery,
 }) {
   const e = chart.encounter || {};
   const dxIdx = Object.fromEntries(draft.dx.map((d, i) => [d.id, i]));
@@ -163,7 +166,7 @@ export function WrapUp({
           </EhrButton>
         }
       >
-        <QueryList queries={queries} />
+        <QueryList queries={queries} states={queryStates} templates={queryTemplates} onCloseQuery={onCloseQuery} />
       </Card>
 
       <div className="ehr-wrapacts">

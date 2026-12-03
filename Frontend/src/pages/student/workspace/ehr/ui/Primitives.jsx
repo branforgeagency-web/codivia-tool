@@ -92,24 +92,47 @@ export function EhrButton({ icon, children, primary, ...rest }) {
 }
 
 // Physician queries sent from this chart (Wrap-Up, Patient Message). who(q) = the label in bold.
+// states: status labels from the chart (backend config/queries.js); onCloseQuery: close a responded query.
 export function QueryList({
   queries,
   who = (q) => (q.answered ? 'Answered' : 'Pending'),
   empty = 'No queries sent.',
+  states,
+  templates = [],
+  onCloseQuery,
 }) {
   if (!queries.length) return <Note>{empty}</Note>;
   return (
     <ul className="ehr-edits">
-      {queries.map((q) => (
-        <li key={q.id} className={q.answered ? 'ok' : 'warn'}>
-          <b>{who(q)}</b> — {q.question}
-          {q.answered ? (
-            <div className="ans">↳ {q.answer}</div>
-          ) : (
-            <div className="ans pend">Awaiting response</div>
-          )}
-        </li>
-      ))}
+      {queries.map((q) => {
+        const st = states && states[q.status];
+        const tpl = templates.find((t) => t.key === q.template);
+        return (
+          <li key={q.id} className={q.answered ? 'ok' : 'warn'}>
+            {q.number && <span className="ehr-qno">{q.number}</span>}
+            {st && <span className={'ehr-qst ' + st.tone}>{st.label}</span>}
+            {tpl && <span className="ehr-qst">{tpl.label}</span>} <b>{who(q)}</b> — {q.question}
+            {q.answered ? (
+              <div className="ans">↳ {q.answer}</div>
+            ) : (
+              <div className="ans pend">Awaiting response</div>
+            )}
+            {(q.drgBefore || q.drgAfter) && (
+              <div className="ans">
+                DRG impact: {q.drgBefore || '—'} at query
+                {q.status === 'closed'
+                  ? ` → ${q.drgAfter || '—'} at close${q.drgAfter && q.drgAfter !== q.drgBefore ? ' (changed)' : ''}`
+                  : ''}
+              </div>
+            )}
+            {q.status === 'responded' && onCloseQuery && (
+              <button type="button" className="btn sm" onClick={() => onCloseQuery(q)}>
+                Close query
+              </button>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

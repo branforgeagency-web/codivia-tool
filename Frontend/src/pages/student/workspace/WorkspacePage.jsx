@@ -19,6 +19,7 @@ import {
   MY_CHART_COMMENTS,
   MY_CHART_DEFER,
   MY_CHART_QUERIES,
+  MY_CHART_QUERY_CLOSE,
   MY_CHART_SESSION,
   MY_CHART_TRANSFER,
   MY_CHART_WORK,
@@ -56,6 +57,8 @@ import {
 import { ResultView } from './Result.jsx';
 import { AuditFeedback } from './AuditFeedback.jsx';
 import { GrouperPanel, WorkingDrg } from './Grouper.jsx';
+import { CodeSummary } from './CodeSummary.jsx';
+import { Suggestions } from './Suggestions.jsx';
 import { drgText, severityMap, useGrouper } from './useGrouper.js';
 import {
   AbstractSection,
@@ -297,11 +300,15 @@ export default function WorkspacePage() {
     };
   }, [dept, chartId, loadAttempt, userId]);
 
+  // The coding sheet as it was when the chart was opened (Cancel changes goes back to it).
+  const opened = useRef(null);
   // The draft needs code descriptions for what arrived with the chart, so wait for the code DB (or give up waiting).
   useEffect(() => {
     if (!chart || draft) return;
     if (dbStatus !== 'ready' && dbStatus !== 'error' && !(chart.work && chart.work.draft)) return;
-    setDraft(initialDraft(chart, describe));
+    const d0 = initialDraft(chart, describe);
+    opened.current = structuredClone(d0); // for "Cancel changes"
+    setDraft(d0);
     const docs0 = documentsOf(chart, (chart.work && chart.work.queries) || []);
     setDocKey(docs0[0].key);
     setTimeout(() => setLoaded(true), 0);
@@ -462,7 +469,8 @@ export default function WorkspacePage() {
 
   // Inpatient: CODIVIA Grouper on the codes on screen (off on assessment charts until submit).
   const grpOn = !!(chart && chart.grouper && !chart.grouper.hidden && !result);
-  const grp = useGrouper(dept, chartId, draft, grpOn, 'principal');
+  // Runs on assessment charts too: the Medicare Code Editor edits come back without the DRG.
+  const grp = useGrouper(dept, chartId, draft, !!(chart && chart.grouper && !result), 'principal');
   const grpDrg = grp.result && grp.result.available && grp.result.drg ? drgText(grp.result) : '';
   // The claim's MS-DRG is the grouper's output, as in a hospital encoder.
   useEffect(() => {
@@ -501,6 +509,10 @@ export default function WorkspacePage() {
     lookupIcd: codeDB ? (c) => icdRow(codeDB, c) : null,
     lineVals,
   });
+  // Medicare Code Editor edits from the server (inpatient), in the same list as the workspace edits.
+  ((grp.result && grp.result.mce) || []).forEach((e) =>
+    edits.push({ ...e, key: (e.tab + '|' + e.title + '|' + e.msg).slice(0, 280) }),
+  );
   const errs = edits.filter((e) => e.sev === 'err').length;
   const openWarns = edits.filter((e) => e.sev === 'warn' && !draft.acks.includes(e.key)).length;
   // Students may submit with open errors or warnings (they cost marks); only a pending physician query blocks.
@@ -645,6 +657,36 @@ export default function WorkspacePage() {
     change((d) => d.pcs.push({ id: uid('p'), code: row[2], desc: row[3], date: '', ev: [] }));
     setTab('pcs');
     return '';
+  };
+  // Code suggestions (practice): accept puts the code on the claim like typing it; the decision is kept.
+  const markSuggest = (s, v) =>
+    change((d) => {
+      d.suggest = { ...(d.suggest || {}) };
+      if (v) d.suggest[norm(s.code)] = v;
+      else delete d.suggest[norm(s.code)];
+    });
+  const acceptSuggestion = (s) => {
+    const type = String(s.type || '').toUpperCase();
+    let err = '';
+    if (type === 'PCS') err = savePcs([null, null, s.code, s.desc || describe(s.code)]);
+    else if (type === 'CPT' || type === 'HCPCS') err = saveLine([null, null, s.code, s.desc || describe(s.code)]);
+    else {
+      const row = icdRow(codeDB, s.code);
+      if (codeDB && !row) return `${s.code} is not a valid ICD-10-CM code.`;
+      const code = row ? row[2] : s.code;
+      if (draft.dx.some((x) => norm(x.code) === norm(code))) return code + ' is already coded';
+      if (draft.dx.length >= set.maxDx) return 'A claim holds at most ' + set.maxDx + ' diagnoses';
+      const first = /^(PDX|PRINCIPAL|PRIMARY)$/.test(type);
+      if (first && currentFirst) return onlyOne(currentFirst.code);
+      change((d) => {
+        const x = newDx(code, row ? row[3] : s.desc || describe(code), first ? P : 'secondary');
+        if (first) d.dx.unshift(x);
+        else d.dx.push(x);
+        d.dx = sequenceDx(d.dx, set);
+      });
+    }
+    if (!err) markSuggest(s, 'accepted');
+    return err;
   };
   // A charge line is added without modifiers or diagnosis links — those are step 5.
   const saveLine = (row) => {
@@ -820,12 +862,21 @@ export default function WorkspacePage() {
         : 'Those codes are already on this chart',
     );
   };
+  // Close a responded query once its answer is used; the working DRG now = its DRG after.
+  const closeQuery = async (q) => {
+    try {
+      setWork(await post(MY_CHART_QUERY_CLOSE(dept, chartId, q.id), { drgAfter: draft.drg || '' }));
+    } catch (err) {
+      toast(err.message || 'Could not close the query');
+    }
+  };
   const goEvidence = (ev) => {
     setDocKey(ev.doc);
     setDocsOpen(true);
     setActivity('notes');
     setFlash(null);
     setTimeout(() => setFlash(ev.id), 30);
+    setFind(ev.text.slice(0, 120)); // the note viewer highlights the linked text
   };
   const showInfo = (code) => {
     const row = codeDB && codeDB.find((r) => r[0] === 0 && norm(r[1]) === norm(code));
@@ -1010,17 +1061,21 @@ export default function WorkspacePage() {
           </button>
         )}
       </div>
+      <CodeSummary chart={chart} draft={draft} set={set} grp={grp.result} grouper={chart.grouper} edits={edits} describe={describe} />
     </>
   );
   const stepBody =
     curTab === 'abs' ? (
-      <AbstractSection draft={draft} change={change} chart={chart} lists={lists} />
+      <AbstractSection draft={draft} change={change} chart={chart} lists={lists} describe={describe} />
     ) : curTab === 'pcs' ? (
       <PcsSection
         draft={draft}
         change={change}
         chart={chart}
         onAdd={(code, desc) => savePcs([null, null, code, desc])}
+        evidence={draft.evidence}
+        docs={docs}
+        onGoEvidence={goEvidence}
       />
     ) : curTab === 'drg' ? (
       groupStep
@@ -1108,9 +1163,12 @@ export default function WorkspacePage() {
         change={change}
         chart={chart}
         onAdd={(code, desc) => savePcs([null, null, code, desc])}
+        evidence={draft.evidence}
+        docs={docs}
+        onGoEvidence={goEvidence}
       />
     ) : tab === 'abs' ? (
-      <AbstractSection draft={draft} change={change} chart={chart} lists={lists} />
+      <AbstractSection draft={draft} change={change} chart={chart} lists={lists} describe={describe} />
     ) : (
       <DrgSection draft={draft} change={change} original={chart.original} lists={lists} />
     )
@@ -1419,6 +1477,15 @@ export default function WorkspacePage() {
         onRoute={() => setModal('query')}
         onUseCodes={carryForwardCodes}
         handwritten={chart.handwritten}
+        linkTargets={
+          result
+            ? []
+            : [
+                ...draft.dx.map((x) => ({ id: x.id, code: x.code, desc: x.desc, kind: 'Dx' })),
+                ...draft.pcs.map((x) => ({ id: x.id, code: x.code, desc: x.desc, kind: 'PCS' })),
+              ]
+        }
+        onLink={linkEvidence}
       />
     ),
     treat: () => <Treatments chart={chart} docs={docs} find={find} />,
@@ -1443,6 +1510,9 @@ export default function WorkspacePage() {
         onDefer={() => setModal('defer')}
         onTransfer={() => setModal('transfer')}
         onQuery={() => setModal('query')}
+        queryStates={chart.queryStates}
+        queryTemplates={chart.queryTemplates}
+        onCloseQuery={closeQuery}
       />
     ),
     iq: () => <PatientIQ chart={chart} docs={docs} find={find} />,
@@ -1489,7 +1559,18 @@ export default function WorkspacePage() {
         }}
       />
     ) : (
-      codingCard
+      <>
+        {!result && (
+          <Suggestions
+            list={(chart.clinical && chart.clinical.suggestions) || []}
+            draft={draft}
+            onAccept={acceptSuggestion}
+            onReject={(x) => markSuggest(x, 'rejected')}
+            onUndo={(x) => markSuggest(x, '')}
+          />
+        )}
+        {codingCard}
+      </>
     );
   // Right panel › To Do, under the task list: the edits / scrubber panel (acknowledge, notes, comments).
   const editsPanel = (
@@ -1679,6 +1760,19 @@ export default function WorkspacePage() {
             { label: 'Defer', icon: 'bi-pause-circle', onClick: () => setModal('defer') },
             { label: 'Transfer', icon: 'bi-arrow-left-right', onClick: () => setModal('transfer') },
             { label: 'Wrap-Up', icon: 'bi-check2-square', onClick: () => setActivity('wrap') },
+            {
+              label: 'Cancel changes',
+              icon: 'bi-arrow-counterclockwise',
+              disabled: !!result || !opened.current,
+              onClick: () => {
+                if (JSON.stringify(opened.current) === JSON.stringify(draft)) return toast('No changes since you opened this chart');
+                // The autosave then stores the restored sheet on the server.
+                if (window.confirm('Undo every change made since you opened this chart?')) {
+                  setDraft(structuredClone(opened.current));
+                  toast('Changes since opening were undone');
+                }
+              },
+            },
           ]}
           submit={
             <button
@@ -1729,9 +1823,11 @@ export default function WorkspacePage() {
           <QueryModal
             chart={chart}
             standardOptions={lists.queryOptions || []}
+            templates={chart.queryTemplates || []}
             onClose={() => setModal(null)}
             onSend={async (q) => {
-              const w = await post(MY_CHART_QUERIES(dept, chartId), q);
+              // drgBefore: the working DRG now, to show the query's DRG impact when it is closed.
+              const w = await post(MY_CHART_QUERIES(dept, chartId), { ...q, drgBefore: draft.drg || '' });
               setWork(w);
               setModal(null);
               toast('Query sent. The chart is on hold until the physician answers.');

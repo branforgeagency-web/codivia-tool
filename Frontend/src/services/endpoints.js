@@ -37,6 +37,7 @@ export const MY_CHART_DEFER = (deptKey, chartId) => `${MY_CHART(deptKey, chartId
 export const MY_CHART_TRANSFER = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/transfer`;
 export const MY_CHART_QUERIES = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/queries`;
 export const MY_CHART_COMMENTS = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/comments`;
+export const MY_CHART_QUERY_CLOSE = (deptKey, chartId, queryId) => `${MY_CHART_QUERIES(deptKey, chartId)}/${encodeURIComponent(queryId)}/close`;
 export const MY_CHART_GROUP = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/group`; // inpatient MS-DRG grouper
 export const MY_CHART_SESSION =(deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/session`; // denial: accept correction
 // Reference lists for the workspace and admin upload (dispositions, POA, MS-DRGs, remit codes …)

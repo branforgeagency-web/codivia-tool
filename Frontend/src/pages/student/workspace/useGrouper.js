@@ -23,6 +23,7 @@ export function useGrouper(dept, chartId, draft, on, principal) {
         : [],
       pcs: draft.pcs.map((p) => p.code),
       disp: (draft.abs && draft.abs.disp) || '',
+      admitDx: (draft.abs && draft.abs.admitDx) || '',
     });
   }
   useEffect(() => {

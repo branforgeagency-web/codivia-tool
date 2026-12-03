@@ -14,7 +14,7 @@ const EM = new RegExp(AUDIT_CODE_PATTERNS.em);
 const HCPCS = new RegExp(AUDIT_CODE_PATTERNS.hcpcs);
 const DX_TYPES = ['PDx', 'SDx', 'Dx'];
 const LINE_TYPES = ['CPT', 'HCPCS'];
-const ABS_FIELDS = ['admitType', 'admitSrc', 'disp', 'attending'];
+const ABS_FIELDS = ['admitType', 'admitSrc', 'admitDx', 'disp', 'attending'];
 
 const lineKind = (code, type) => (type === 'HCPCS' || HCPCS.test(norm(code)) ? 'hcpcs' : EM.test(norm(code)) ? 'em' : 'cpt');
 const valueLabel = (field, v) => ((AUDIT_VALUE_LABELS[field] || {})[String(v)] || String(v));

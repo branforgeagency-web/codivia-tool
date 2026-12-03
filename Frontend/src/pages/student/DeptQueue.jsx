@@ -165,6 +165,8 @@ function Cell({ col, c, t, onOpen }) {
       return <div style={{ ...cellText, whiteSpace: 'nowrap' }}>{c.admit || c.discharge ? (c.admit || '—') + ' → ' + (c.discharge || '—') : '—'}</div>;
     case 'notes':
       return <WorkNotes c={c} info={t} />;
+    case 'priority':
+      return c.priority ? <span style={pill(TYPE_TONE.navy)}>{c.priority}</span> : <span style={cellText}>—</span>;
     case 'status':
       return <Status c={c} />;
     case 'action':
@@ -182,12 +184,13 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('todo');
   const [type, setType] = useState('all');
+  const [sort, setSort] = useState('position');
   const [params, setParams] = useSearchParams();
   const asked = params.get('setting') || savedSetting(dept);
   const search = useDebounced(q.trim());
   const { ref } = useReference(); // work-type labels from the database
   // Reload when a chart is submitted (results change), so scores and counts stay current.
-  const list = useApiList(MY_DEPT_CHARTS(dept), { params: { setting: asked, status, type, search }, reloadKey: Object.keys(results).length });
+  const list = useApiList(MY_DEPT_CHARTS(dept), { params: { setting: asked, status, type, search, sort }, reloadKey: Object.keys(results).length });
   const shown = list.data && list.data.setting;
   // The server picks the setting when none is in the URL or the URL's one has no charts: show it there.
   // (Counts are per department, so they stay right while a newly picked setting is still loading.)
@@ -248,6 +251,20 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
             style={{ fontSize: 12, padding: '6px 10px', border: '1px solid var(--line)', borderRadius: 6, minWidth: 240 }}
             onChange={(ev) => setQ(ev.target.value)}
           />
+          {(list.data.sorts || []).length > 1 && (
+            <select
+              aria-label="Sort charts"
+              value={sort}
+              style={{ fontSize: 12, padding: '6px 8px', border: '1px solid var(--line)', borderRadius: 6 }}
+              onChange={(ev) => setSort(ev.target.value)}
+            >
+              {list.data.sorts.map((o) => (
+                <option key={o.key} value={o.key}>
+                  Sort: {o.label}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         <div className="queue-toolbar">
           <div className="charts-filters" role="group" aria-label="Filter charts by status">

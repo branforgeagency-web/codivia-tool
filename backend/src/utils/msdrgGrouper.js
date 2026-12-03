@@ -235,26 +235,29 @@ const group = (input) => {
   return out;
 };
 
-// Group a chart's coded work. work: { dx: [{ code, poa }] (first = principal), pcs: [code | { code }], disp }.
-// Age, discharge date (→ version) and LOS come from the chart.
+// A chart's coded work as grouper input. work: { dx: [{ code, poa }] (first = principal),
+// pcs: [code | { code }], disp, admitDx }. Age, discharge date (→ version) and LOS come from the chart.
 const DAY = 24 * 60 * 60 * 1000;
-const groupChart = (chart, work = {}) => {
+const chartInput = (chart, work = {}) => {
   const e = chart.encounter || {};
   const dx = (work.dx || []).filter((x) => x && x.code);
-  if (!dx.length) return { available: true, empty: true };
   const a = Date.parse(e.admit);
   const b = Date.parse(e.discharge);
-  const los = !Number.isNaN(a) && !Number.isNaN(b) && b >= a ? Math.round((b - a) / DAY) : e.los ?? null;
-  return group({
-    pdx: dx[0].code,
-    pdxPoa: dx[0].poa || '',
+  return {
+    pdx: dx.length ? dx[0].code : '',
+    pdxPoa: dx.length ? dx[0].poa || '' : '',
     sdx: dx.slice(1).map((x) => ({ code: x.code, poa: x.poa || '' })),
     pcs: (work.pcs || []).map((p) => (typeof p === 'string' ? p : p && p.code)).filter(Boolean),
     disp: work.disp || '',
+    admitDx: work.admitDx || '',
     age: chart.patient && chart.patient.age,
     discharge: e.discharge || e.dos || '',
-    los,
-  });
+    los: !Number.isNaN(a) && !Number.isNaN(b) && b >= a ? Math.round((b - a) / DAY) : e.los ?? null,
+  };
+};
+const groupChart = (chart, work = {}) => {
+  const input = chartInput(chart, work);
+  return input.pdx ? group(input) : { available: true, empty: true };
 };
 
 // Title and weights of one MS-DRG number in the version for a discharge date (null without data).
@@ -266,4 +269,4 @@ const drgInfo = (drg, discharge) => {
   return d.drgs[n] ? { ...describe(d, { drg: n }), version: v.version } : null;
 };
 
-module.exports = { group, groupChart, drgInfo, versionFor, norm };
+module.exports = { group, groupChart, chartInput, drgInfo, versionFor, norm };

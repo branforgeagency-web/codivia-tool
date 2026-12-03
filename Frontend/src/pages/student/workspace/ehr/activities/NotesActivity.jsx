@@ -47,6 +47,8 @@ export function NotesActivity({
   onRoute,
   onUseCodes,
   handwritten,
+  linkTargets = [],
+  onLink,
 }) {
   const notes = useMemo(
     () =>
@@ -65,6 +67,16 @@ export function NotesActivity({
   const [tab, setTab] = useState('all');
   const [sel, setSel] = useState(null);
   const [copied, setCopied] = useState(false);
+  // Evidence linking: the text selected in the open note, and the code it supports.
+  const [picked, setPicked] = useState('');
+  const [target, setTarget] = useState('');
+  const [linked, setLinked] = useState('');
+  const onPick = () => {
+    const t = String(window.getSelection ? window.getSelection() : '')
+      .trim()
+      .replace(/s+/g, ' ');
+    if (t.length >= 3 && onLink && linkTargets.length) setPicked(t.slice(0, 300));
+  };
   const bodyRef = useRef(null);
   const shown = notes.filter(NOTE_TABS.find((t) => t.key === tab).test);
   // Open the note asked for from elsewhere (Synopsis, sidebar index, Chart Review "Open Note").
@@ -211,11 +223,56 @@ export function NotesActivity({
                   ✎ Scanned handwritten chart — transcribe from the note
                 </div>
               )}
-              <ReportView
-                title={open.cells.desc !== open.cells.type ? open.cells.desc : ''}
-                sections={open.sections}
-                find={find}
-              />
+              {picked && open.doc && (
+                <div className="ehr-evlink">
+                  <span className="q" title={picked}>
+                    “{picked.length > 90 ? picked.slice(0, 90) + '…' : picked}”
+                  </span>
+                  <select
+                    value={target}
+                    onChange={(e) => setTarget(e.target.value)}
+                    aria-label="Code this text supports"
+                  >
+                    <option value="">Link to code…</option>
+                    {linkTargets.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.kind} {c.code} {c.desc ? '· ' + c.desc.slice(0, 50) : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn sm primary"
+                    disabled={!target}
+                    onClick={() => {
+                      const c = linkTargets.find((x) => x.id === target);
+                      onLink(open.doc, picked, c);
+                      setLinked(c.code);
+                      setPicked('');
+                      setTarget('');
+                      setTimeout(() => setLinked(''), 2000);
+                    }}
+                  >
+                    Link
+                  </button>
+                  <button
+                    type="button"
+                    className="ibtn x"
+                    title="Cancel"
+                    onClick={() => setPicked('')}
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+              {linked && <div className="ehr-evlink ok">Evidence linked to {linked}</div>}
+              <div onMouseUp={onPick}>
+                <ReportView
+                  title={open.cells.desc !== open.cells.type ? open.cells.desc : ''}
+                  sections={open.sections}
+                  find={find}
+                />
+              </div>
             </div>
           ) : (
             <div className="ehr-empty">Select a note.</div>

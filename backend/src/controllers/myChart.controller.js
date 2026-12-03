@@ -28,6 +28,10 @@ module.exports = {
   deferChart: work(chartWorkService.deferChart),
   transferChart: work(chartWorkService.transferChart),
   sendQuery: work(chartWorkService.sendQuery),
+  closeQuery: async (req, res) => {
+    const { deptKey, chartId, queryId } = req.params;
+    res.status(httpStatus.OK).json(await chartWorkService.closeQuery(req.user, deptKey, chartId, queryId, req.body));
+  },
   openSession: work((user, dept, chart) => chartWorkService.openSession(user, dept, chart)),
   addComment: work(chartWorkService.addComment),
 };

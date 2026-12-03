@@ -102,6 +102,7 @@ const AUDIT_ITEM_STATES = Object.freeze({
 const AUDIT_FIELD_LABELS = Object.freeze({
   admitType: 'Admission type',
   admitSrc: 'Admission source',
+  admitDx: 'Admitting diagnosis',
   disp: 'Discharge disposition',
   attending: 'Attending physician',
   ptGrid: 'E/M patient type',

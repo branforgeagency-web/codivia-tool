@@ -2487,3 +2487,27 @@ body.ehr-resizing-y * {
 .pcsb-opts button:hover { border-color: var(--w-brand); background: var(--w-brand-lt); }
 .pcsb-opts b { font-family: Consolas, monospace; color: var(--w-brand-d); }
 .pcsb-opts small { grid-column: 2; color: var(--muted); font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Code Summary (inpatient step 5) */
+.csum .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 16px; font-size: 12.5px; }
+.csum .kv b { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); }
+.csum h3 { margin: 14px 0 6px; font-size: 13px; }
+
+/* Evidence linking in the note viewer (select text → link to a code) */
+.ehr-evlink { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 10px; border: 1px solid var(--w-brand-ln); background: var(--w-brand-lt); border-radius: 4px; font-size: 12.5px; position: sticky; top: 0; z-index: 2; }
+.ehr-evlink .q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
+.ehr-evlink select { max-width: 280px; height: 28px; }
+.ehr-evlink.ok { color: #1f7a3f; background: #eaf6ee; border-color: #bfe3cb; }
+
+/* Physician query list: number, status, template */
+.ehr-qno { font: 700 11.5px Consolas, monospace; margin-right: 6px; color: var(--w-brand-d); }
+.ehr-qst { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 3px; font-size: 10.5px; font-weight: 700; line-height: 16px; background: #f3eee9; color: var(--muted); }
+.ehr-qst.warn { background: #fff6e0; color: #8a5a00; }
+.ehr-qst.info { background: var(--w-brand-lt); color: var(--w-brand-d); }
+.ehr-qst.ok { background: #eaf6ee; color: #1f7a3f; }
+
+/* Code suggestions (computer-assisted coding practice) */
+.cac tr.muted td { opacity: 0.6; }
+.cac q { font-style: italic; }
+.cac td.act { white-space: nowrap; }
+.cac td.act .btn { margin-left: 4px; }

@@ -23,7 +23,17 @@ const ICON = {
   inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z',
 };
 const Svg = ({ d, size = 18 }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden={true}>
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden={true}
+  >
     <path d={d} />
   </svg>
 );
@@ -43,12 +53,19 @@ function ago(when) {
   if (s < 60) return 'just now';
   if (s < 3600) return Math.floor(s / 60) + ' min ago';
   if (s < 86400) return Math.floor(s / 3600) + ' h ago';
-  return new Date(when).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(when).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 const fullTime = (when) => (when ? new Date(when).toLocaleString() : '');
 
 const EMPTY = {
-  pending: ['No pending queries', 'When a student sends a physician query from a chart, it shows up here.'],
+  pending: [
+    'No pending queries',
+    'When a student sends a physician query from a chart, it shows up here.',
+  ],
   answered: ['No answered queries yet', 'Queries you answer move here.'],
   all: ['No queries yet', 'Students send physician queries from the chart workspace.'],
 };
@@ -83,112 +100,134 @@ function QueryCard({ q, open, onToggle, onAnswered }) {
 
   return (
     <article className={'pq-card ' + q.status + (open ? ' open' : '')}>
-      <button type="button" className="pq-head" onClick={onToggle} aria-expanded={open} aria-controls={bodyId}>
+      <button
+        type="button"
+        className="pq-head"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={bodyId}
+      >
         <span className="sc-avatar" aria-hidden="true">
           {initials(q.student.name)}
         </span>
         <span className="pq-who">
           <b title={q.student.email}>{q.student.name}</b>
           <span>
+            {q.number ? q.number + ' · ' : ''}
             {q.chart.id} · to {q.to} · {ago(q.sentAt)}
             {q.student.disabled && <em className="pq-off"> · account disabled</em>}
           </span>
           {!open && <span className="pq-preview">{q.question}</span>}
         </span>
         {drafted && <span className="dc-badge brand">Draft</span>}
-        <span className={'dc-badge ' + (pending ? 'warn' : 'ok')}>{pending ? '⏳ Pending' : '✓ Answered'}</span>
+        <span className={'dc-badge ' + (pending ? 'warn' : 'ok')}>
+          {pending ? '⏳ Pending' : '✓ Answered'}
+        </span>
         <i className={'bi bi-chevron-down pq-chev'} aria-hidden="true" />
         <span className="sr-only">{open ? 'Close' : 'Open'}</span>
       </button>
 
       {open && (
-      <div className="pq-body" id={bodyId}>
-      <div className="pq-chart">
-        <span className="pq-dept">{q.chart.deptName}</span>
-        <b>{q.chart.id}</b>
-        {q.chart.title && <span className="pq-title">{q.chart.title}</span>}
-      </div>
+        <div className="pq-body" id={bodyId}>
+          <div className="pq-chart">
+            <span className="pq-dept">{q.chart.deptName}</span>
+            <b>{q.chart.id}</b>
+            {q.chart.title && <span className="pq-title">{q.chart.title}</span>}
+          </div>
 
-      <dl className="pq-meta">
-        <div>
-          <dt>Student</dt>
-          <dd>
-            {q.student.id} · {q.student.email}
-          </dd>
-        </div>
-        <div>
-          <dt>To</dt>
-          <dd>{q.to}</dd>
-        </div>
-        <div>
-          <dt>Sent</dt>
-          <dd title={fullTime(q.sentAt)}>{fullTime(q.sentAt)}</dd>
-        </div>
-      </dl>
+          <dl className="pq-meta">
+            <div>
+              <dt>Student</dt>
+              <dd>
+                {q.student.id} · {q.student.email}
+              </dd>
+            </div>
+            <div>
+              <dt>To</dt>
+              <dd>{q.to}</dd>
+            </div>
+            <div>
+              <dt>Sent</dt>
+              <dd title={fullTime(q.sentAt)}>{fullTime(q.sentAt)}</dd>
+            </div>
+          </dl>
 
-      {q.indicators && (
-        <section className="pq-block">
-          <h4>Clinical indicators</h4>
-          <p>{q.indicators}</p>
-        </section>
-      )}
-      <section className="pq-block">
-        <h4>Question</h4>
-        <p>{q.question}</p>
-      </section>
+          {q.indicators && (
+            <section className="pq-block">
+              <h4>Clinical indicators</h4>
+              <p>{q.indicators}</p>
+            </section>
+          )}
+          <section className="pq-block">
+            <h4>Question</h4>
+            <p>{q.question}</p>
+          </section>
 
-      {pending ? (
-        <div className="pq-reply">
-          {q.options.length > 0 && (
-            <div className="pq-opts">
-              <h4>Options offered — click one to use it</h4>
-              <div>
-                {q.options.map((o) => (
-                  <button key={o} type="button" className={'pq-opt' + (answer === o ? ' on' : '')} onClick={() => pick(o)}>
-                    {o}
-                  </button>
-                ))}
+          {pending ? (
+            <div className="pq-reply">
+              {q.options.length > 0 && (
+                <div className="pq-opts">
+                  <h4>Options offered — click one to use it</h4>
+                  <div>
+                    {q.options.map((o) => (
+                      <button
+                        key={o}
+                        type="button"
+                        className={'pq-opt' + (answer === o ? ' on' : '')}
+                        onClick={() => pick(o)}
+                      >
+                        {o}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {q.suggestedAnswer && (
+                <button
+                  type="button"
+                  className="pq-suggest"
+                  onClick={() => setAnswer(q.suggestedAnswer)}
+                  title={q.suggestedAnswer}
+                >
+                  <i className="bi bi-lightbulb" aria-hidden="true" /> Use the chart's suggested
+                  answer
+                </button>
+              )}
+              <label className="as-field">
+                <span>Answer as {q.to}</span>
+                <textarea
+                  className="pq-text"
+                  value={answer}
+                  maxLength={2000}
+                  onChange={(e) => setAnswer(e.target.value)}
+                  placeholder="Write the physician's response, or pick an option above…"
+                  onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && send()}
+                />
+              </label>
+              {error && (
+                <div className="cvx-msg err" role="alert">
+                  {error}
+                </div>
+              )}
+              <div className="pq-acts">
+                <span className="pq-hint">
+                  The student sees this answer within a few seconds, and their chart comes off hold.
+                </span>
+                <button type="button" className="dc-action" onClick={send} disabled={!ready}>
+                  {busy ? 'Sending…' : 'Send answer'}
+                </button>
               </div>
             </div>
+          ) : (
+            <section className="pq-block pq-answer">
+              <h4>
+                Answer <span title={fullTime(q.answeredAt)}>· {ago(q.answeredAt)}</span>
+                {q.answeredBy && <span> · by {q.answeredBy}</span>}
+              </h4>
+              <p>{q.answer}</p>
+            </section>
           )}
-          {q.suggestedAnswer && (
-            <button type="button" className="pq-suggest" onClick={() => setAnswer(q.suggestedAnswer)} title={q.suggestedAnswer}>
-              <i className="bi bi-lightbulb" aria-hidden="true" /> Use the chart's suggested answer
-            </button>
-          )}
-          <label className="as-field">
-            <span>Answer as {q.to}</span>
-            <textarea
-              className="pq-text"
-              value={answer}
-              maxLength={2000}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Write the physician's response, or pick an option above…"
-              onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && send()}
-            />
-          </label>
-          {error && (
-            <div className="cvx-msg err" role="alert">
-              {error}
-            </div>
-          )}
-          <div className="pq-acts">
-            <span className="pq-hint">The student sees this answer within a few seconds, and their chart comes off hold.</span>
-            <button type="button" className="dc-action" onClick={send} disabled={!ready}>
-              {busy ? 'Sending…' : 'Send answer'}
-            </button>
-          </div>
         </div>
-      ) : (
-        <section className="pq-block pq-answer">
-          <h4>
-            Answer <span title={fullTime(q.answeredAt)}>· {ago(q.answeredAt)}</span>
-            {q.answeredBy && <span> · by {q.answeredBy}</span>}
-          </h4>
-          <p>{q.answer}</p>
-        </section>
-      )}
-      </div>
       )}
     </article>
   );
@@ -200,7 +239,9 @@ export default function QueriesPage() {
   // Tab and page live in the address bar (/admin/queries?status=answered&page=2), so a reload or a
   // shared link opens the same page. They are sent to GET /admin/queries with ?limit=10.
   const [urlParams, setUrlParams] = useSearchParams();
-  const [status, setStatus] = useState(() => (STATUSES.includes(urlParams.get('status')) ? urlParams.get('status') : 'pending'));
+  const [status, setStatus] = useState(() =>
+    STATUSES.includes(urlParams.get('status')) ? urlParams.get('status') : 'pending',
+  );
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim());
   const list = useApiList(ADMIN_QUERIES, {
@@ -248,7 +289,8 @@ export default function QueriesPage() {
   }, [status, page]);
   const firstPending = (list.results.find((q) => q.status === 'pending') || {}).queryId;
   const isOpen = (id) => (touched ? openIds.has(id) : id === firstPending);
-  const currentOpen = () => (touched ? new Set(openIds) : new Set(firstPending ? [firstPending] : []));
+  const currentOpen = () =>
+    touched ? new Set(openIds) : new Set(firstPending ? [firstPending] : []);
   const toggle = (id) => {
     const next = currentOpen();
     if (next.has(id)) next.delete(id);
@@ -273,14 +315,24 @@ export default function QueriesPage() {
       <div className="page-head sc-head">
         <div>
           <h1>Physician Queries</h1>
-          <p>Students' CDI queries. The chart stays on hold until you answer as the physician they wrote to.</p>
+          <p>
+            Students' CDI queries. The chart stays on hold until you answer as the physician they
+            wrote to.
+          </p>
         </div>
       </div>
 
       <div className="ad-toolbar">
         <div className="pg-filters" role="tablist" aria-label="Query status">
           {filters.map((f) => (
-            <button key={f.key} type="button" role="tab" aria-selected={status === f.key} className={status === f.key ? 'on' : ''} onClick={() => setStatus(f.key)}>
+            <button
+              key={f.key}
+              type="button"
+              role="tab"
+              aria-selected={status === f.key}
+              className={status === f.key ? 'on' : ''}
+              onClick={() => setStatus(f.key)}
+            >
               {f.label}
               <span>{f.count}</span>
             </button>
@@ -289,7 +341,12 @@ export default function QueriesPage() {
         <label className="ad-search">
           <Svg d={ICON.search} size={16} />
           <span className="sr-only">Search queries</span>
-          <input type="search" value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder="Student, chart, physician or question…" />
+          <input
+            type="search"
+            value={query}
+            onChange={(ev) => setQuery(ev.target.value)}
+            placeholder="Student, chart, physician or question…"
+          />
         </label>
       </div>
 
@@ -302,16 +359,24 @@ export default function QueriesPage() {
       ) : list.results.length ? (
         <>
           <div className="pq-listbar">
-            <span>
-              {list.results.length} on this page · click a card to open or close it
-            </span>
+            <span>{list.results.length} on this page · click a card to open or close it</span>
             <button type="button" className="sc-ghost" onClick={toggleAll}>
-              <i className={'bi ' + (allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand')} aria-hidden="true" /> {allOpen ? 'Collapse all' : 'Expand all'}
+              <i
+                className={'bi ' + (allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand')}
+                aria-hidden="true"
+              />{' '}
+              {allOpen ? 'Collapse all' : 'Expand all'}
             </button>
           </div>
           <div className="pq-list">
             {list.results.map((q) => (
-              <QueryCard key={q.queryId} q={q} open={isOpen(q.queryId)} onToggle={() => toggle(q.queryId)} onAnswered={onAnswered} />
+              <QueryCard
+                key={q.queryId}
+                q={q}
+                open={isOpen(q.queryId)}
+                onToggle={() => toggle(q.queryId)}
+                onAnswered={onAnswered}
+              />
             ))}
           </div>
           <div className="pq-pager">

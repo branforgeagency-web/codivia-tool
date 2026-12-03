@@ -106,6 +106,7 @@ const queryQueries = async ({ status = QUERY_STATUS.PENDING, search, page = 1, l
     return {
       workId: String(r._id),
       queryId: String(q._id),
+      number: q.number || '',
       status: answeredAt ? QUERY_STATUS.ANSWERED : QUERY_STATUS.PENDING,
       to: q.to,
       indicators: q.indicators || '',

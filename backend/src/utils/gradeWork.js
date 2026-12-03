@@ -158,9 +158,10 @@ const gradeWork = (chart, sub) => {
   [
     ['admitType', 'Admission type', 'The admission type (UB-04 FL 14) comes from the admission order and ED / clinic notes.'],
     ['admitSrc', 'Point of origin', 'The point of origin (UB-04 FL 15) is where the patient came from before this admission.'],
+    ['admitDx', 'Admitting diagnosis', 'The admitting diagnosis (UB-04 FL 69) is the condition that brought the patient in, as known at admission: often a symptom, and not always the principal diagnosis.'],
   ].forEach(([k, label, why]) => {
     if (!ip[k]) return;
-    const ok = !!abs[k] && ubCode(abs[k]) === ubCode(ip[k]);
+    const ok = !!abs[k] && (k === 'admitDx' ? norm(abs[k]) === norm(ip[k]) : ubCode(abs[k]) === ubCode(ip[k]));
     add(ok, `${label} ${abs[k] || '(blank)'}` + (ok ? '' : ` → should be ${ip[k]}`), why, 'abs', 'abs');
   });
   if (meta.disp) {

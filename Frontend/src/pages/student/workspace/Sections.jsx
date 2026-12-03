@@ -3,7 +3,17 @@
 import { useMemo, useState } from 'react';
 import { SevBadge } from './Grouper.jsx';
 import { PcsBuilder } from './PcsBuilder.jsx';
-import { DX_CLASS_LABEL, dxClassOptions, firstTerm, isEM, LETTERS, money, norm, uid, valueLabel } from './model.js';
+import {
+  DX_CLASS_LABEL,
+  dxClassOptions,
+  firstTerm,
+  isEM,
+  LETTERS,
+  money,
+  norm,
+  uid,
+  valueLabel,
+} from './model.js';
 
 // `lists` = the reference lists from GET /reference/work-queue (useReference).
 const opts = (lists, key) => (lists && lists[key]) || [];
@@ -15,11 +25,54 @@ const move = (arr, from, to) => {
   return a;
 };
 
+// A coder's comment on one code (shown under its description). list: 'dx' | 'pcs'.
+export function CodeNote({ row, list, change, readOnly }) {
+  const [editing, setEditing] = useState(false);
+  const save = (v) =>
+    change((d) => {
+      const x = d[list].find((r) => r.id === row.id);
+      if (x) x.note = v.slice(0, 300);
+    });
+  if (editing && !readOnly)
+    return (
+      <input
+        className="inp wsx-codenote"
+        autoFocus
+        defaultValue={row.note || ''}
+        maxLength={300}
+        placeholder="Comment on this code"
+        onBlur={(e) => {
+          save(e.target.value.trim());
+          setEditing(false);
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        aria-label={'Comment on ' + row.code}
+      />
+    );
+  if (row.note)
+    return (
+      <button type="button" className="wsx-codenote-t" title="Edit comment" disabled={readOnly} onClick={() => setEditing(true)}>
+        💬 {row.note}
+      </button>
+    );
+  return readOnly ? null : (
+    <button type="button" className="wsx-codenote-add" onClick={() => setEditing(true)}>
+      + comment
+    </button>
+  );
+}
+
 export function EvidenceChips({ row, evidence, docs, onGo }) {
   const ev = (row.ev || []).map((id) => evidence.find((e) => e.id === id)).filter(Boolean);
   if (!ev.length) return <span className="wsx-evchip none">no evidence linked</span>;
   return ev.map((e) => (
-    <button key={e.id} type="button" className="wsx-evchip" title={'“' + e.text + '”'} onClick={() => onGo(e)}>
+    <button
+      key={e.id}
+      type="button"
+      className="wsx-evchip"
+      title={'“' + e.text + '”'}
+      onClick={() => onGo(e)}
+    >
       📎 {((docs.find((d) => d.key === e.doc) || {}).title || 'Doc').split(' ')[0]}
     </button>
   ));
@@ -59,7 +112,12 @@ function DxEditRow({ x, set, editDx, onDone, colSpan }) {
               if (e.key === 'Escape') onDone();
             }}
           />
-          <select className="inp" value={cls} aria-label="Diagnosis type" onChange={(e) => setCls(e.target.value)}>
+          <select
+            className="inp"
+            value={cls}
+            aria-label="Diagnosis type"
+            onChange={(e) => setCls(e.target.value)}
+          >
             {dxClassOptions(set).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
@@ -86,13 +144,37 @@ function DxEditRow({ x, set, editDx, onDone, colSpan }) {
 // letters: show each diagnosis's pointer letter (A, B, C …), the letter charge lines link to.
 // show: 'first' = only the principal / primary row, 'secondary' = only the others (inpatient steps 2
 // and 3), unset = all rows. Row numbers stay the claim sequence.
-export function DxSection({ draft, change, set, lists, readOnly, evidence, docs, onGoEvidence, onInfo, removeDx, editDx, letters, show, sev }) {
+export function DxSection({
+  draft,
+  change,
+  set,
+  lists,
+  readOnly,
+  evidence,
+  docs,
+  onGoEvidence,
+  onInfo,
+  removeDx,
+  editDx,
+  letters,
+  show,
+  sev,
+}) {
   const [dragId, setDragId] = useState(null);
   const [over, setOver] = useState(null);
   const [editing, setEditing] = useState(null);
   const P = set.firstListed;
-  const rows = draft.dx.map((x, i) => [x, i]).filter(([x]) => !show || (show === 'first' ? x.cls === P : x.cls !== P));
-  const heading = show === 'first' ? (P === 'principal' ? 'Principal diagnosis' : 'Primary diagnosis') : show === 'secondary' ? 'Secondary diagnoses' : 'Diagnoses';
+  const rows = draft.dx
+    .map((x, i) => [x, i])
+    .filter(([x]) => !show || (show === 'first' ? x.cls === P : x.cls !== P));
+  const heading =
+    show === 'first'
+      ? P === 'principal'
+        ? 'Principal diagnosis'
+        : 'Primary diagnosis'
+      : show === 'secondary'
+        ? 'Secondary diagnoses'
+        : 'Diagnoses';
   const pinned = draft.dx[0] && draft.dx[0].cls === P; // row 1 holds the first-listed diagnosis
   const movable = (i) => !readOnly && !(pinned && i === 0) && draft.dx[i].cls !== P;
   const canMoveTo = (to) => !(pinned && to === 0);
@@ -104,7 +186,10 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
     ) : x.cls === 'secondary' ? (
       <span className="pill gray">Secondary</span>
     ) : x.cls ? (
-      <span className="pill err" title={`Not used on ${set.ip ? 'inpatient' : 'outpatient'} charts — edit it`}>
+      <span
+        className="pill err"
+        title={`Not used on ${set.ip ? 'inpatient' : 'outpatient'} charts — edit it`}
+      >
         {DX_CLASS_LABEL[x.cls]} ✕
       </span>
     ) : (
@@ -142,7 +227,14 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
           <tbody>
             {rows.map(([x, i]) =>
               editing === x.id ? (
-                <DxEditRow key={x.id} x={x} set={set} editDx={editDx} colSpan={cols} onDone={() => setEditing(null)} />
+                <DxEditRow
+                  key={x.id}
+                  x={x}
+                  set={set}
+                  editDx={editDx}
+                  colSpan={cols}
+                  onDone={() => setEditing(null)}
+                />
               ) : (
                 <tr
                   key={x.id}
@@ -180,7 +272,10 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
                   </td>
                   <td className="code">
                     {letters && (
-                      <span className="wsx-dxl" title={`Pointer ${LETTERS[i]} — link it to charge lines in step 5`}>
+                      <span
+                        className="wsx-dxl"
+                        title={`Pointer ${LETTERS[i]} — link it to charge lines in step 5`}
+                      >
                         {LETTERS[i]}
                       </span>
                     )}
@@ -189,6 +284,19 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
                   <td className="dsx">
                     {x.desc || '—'}
                     {sev && x.cls !== P && <SevBadge s={sev[norm(x.code)]} />}
+                    <div>
+                      <CodeNote row={x} list="dx" change={change} readOnly={readOnly} />
+                    </div>
+                    {onGoEvidence && (x.ev || []).length > 0 && (
+                      <div>
+                        <EvidenceChips
+                          row={x}
+                          evidence={evidence || []}
+                          docs={docs || []}
+                          onGo={onGoEvidence}
+                        />
+                      </div>
+                    )}
                   </td>
                   <td>{typeLabel(x)}</td>
                   {set.inpatient && (
@@ -210,23 +318,54 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
                     </td>
                   )}
                   <td className="act">
-                    <button type="button" className="ibtn" title="Tabular & notes" onClick={() => onInfo(x.code)}>
+                    <button
+                      type="button"
+                      className="ibtn"
+                      title="Tabular & notes"
+                      onClick={() => onInfo(x.code)}
+                    >
                       ⓘ
                     </button>
                     {!readOnly && (
                       <>
-                        <button type="button" className="ibtn" disabled={!movable(i) || !canMoveTo(i - 1) || i === 0} title="Move up" aria-label={'Move ' + x.code + ' up'} onClick={() => reorder(i, i - 1)}>
+                        <button
+                          type="button"
+                          className="ibtn"
+                          disabled={!movable(i) || !canMoveTo(i - 1) || i === 0}
+                          title="Move up"
+                          aria-label={'Move ' + x.code + ' up'}
+                          onClick={() => reorder(i, i - 1)}
+                        >
                           ▲
                         </button>
-                        <button type="button" className="ibtn" disabled={!movable(i) || i === draft.dx.length - 1} title="Move down" aria-label={'Move ' + x.code + ' down'} onClick={() => reorder(i, i + 1)}>
+                        <button
+                          type="button"
+                          className="ibtn"
+                          disabled={!movable(i) || i === draft.dx.length - 1}
+                          title="Move down"
+                          aria-label={'Move ' + x.code + ' down'}
+                          onClick={() => reorder(i, i + 1)}
+                        >
                           ▼
                         </button>
                         {editDx && (
-                          <button type="button" className="ibtn" title="Edit" aria-label={'Edit ' + x.code} onClick={() => setEditing(x.id)}>
+                          <button
+                            type="button"
+                            className="ibtn"
+                            title="Edit"
+                            aria-label={'Edit ' + x.code}
+                            onClick={() => setEditing(x.id)}
+                          >
                             ✎
                           </button>
                         )}
-                        <button type="button" className="ibtn x" title="Delete" aria-label={'Delete ' + x.code} onClick={() => removeDx(x.id)}>
+                        <button
+                          type="button"
+                          className="ibtn x"
+                          title="Delete"
+                          aria-label={'Delete ' + x.code}
+                          onClick={() => removeDx(x.id)}
+                        >
                           ✕
                         </button>
                       </>
@@ -262,11 +401,20 @@ export function EmSection({ draft, change, chart, describe, lists, initial }) {
   const typed = norm(val);
   const save = () => {
     if (!typed) return;
-    if (!isEM(typed) || !describe(typed)) return setMsg(`${val.trim().toUpperCase()} is not an E/M level code.`);
+    if (!isEM(typed) || !describe(typed))
+      return setMsg(`${val.trim().toUpperCase()} is not an E/M level code.`);
     change((d) => {
       const at = d.lines.findIndex((l) => isEM(norm(l.code)));
       if (at > -1) Object.assign(d.lines[at], { code: typed, desc: describe(typed) });
-      else d.lines.unshift({ id: uid('l'), code: typed, desc: describe(typed), mods: ['', '', '', ''], units: 1, ptrs: [] });
+      else
+        d.lines.unshift({
+          id: uid('l'),
+          code: typed,
+          desc: describe(typed),
+          mods: ['', '', '', ''],
+          units: 1,
+          ptrs: [],
+        });
     });
     setVal('');
     setMsg('');
@@ -276,14 +424,21 @@ export function EmSection({ draft, change, chart, describe, lists, initial }) {
     <div className="sec">
       <div className="sh">
         <h3>Level of service (E/M)</h3>
-        <span className="hint">Type the E/M code. Its modifiers (e.g. 25) and diagnosis links are added in step 5.</span>
+        <span className="hint">
+          Type the E/M code. Its modifiers (e.g. 25) and diagnosis links are added in step 5.
+        </span>
       </div>
       <div className="wsx-los">
         <span className="lbl">Patient</span>
         <div>
           <div className="seg">
             {opts(lists, 'emGrids').map((g) => (
-              <button key={g.value} type="button" className={draft.ptGrid === g.value ? 'on' : ''} onClick={() => change((d) => (d.ptGrid = g.value))}>
+              <button
+                key={g.value}
+                type="button"
+                className={draft.ptGrid === g.value ? 'on' : ''}
+                onClick={() => change((d) => (d.ptGrid = g.value))}
+              >
                 {g.label}
               </button>
             ))}
@@ -331,7 +486,11 @@ export function EmSection({ draft, change, chart, describe, lists, initial }) {
             )}
           </div>
           {msg && (
-            <div className="err" role="alert" style={{ fontSize: 12.5, marginTop: 5, color: 'var(--w-err)', fontWeight: 600 }}>
+            <div
+              className="err"
+              role="alert"
+              style={{ fontSize: 12.5, marginTop: 5, color: 'var(--w-err)', fontWeight: 600 }}
+            >
               {msg}
             </div>
           )}
@@ -340,7 +499,17 @@ export function EmSection({ draft, change, chart, describe, lists, initial }) {
           <>
             <span className="lbl">Total time</span>
             <div>
-              <input className="inp" style={{ width: 90 }} inputMode="numeric" placeholder="min" value={draft.emTime} onChange={(ev) => change((d) => (d.emTime = ev.target.value.replace(/\D/g, '').slice(0, 4)))} aria-label="Total time in minutes" />
+              <input
+                className="inp"
+                style={{ width: 90 }}
+                inputMode="numeric"
+                placeholder="min"
+                value={draft.emTime}
+                onChange={(ev) =>
+                  change((d) => (d.emTime = ev.target.value.replace(/\D/g, '').slice(0, 4)))
+                }
+                aria-label="Total time in minutes"
+              />
             </div>
           </>
         )}
@@ -351,8 +520,17 @@ export function EmSection({ draft, change, chart, describe, lists, initial }) {
 
 // ---------- charge lines ----------
 function CompareTable({ original, draft, describe }) {
-  const codes = [...new Set([...original.lines.map((l) => norm(l.code)), ...draft.lines.map((l) => norm(l.code))])];
-  const ptrCodes = (l, dx) => (l.ptrs || []).map((p) => (dx ? (dx.find((x) => x.id === p) || {}).code : p)).filter(Boolean).join(', ');
+  const codes = [
+    ...new Set([
+      ...original.lines.map((l) => norm(l.code)),
+      ...draft.lines.map((l) => norm(l.code)),
+    ]),
+  ];
+  const ptrCodes = (l, dx) =>
+    (l.ptrs || [])
+      .map((p) => (dx ? (dx.find((x) => x.id === p) || {}).code : p))
+      .filter(Boolean)
+      .join(', ');
   const cell = (a, b) =>
     a === b ? (
       b || '—'
@@ -368,7 +546,9 @@ function CompareTable({ original, draft, describe }) {
       <div style={{ marginBottom: 10, fontSize: 13.5 }}>
         <b>Diagnoses</b>
         <br />
-        {dxo === dxn ? dxn : (
+        {dxo === dxn ? (
+          dxn
+        ) : (
           <>
             <span className="del">{dxo}</span>
             <br />
@@ -393,7 +573,9 @@ function CompareTable({ original, draft, describe }) {
               return (
                 <tr key={c}>
                   <td className="code del">{a.code}</td>
-                  <td colSpan={3} className="del">Removed</td>
+                  <td colSpan={3} className="del">
+                    Removed
+                  </td>
                 </tr>
               );
             if (!a && b)
@@ -401,14 +583,19 @@ function CompareTable({ original, draft, describe }) {
                 <tr key={c}>
                   <td className="code add">{b.code}</td>
                   <td colSpan={3} className="add">
-                    Added · mods {b.mods.filter(Boolean).join(' ') || '—'} · units {b.units} · dx {ptrCodes(b, draft.dx) || '—'}
+                    Added · mods {b.mods.filter(Boolean).join(' ') || '—'} · units {b.units} · dx{' '}
+                    {ptrCodes(b, draft.dx) || '—'}
                   </td>
                 </tr>
               );
             return (
               <tr key={c}>
-                <td className="code" title={describe(c)}>{b.code}</td>
-                <td className="code">{cell((a.mods || []).filter(Boolean).join(' '), b.mods.filter(Boolean).join(' '))}</td>
+                <td className="code" title={describe(c)}>
+                  {b.code}
+                </td>
+                <td className="code">
+                  {cell((a.mods || []).filter(Boolean).join(' '), b.mods.filter(Boolean).join(' '))}
+                </td>
                 <td>{cell(String(a.units || 1), String(b.units))}</td>
                 <td className="code">{cell(ptrCodes(a), ptrCodes(b, draft.dx))}</td>
               </tr>
@@ -452,10 +639,24 @@ export function ChargeList({ draft, change, edits, filter, title, hint, empty })
                 <td className="code">{l.code}</td>
                 <td className="dsx">{l.desc || '—'}</td>
                 <td>
-                  <input className="wsx-units" type="number" min={1} max={9999} value={l.units} aria-label={`${l.code} units`} onChange={(e) => change((d) => (d.lines[i].units = clampUnits(e.target.value)))} />
+                  <input
+                    className="wsx-units"
+                    type="number"
+                    min={1}
+                    max={9999}
+                    value={l.units}
+                    aria-label={`${l.code} units`}
+                    onChange={(e) => change((d) => (d.lines[i].units = clampUnits(e.target.value)))}
+                  />
                 </td>
                 <td className="act">
-                  <button type="button" className="ibtn x" title="Remove" aria-label={'Remove ' + l.code} onClick={() => change((d) => d.lines.splice(i, 1))}>
+                  <button
+                    type="button"
+                    className="ibtn x"
+                    title="Remove"
+                    aria-label={'Remove ' + l.code}
+                    onClick={() => change((d) => d.lines.splice(i, 1))}
+                  >
                     ✕
                   </button>
                 </td>
@@ -505,7 +706,12 @@ function ClaimTable({ draft, change, edits, values, fee }) {
       p[k] = id;
       line.ptrs = p.filter(Boolean);
     });
-  if (!draft.lines.length) return <div className="empty">No charge lines yet. Add codes in steps 1–3 (E/M, CPT, HCPCS) first.</div>;
+  if (!draft.lines.length)
+    return (
+      <div className="empty">
+        No charge lines yet. Add codes in steps 1–3 (E/M, CPT, HCPCS) first.
+      </div>
+    );
   return (
     <table className="wsx-lines wsx-claim">
       <thead>
@@ -520,14 +726,31 @@ function ClaimTable({ draft, change, edits, values, fee }) {
       </thead>
       <tbody>
         {draft.lines.map((l, i) => (
-          <tr key={l.id} className={errLines.has(i + 1) ? 'flag' : warnLines.has(i + 1) ? 'wflag' : ''}>
+          <tr
+            key={l.id}
+            className={errLines.has(i + 1) ? 'flag' : warnLines.has(i + 1) ? 'wflag' : ''}
+          >
             <td className="ln">
               <div className="wsx-lnord">
-                <button type="button" className="ibtn" disabled={i === 0} title="Move line up" aria-label={'Move ' + l.code + ' up'} onClick={() => moveLine(i, i - 1)}>
+                <button
+                  type="button"
+                  className="ibtn"
+                  disabled={i === 0}
+                  title="Move line up"
+                  aria-label={'Move ' + l.code + ' up'}
+                  onClick={() => moveLine(i, i - 1)}
+                >
                   ▲
                 </button>
                 <span>{i + 1}</span>
-                <button type="button" className="ibtn" disabled={i === draft.lines.length - 1} title="Move line down" aria-label={'Move ' + l.code + ' down'} onClick={() => moveLine(i, i + 1)}>
+                <button
+                  type="button"
+                  className="ibtn"
+                  disabled={i === draft.lines.length - 1}
+                  title="Move line down"
+                  aria-label={'Move ' + l.code + ' down'}
+                  onClick={() => moveLine(i, i + 1)}
+                >
                   ▼
                 </button>
               </div>
@@ -553,7 +776,16 @@ function ClaimTable({ draft, change, edits, values, fee }) {
                     list="wsx-modlist"
                     value={m}
                     aria-label={`Line ${i + 1} modifier ${k + 1}`}
-                    onChange={(e) => setLine(i, (x) => (x.mods[k] = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2)))}
+                    onChange={(e) =>
+                      setLine(
+                        i,
+                        (x) =>
+                          (x.mods[k] = e.target.value
+                            .toUpperCase()
+                            .replace(/[^A-Z0-9]/g, '')
+                            .slice(0, 2)),
+                      )
+                    }
                   />
                 ))}
               </div>
@@ -570,12 +802,20 @@ function ClaimTable({ draft, change, edits, values, fee }) {
                         value={cur}
                         disabled={k > l.ptrs.length}
                         aria-label={`Line ${i + 1} diagnosis pointer ${k + 1}`}
-                        title={k === 0 ? 'Pointer 1 — the main reason for this service' : `Pointer ${k + 1}`}
+                        title={
+                          k === 0
+                            ? 'Pointer 1 — the main reason for this service'
+                            : `Pointer ${k + 1}`
+                        }
                         onChange={(e) => setPtr(i, k, e.target.value)}
                       >
                         <option value="">{k + 1} —</option>
                         {draft.dx.map((x, j) => (
-                          <option key={x.id} value={x.id} disabled={x.id !== cur && l.ptrs.includes(x.id)}>
+                          <option
+                            key={x.id}
+                            value={x.id}
+                            disabled={x.id !== cur && l.ptrs.includes(x.id)}
+                          >
                             {LETTERS[j]} · {x.code}
                           </option>
                         ))}
@@ -588,7 +828,15 @@ function ClaimTable({ draft, change, edits, values, fee }) {
               )}
             </td>
             <td>
-              <input className="wsx-units" type="number" min={1} max={9999} value={l.units} aria-label={`Line ${i + 1} units`} onChange={(e) => setLine(i, (x) => (x.units = clampUnits(e.target.value)))} />
+              <input
+                className="wsx-units"
+                type="number"
+                min={1}
+                max={9999}
+                value={l.units}
+                aria-label={`Line ${i + 1} units`}
+                onChange={(e) => setLine(i, (x) => (x.units = clampUnits(e.target.value)))}
+              />
             </td>
           </tr>
         ))}
@@ -599,7 +847,21 @@ function ClaimTable({ draft, change, edits, values, fee }) {
 
 // grid: the step-5 claim grid (line order ▲▼, Dx pointer dropdowns) in place of the letter-button table.
 // values / fee: Medicare prices for the grid (see ClaimTable).
-export function LinesSection({ draft, change, edits, original, describe, lists, readOnly, remits, noAdd, children, grid, values, fee }) {
+export function LinesSection({
+  draft,
+  change,
+  edits,
+  original,
+  describe,
+  lists,
+  readOnly,
+  remits,
+  noAdd,
+  children,
+  grid,
+  values,
+  fee,
+}) {
   const [mode, setMode] = useState('current');
   const errLines = new Set(edits.filter((e) => e.sev === 'err' && e.line).map((e) => e.line));
   const warnLines = new Set(edits.filter((e) => e.sev === 'warn' && e.line).map((e) => e.line));
@@ -618,8 +880,17 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
         {original && (
           <span className="r">
             <div className="seg">
-              {[['current', 'Current'], ['original', 'Original'], ['compare', 'Compare']].map(([k, l]) => (
-                <button key={k} type="button" className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>
+              {[
+                ['current', 'Current'],
+                ['original', 'Original'],
+                ['compare', 'Compare'],
+              ].map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={mode === k ? 'on' : ''}
+                  onClick={() => setMode(k)}
+                >
                   {l}
                 </button>
               ))}
@@ -630,7 +901,8 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
       {mode === 'original' && original ? (
         <>
           <div className="muted" style={{ marginBottom: 8, fontSize: 13 }}>
-            As entered{original.enteredBy ? ' by ' + original.enteredBy : ''} · Dx: {original.dx.map((x, i) => `${LETTERS[i]} ${x.code}`).join(' · ')}
+            As entered{original.enteredBy ? ' by ' + original.enteredBy : ''} · Dx:{' '}
+            {original.dx.map((x, i) => `${LETTERS[i]} ${x.code}`).join(' · ')}
           </div>
           <table className="wsx-lines">
             <thead>
@@ -652,7 +924,11 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
                   </td>
                   <td className="code">{(l.mods || []).filter(Boolean).join(' ') || '—'}</td>
                   <td>{l.units || 1}</td>
-                  <td className="code">{(l.ptrs || []).map((p) => LETTERS[original.dx.findIndex((x) => norm(x.code) === norm(p))]).join(',') || '—'}</td>
+                  <td className="code">
+                    {(l.ptrs || [])
+                      .map((p) => LETTERS[original.dx.findIndex((x) => norm(x.code) === norm(p))])
+                      .join(',') || '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -677,7 +953,10 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
           </thead>
           <tbody>
             {draft.lines.map((l, i) => (
-              <tr key={l.id} className={errLines.has(i + 1) ? 'flag' : warnLines.has(i + 1) ? 'wflag' : ''}>
+              <tr
+                key={l.id}
+                className={errLines.has(i + 1) ? 'flag' : warnLines.has(i + 1) ? 'wflag' : ''}
+              >
                 <td className="ln">{i + 1}</td>
                 <td>
                   <span className="code">{l.code}</span>
@@ -696,13 +975,31 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
                         value={m}
                         disabled={readOnly}
                         aria-label={`Line ${i + 1} modifier ${k + 1}`}
-                        onChange={(e) => setLine(i, (x) => (x.mods[k] = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2)))}
+                        onChange={(e) =>
+                          setLine(
+                            i,
+                            (x) =>
+                              (x.mods[k] = e.target.value
+                                .toUpperCase()
+                                .replace(/[^A-Z0-9]/g, '')
+                                .slice(0, 2)),
+                          )
+                        }
                       />
                     ))}
                   </div>
                 </td>
                 <td>
-                  <input className="wsx-units" type="number" min={1} max={9999} value={l.units} disabled={readOnly} aria-label={`Line ${i + 1} units`} onChange={(e) => setLine(i, (x) => (x.units = clampUnits(e.target.value)))} />
+                  <input
+                    className="wsx-units"
+                    type="number"
+                    min={1}
+                    max={9999}
+                    value={l.units}
+                    disabled={readOnly}
+                    aria-label={`Line ${i + 1} units`}
+                    onChange={(e) => setLine(i, (x) => (x.units = clampUnits(e.target.value)))}
+                  />
                 </td>
                 <td>
                   <div className="wsx-ptrs">
@@ -716,7 +1013,8 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
                           title={x.code + ' — ' + x.desc}
                           onClick={() =>
                             setLine(i, (line) => {
-                              if (line.ptrs.includes(x.id)) line.ptrs = line.ptrs.filter((p) => p !== x.id);
+                              if (line.ptrs.includes(x.id))
+                                line.ptrs = line.ptrs.filter((p) => p !== x.id);
                               else if (line.ptrs.length < 4) line.ptrs.push(x.id);
                             })
                           }
@@ -730,18 +1028,36 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
                   </div>
                   {l.ptrs.length > 0 && (
                     <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
-                      Order: {l.ptrs.map((p) => LETTERS[draft.dx.findIndex((x) => x.id === p)]).join(' → ')}
+                      Order:{' '}
+                      {l.ptrs
+                        .map((p) => LETTERS[draft.dx.findIndex((x) => x.id === p)])
+                        .join(' → ')}
                     </div>
                   )}
                 </td>
                 {remits && (
                   <td>
-                    {remits[norm(l.code)] ? <span className={'pill remit ' + (remits[norm(l.code)] === 'CO-97' ? 'gray' : 'err')}>{remits[norm(l.code)]}</span> : <span className="muted">—</span>}
+                    {remits[norm(l.code)] ? (
+                      <span
+                        className={
+                          'pill remit ' + (remits[norm(l.code)] === 'CO-97' ? 'gray' : 'err')
+                        }
+                      >
+                        {remits[norm(l.code)]}
+                      </span>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
                   </td>
                 )}
                 <td>
                   {!readOnly && !noAdd && (
-                    <button type="button" className="ibtn x" title="Remove line" onClick={() => change((d) => d.lines.splice(i, 1))}>
+                    <button
+                      type="button"
+                      className="ibtn x"
+                      title="Remove line"
+                      onClick={() => change((d) => d.lines.splice(i, 1))}
+                    >
                       ✕
                     </button>
                   )}
@@ -751,7 +1067,10 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
           </tbody>
         </table>
       ) : (
-        <div className="empty">No charge lines yet. Type a CPT / HCPCS code in the box above and press Enter, or pick an E/M level.</div>
+        <div className="empty">
+          No charge lines yet. Type a CPT / HCPCS code in the box above and press Enter, or pick an
+          E/M level.
+        </div>
       )}
       {children}
       <datalist id="wsx-modlist">
@@ -766,12 +1085,33 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
 }
 
 // ---------- procedures (ICD-10-PCS) ----------
-const PCS_AXES = ['Section', 'Body system', 'Root operation', 'Body part', 'Approach', 'Device', 'Qualifier'];
-export function PcsSection({ draft, change, readOnly, chart, onAdd }) {
+const PCS_AXES = [
+  'Section',
+  'Body system',
+  'Root operation',
+  'Body part',
+  'Approach',
+  'Device',
+  'Qualifier',
+];
+export function PcsSection({
+  draft,
+  change,
+  readOnly,
+  chart,
+  onAdd,
+  evidence,
+  docs,
+  onGoEvidence,
+}) {
   const [building, setBuilding] = useState(false);
   const e = (chart && chart.encounter) || {};
   // Operating physician choices: the attending and every note author on the chart.
-  const people = [...new Set([e.provider, ...((chart && chart.documents) || []).map((x) => x.author)].filter(Boolean))];
+  const people = [
+    ...new Set(
+      [e.provider, ...((chart && chart.documents) || []).map((x) => x.author)].filter(Boolean),
+    ),
+  ];
   const iso = (v) => {
     const t = Date.parse(v);
     return Number.isNaN(t) ? undefined : new Date(t).toISOString().slice(0, 10);
@@ -785,16 +1125,29 @@ export function PcsSection({ draft, change, readOnly, chart, onAdd }) {
     <div className="sec">
       <div className="sh">
         <h3>Procedures (ICD-10-PCS)</h3>
-        <span className="hint">Type a code in the box above or build it from the PCS tables. Row 1 is the principal procedure: the one done for definitive treatment, most related to the principal diagnosis.</span>
+        <span className="hint">
+          Type a code in the box above or build it from the PCS tables. Row 1 is the principal
+          procedure: the one done for definitive treatment, most related to the principal diagnosis.
+        </span>
         {!readOnly && onAdd && (
           <span className="r">
-            <button type="button" className={'btn sm' + (building ? ' primary' : '')} onClick={() => setBuilding((x) => !x)}>
+            <button
+              type="button"
+              className={'btn sm' + (building ? ' primary' : '')}
+              onClick={() => setBuilding((x) => !x)}
+            >
               {building ? 'Hide builder' : 'Build from PCS tables'}
             </button>
           </span>
         )}
       </div>
-      {building && !readOnly && onAdd && <PcsBuilder date={e.discharge || e.admit || ''} onAdd={onAdd} onClose={() => setBuilding(false)} />}
+      {building && !readOnly && onAdd && (
+        <PcsBuilder
+          date={e.discharge || e.admit || ''}
+          onAdd={onAdd}
+          onClose={() => setBuilding(false)}
+        />
+      )}
       {draft.pcs.length ? (
         <table className="wsx-simple">
           <thead>
@@ -816,7 +1169,12 @@ export function PcsSection({ draft, change, readOnly, chart, onAdd }) {
                   ) : readOnly ? (
                     i + 1
                   ) : (
-                    <button type="button" className="ibtn" title="Make this the principal procedure" onClick={() => makePrincipal(i)}>
+                    <button
+                      type="button"
+                      className="ibtn"
+                      title="Make this the principal procedure"
+                      onClick={() => makePrincipal(i)}
+                    >
                       {i + 1} ▲
                     </button>
                   )}
@@ -834,7 +1192,22 @@ export function PcsSection({ draft, change, readOnly, chart, onAdd }) {
                       ))}
                   </div>
                 </td>
-                <td style={{ fontSize: 13 }}>{p.desc}</td>
+                <td style={{ fontSize: 13 }}>
+                  {p.desc}
+                  <div>
+                    <CodeNote row={p} list="pcs" change={change} readOnly={readOnly} />
+                  </div>
+                  {onGoEvidence && (p.ev || []).length > 0 && (
+                    <div>
+                      <EvidenceChips
+                        row={p}
+                        evidence={evidence || []}
+                        docs={docs || []}
+                        onGo={onGoEvidence}
+                      />
+                    </div>
+                  )}
+                </td>
                 <td>
                   <input
                     type="date"
@@ -856,13 +1229,25 @@ export function PcsSection({ draft, change, readOnly, chart, onAdd }) {
                     value={p.surgeon || ''}
                     placeholder="Name"
                     disabled={readOnly}
-                    onChange={(ev) => change((d) => (d.pcs[i].surgeon = ev.target.value.slice(0, 80)))}
+                    onChange={(ev) =>
+                      change((d) => (d.pcs[i].surgeon = ev.target.value.slice(0, 80)))
+                    }
                     aria-label={'Operating physician for ' + p.code}
                   />
                 </td>
                 <td>
                   {!readOnly && (
-                    <button type="button" className="ibtn x" title="Remove" onClick={() => change((d) => d.pcs.splice(i, 1))}>
+                    <button
+                      type="button"
+                      className="ibtn x"
+                      title="Remove"
+                      onClick={() =>
+                        change((d) => {
+                          const [gone] = d.pcs.splice(i, 1);
+                          d.evidence = d.evidence.filter((x) => !(gone.ev || []).includes(x.id));
+                        })
+                      }
+                    >
                       ✕
                     </button>
                   )}
@@ -884,12 +1269,18 @@ export function PcsSection({ draft, change, readOnly, chart, onAdd }) {
 }
 
 // ---------- abstract (UB-04) ----------
-export function AbstractSection({ draft, change, chart, lists, readOnly }) {
+export function AbstractSection({ draft, change, chart, lists, readOnly, describe }) {
   const e = chart.encounter || {};
   const sel = (k, label, choices) => (
     <div className="field">
       <label htmlFor={'abs-' + k}>{label}</label>
-      <select id={'abs-' + k} className="inp" value={draft.abs[k] || ''} disabled={readOnly} onChange={(ev) => change((d) => (d.abs[k] = ev.target.value))}>
+      <select
+        id={'abs-' + k}
+        className="inp"
+        value={draft.abs[k] || ''}
+        disabled={readOnly}
+        onChange={(ev) => change((d) => (d.abs[k] = ev.target.value))}
+      >
         <option value="">— choose —</option>
         {choices.map((o) => (
           <option key={o.value} value={o.value}>
@@ -907,13 +1298,19 @@ export function AbstractSection({ draft, change, chart, lists, readOnly }) {
       <div className="wsx-form2">
         <div className="field">
           <span className="lbl">Admission date</span>
-          <div className="inp" style={{ background: '#F1EFEB', display: 'flex', alignItems: 'center' }}>
+          <div
+            className="inp"
+            style={{ background: '#F1EFEB', display: 'flex', alignItems: 'center' }}
+          >
             {e.admit || '—'}
           </div>
         </div>
         <div className="field">
           <span className="lbl">Discharge date</span>
-          <div className="inp" style={{ background: '#F1EFEB', display: 'flex', alignItems: 'center' }}>
+          <div
+            className="inp"
+            style={{ background: '#F1EFEB', display: 'flex', alignItems: 'center' }}
+          >
             {e.discharge || '—'}
           </div>
         </div>
@@ -922,11 +1319,39 @@ export function AbstractSection({ draft, change, chart, lists, readOnly }) {
         {sel('disp', 'Discharge disposition (FL 17)', opts(lists, 'dispositions'))}
         <div className="field">
           <label htmlFor="abs-att">Attending physician</label>
-          <input id="abs-att" className="inp" value={draft.abs.attending || ''} disabled={readOnly} maxLength={120} onChange={(ev) => change((d) => (d.abs.attending = ev.target.value))} />
+          <input
+            id="abs-att"
+            className="inp"
+            value={draft.abs.attending || ''}
+            disabled={readOnly}
+            maxLength={120}
+            onChange={(ev) => change((d) => (d.abs.attending = ev.target.value))}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="abs-adx">Admitting diagnosis (FL 69)</label>
+          <input
+            id="abs-adx"
+            className="inp"
+            value={draft.abs.admitDx || ''}
+            placeholder="ICD-10-CM, e.g. R07.9"
+            disabled={readOnly}
+            maxLength={10}
+            onChange={(ev) => change((d) => (d.abs.admitDx = ev.target.value.toUpperCase().trim()))}
+          />
+          {draft.abs.admitDx && describe && (
+            <small className="muted">{describe(draft.abs.admitDx)}</small>
+          )}
         </div>
       </div>
       <p className="muted" style={{ fontSize: 13, margin: '12px 0 0' }}>
-        Disposition changes the MS-DRG payment for post-acute transfer DRGs and is a common audit finding. Read the discharge summary.
+        The admitting diagnosis is the reason for admission as known when the patient was admitted
+        (ED note, admission order). It is often a symptom and can differ from the principal
+        diagnosis.
+      </p>
+      <p className="muted" style={{ fontSize: 13, margin: '12px 0 0' }}>
+        Disposition changes the MS-DRG payment for post-acute transfer DRGs and is a common audit
+        finding. Read the discharge summary.
       </p>
     </div>
   );
@@ -946,17 +1371,29 @@ export function DrgSection({ draft, change, original, lists, readOnly }) {
     <div className="sec">
       <div className="sh">
         <h3>MS-DRG</h3>
-        <span className="hint">Assign the DRG from the principal diagnosis, procedures and CC/MCC secondary diagnoses.</span>
+        <span className="hint">
+          Assign the DRG from the principal diagnosis, procedures and CC/MCC secondary diagnoses.
+        </span>
       </div>
       {draft.drg ? (
         <div className="wsx-drgt" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div>
-            <div className="muted" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4 }}>Assigned MS-DRG</div>
+            <div
+              className="muted"
+              style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4 }}
+            >
+              Assigned MS-DRG
+            </div>
             <div className="n">{num}</div>
             <div>{rest.join(' — ')}</div>
           </div>
           {!readOnly && (
-            <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => change((d) => (d.drg = ''))}>
+            <button
+              type="button"
+              className="btn sm"
+              style={{ marginLeft: 'auto' }}
+              onClick={() => change((d) => (d.drg = ''))}
+            >
               Change
             </button>
           )}
@@ -999,12 +1436,21 @@ export function DrgSection({ draft, change, original, lists, readOnly }) {
       <table className="wsx-simple" style={{ marginTop: 12 }}>
         <tbody>
           <tr>
-            <td className="muted" style={{ width: 160 }}>Principal diagnosis</td>
+            <td className="muted" style={{ width: 160 }}>
+              Principal diagnosis
+            </td>
             <td className="code">{draft.dx[0] ? draft.dx[0].code : '—'}</td>
           </tr>
           <tr>
             <td className="muted">Secondary diagnoses</td>
-            <td>{draft.dx.length > 1 ? draft.dx.slice(1).map((x) => x.code).join(' · ') : '—'}</td>
+            <td>
+              {draft.dx.length > 1
+                ? draft.dx
+                    .slice(1)
+                    .map((x) => x.code)
+                    .join(' · ')
+                : '—'}
+            </td>
           </tr>
           <tr>
             <td className="muted">Procedures</td>
@@ -1014,7 +1460,8 @@ export function DrgSection({ draft, change, original, lists, readOnly }) {
             <tr>
               <td className="muted">Pre-coded DRG</td>
               <td>
-                <span className="code">{original.drg}</span> <span className="muted">— verify it against the documentation</span>
+                <span className="code">{original.drg}</span>{' '}
+                <span className="muted">— verify it against the documentation</span>
               </td>
             </tr>
           )}

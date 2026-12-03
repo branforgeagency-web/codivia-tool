@@ -42,6 +42,7 @@ const CHART_IMPORT = Object.freeze({
     encounter: {
       mrn: ['MRN', 'Med Rec Num', 'Medical Record Number'],
       acct: ['Account #', 'Account', 'Account Number', 'HAR'],
+      priority: ['Priority', 'Account Priority'], // workqueue priority (e.g. High, Routine)
       encounterId: ['Encounter ID', 'CSN'],
       dos: ['Date of Service', 'DOS'],
       admit: ['Admit Date', 'Admission Date'],
@@ -125,6 +126,7 @@ const CHART_IMPORT = Object.freeze({
       // and practice / assessment mode (assessment hides the grouper until submit).
       admitType: ['Admission Type', 'Admit Type'],
       admitSrc: ['Point of Origin', 'Admission Source', 'Admit Source'],
+      admitDx: ['Admitting Diagnosis', 'Admitting Dx', 'Admit Dx'],
       queryExpected: ['Query Expected'],
       queryWhy: ['Query Why', 'Query Reason'],
       mode: ['Mode', 'Chart Mode'],
@@ -190,6 +192,10 @@ const CHART_IMPORT = Object.freeze({
     digitalVisits: { label: 'Digital E/M documentation', words: ['digital em', 'digital e/m'], fields: ['thread', 'initiatedBy', 'patientRelationship', 'period', 'clinician', 'minutes', 'assessment', 'relatedCare'], limits: { assessment: CASE_LIMITS.why, relatedCare: CASE_LIMITS.why } },
     flowsheetEntries: { label: 'Flowsheet entries', words: ['flowsheet', 'flowsheet entry'], fields: ['group', 'measure', 'recordedAt', 'value', 'unit', 'recordedBy', 'note'], limits: { value: CASE_LIMITS.why, note: CASE_LIMITS.why } },
     media: { label: 'Media', words: ['media', 'scan', 'attachment'], fields: ['document', 'type', 'date', 'from'] },
+    // Computer-assisted coding practice: codes the "engine" suggests, right and wrong, with the note text
+    // it found. SUGGEST | PDx | SDx | Dx | PCS | CPT | HCPCS | code | description | text | source note.
+    // Hidden on assessment charts.
+    suggestions: { label: 'Code suggestions (practice)', words: ['suggest', 'suggestion', 'cac'], fields: ['type', 'code', 'desc', 'text', 'source'], limits: { text: CASE_LIMITS.why } },
   },
   notReported: ['not reported', 'do not report', 'not coded'], // "NOT REPORTED | CODE | reason"
   // Original-coding rows: DX | code | POA   ·   LINE | code | mods | units | pointers | remit | billed   ·   PCS | code

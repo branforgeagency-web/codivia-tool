@@ -290,6 +290,7 @@ function readChartText(text, { departments = [] } = {}) {
   const ip = {
     admitType: clip(K['keyMeta.admitType']),
     admitSrc: clip(K['keyMeta.admitSrc']),
+    admitDx: clip(K['keyMeta.admitDx'], CASE_LIMITS.code).toUpperCase(),
     queryExpected: K['keyMeta.queryExpected'] ? (YES.has(norm(K['keyMeta.queryExpected'])) ? 'yes' : 'no') : '',
     queryWhy: clip(K['keyMeta.queryWhy'], CASE_LIMITS.why),
     mode: pick('mode', K['keyMeta.mode']),

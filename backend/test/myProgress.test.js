@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Allocation, Chart, ChartResult, Department } = require('../src/models');
+const { Allocation, Chart, ChartResult, ChartWork, Department } = require('../src/models');
 const { getMyProgress } = require('../src/services/myProgress.service');
 
 const queryResult = (rows) => ({
@@ -11,7 +11,7 @@ const queryResult = (rows) => ({
 });
 
 test('returns only the signed-in student progress and server-filtered status counts', async (t) => {
-  const models = { Allocation, Chart, ChartResult, Department };
+  const models = { Allocation, Chart, ChartResult, ChartWork, Department };
   const originals = Object.fromEntries(
     Object.entries(models).map(([name, model]) => [name, { find: model.find, aggregate: model.aggregate }])
   );
@@ -35,6 +35,11 @@ test('returns only the signed-in student progress and server-filtered status cou
       { _id: 'FP', name: 'Family Practice' },
     ]);
   };
+  // Productivity: 4 charts with 2 hours recorded, 1 in the last days.
+  ChartWork.aggregate = async ([match]) => {
+    assert.equal(match.$match.student, studentId);
+    return [{ _id: null, submitted: 4, seconds: 7200, recent: 1 }];
+  };
   Chart.aggregate = async () => [
     { _id: 'CARDIO', count: 250 },
     { _id: 'GI', count: 180 },
@@ -54,6 +59,7 @@ test('returns only the signed-in student progress and server-filtered status cou
   };
 
   const result = await getMyProgress({ _id: studentId }, { status: 'not-started' });
+  assert.deepEqual(result.productivity.tiles.map((x) => x.value), ['4', '30.0', '2.0', '1']); // 30 min a chart, 2 an hour
   assert.equal(result.status, 'not-started');
   assert.deepEqual(result.results.map((department) => department.key), ['FP']);
   assert.deepEqual(result.filters, [

@@ -9,6 +9,8 @@ const { ObjectId, Mixed } = mongoose.Schema.Types;
 // Older rows were auto-answered: they have `answerAt` + `answer` and no `answeredAt`.
 const querySchema = new mongoose.Schema(
   {
+    number: { type: String, default: '' }, // server-issued query number (config/queries.js)
+    template: { type: String, default: '' }, // query template key (reason)
     to: { type: String, required: true },
     indicators: { type: String, default: '' },
     question: { type: String, required: true },
@@ -18,6 +20,10 @@ const querySchema = new mongoose.Schema(
     answeredAt: { type: Date, default: null },
     answeredBy: { type: ObjectId, ref: 'User', default: null },
     answerAt: { type: Date, default: undefined }, // legacy: auto-answer time
+    // Query impact: the working DRG when sent, and when the student closed the query.
+    drgBefore: { type: String, default: '' },
+    drgAfter: { type: String, default: '' },
+    closedAt: { type: Date, default: null },
   },
   { _id: true }
 );

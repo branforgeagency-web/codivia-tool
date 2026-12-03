@@ -25,6 +25,7 @@ router.put('/:deptKey/charts/:chartId/work', validate(v.saveWork), c.saveWork); 
 router.post('/:deptKey/charts/:chartId/defer', validate(v.deferChart), c.deferChart);
 router.post('/:deptKey/charts/:chartId/transfer', validate(v.transferChart), c.transferChart);
 router.post('/:deptKey/charts/:chartId/queries', validate(v.sendQuery), c.sendQuery);
+router.post('/:deptKey/charts/:chartId/queries/:queryId/close', validate(v.closeQuery), c.closeQuery);
 router.post('/:deptKey/charts/:chartId/session', validate(v.openSession), c.openSession); // denial: accept correction
 // Inpatient: CODIVIA Grouper (MS-DRG) for the codes on screen.
 router.post('/:deptKey/charts/:chartId/group', validate(v.groupChart), c.groupChart);
