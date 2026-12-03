@@ -36,7 +36,7 @@ export const emptyCase = () => ({
   encounter: { mrn: '', acct: '', encounterId: '', dos: '', admit: '', discharge: '', los: '', provider: '', specialty: '', visitType: '', pos: '', facility: '', payer: '', plan: '', member: '', ptype: '', lastSeen: '', allergy: '', episode: '', arrival: '', departure: '', acuity: '', disposition: '' },
   original: { dx: [], lines: [], pcs: '', disp: '', drg: '', rules: '', enteredBy: '' },
   denial: { queue: '', invoice: { num: '', icn: '', status: 'Denied', received: '', billed: '', allowed: '', daysToAppeal: '' }, history: [] },
-  keyMeta: { disp: '', dispWhy: '', decision: '', decisionWhy: '', extraWhy: '' },
+  keyMeta: { disp: '', dispWhy: '', decision: '', decisionWhy: '', extraWhy: '', ip: null },
   cdiResponse: '',
 });
 
@@ -88,6 +88,7 @@ export function fromCase(src = {}) {
       extraWhy: Object.entries(km.extraWhy || {})
         .map(([code, why]) => code + ': ' + why)
         .join('\n'),
+      ip: km.ip || null, // inpatient key extras (admit type / origin, query expected, mode), kept as uploaded
     },
     cdiResponse: str(src.cdiResponse),
     // Read from the file (PREVIOUS RECORD / EPISODE blocks) and kept as they are: no editor yet.
@@ -159,6 +160,7 @@ export function toCasePayload(c, { inpatient }) {
     decision: type === 'denial' ? c.keyMeta.decision : '',
     decisionWhy: type === 'denial' ? c.keyMeta.decisionWhy.trim() : '',
     extraWhy: Object.keys(extraWhy).length ? extraWhy : undefined,
+    ip: inpatient && c.keyMeta.ip ? c.keyMeta.ip : undefined,
   });
   if (km) payload.keyMeta = km;
   // Left out when empty, so the server keeps what the chart already has.

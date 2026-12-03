@@ -1,6 +1,7 @@
 /* Left storyboard: who the patient is and what this encounter is about. The photo / name opens
    Demographics. Problem List and Charges follow the student's coding as it changes. */
-import { BILLING_LABEL, ENCOUNTER_LABEL } from '../../model.js';
+import { BILLING_LABEL, ENCOUNTER_LABEL, norm } from '../../model.js';
+import { SevBadge } from '../../Grouper.jsx';
 import {
   displayName,
   hasValue,
@@ -17,6 +18,15 @@ const Row = ({ label, value }) =>
     </div>
   ) : null;
 
+// Inpatient length of stay: midnights from admit to discharge, else the LOS written on the chart.
+const DAY = 24 * 60 * 60 * 1000;
+const losOf = (e) => {
+  const a = Date.parse(e.admit);
+  const d = Date.parse(e.discharge);
+  if (!Number.isNaN(a) && !Number.isNaN(d) && d >= a) return Math.round((d - a) / DAY);
+  return hasValue(e.los) ? e.los : '';
+};
+
 export function Storyboard({
   chart,
   set,
@@ -28,6 +38,10 @@ export function Storyboard({
   medCount = 0,
   alertText,
   onProfile,
+  pcs = [],
+  abs = {},
+  sev,
+  drgCard,
 }) {
   const p = chart.patient || {};
   const e = chart.encounter || {};
@@ -85,7 +99,10 @@ export function Storyboard({
       <div className="blk">
         {set.ip ? <Row label="Admit" value={e.admit} /> : <Row label="DOS" value={e.dos} />}
         {set.ip && <Row label="Discharge" value={e.discharge} />}
-        {set.ip && <Row label="LOS" value={hasValue(e.los) ? e.los + ' days' : ''} />}
+        {set.ip && <Row label="LOS" value={hasValue(losOf(e)) ? losOf(e) + ' days' : ''} />}
+        {set.inpatient && <Row label="Admit type" value={(abs || {}).admitType} />}
+        {set.inpatient && <Row label="Point of origin" value={(abs || {}).admitSrc} />}
+        {set.inpatient && <Row label="Disposition" value={(abs || {}).disp} />}
         <Row
           label="Patient"
           value={e.ptype === 'new' ? 'New patient' : e.ptype === 'est' ? 'Established' : ''}
@@ -105,26 +122,52 @@ export function Storyboard({
         <Row label="BMI" value={vitals.bmi || '—'} />
         <Row label="BP" value={vitals.bp || '—'} />
       </div>
-      <div className="sect pink">Problem List ({dxList.length})</div>
+      {drgCard}
+      <div className="sect pink">
+        {set.inpatient ? 'Diagnoses' : 'Problem List'} ({dxList.length})
+      </div>
       <div className="blk">
         {dxList.map((d) => (
           <div className="kv code" key={d.id}>
             <b>{d.code}</b> {d.desc}
+            {set.inpatient && (
+              <span className="story-tags">
+                {d.cls === set.firstListed && <span className="grp-sev pdx">PDX</span>}
+                {d.cls !== set.firstListed && sev && <SevBadge s={sev[norm(d.code)]} />}
+                {d.poa && <span className="grp-sev poa">POA {d.poa}</span>}
+              </span>
+            )}
           </div>
         ))}
         {!dxList.length && <div className="kv muted">No diagnoses coded yet</div>}
       </div>
-      <div className="sect pink">Charges ({lines.length})</div>
-      <div className="blk">
-        {lines.map((l) => (
-          <div className="kv code" key={l.id}>
-            <b>{l.code}</b>
-            {l.mods.filter(Boolean).length ? '-' + l.mods.filter(Boolean).join('-') : ''} ×
-            {l.units || 1}
+      {set.inpatient ? (
+        <>
+          <div className="sect pink">Procedures ({pcs.length})</div>
+          <div className="blk">
+            {pcs.map((p) => (
+              <div className="kv code" key={p.id}>
+                <b>{p.code}</b> {p.desc}
+              </div>
+            ))}
+            {!pcs.length && <div className="kv muted">No ICD-10-PCS procedures yet</div>}
           </div>
-        ))}
-        {!lines.length && <div className="kv muted">No charges yet</div>}
-      </div>
+        </>
+      ) : (
+        <>
+          <div className="sect pink">Charges ({lines.length})</div>
+          <div className="blk">
+            {lines.map((l) => (
+              <div className="kv code" key={l.id}>
+                <b>{l.code}</b>
+                {l.mods.filter(Boolean).length ? '-' + l.mods.filter(Boolean).join('-') : ''} ×
+                {l.units || 1}
+              </div>
+            ))}
+            {!lines.length && <div className="kv muted">No charges yet</div>}
+          </div>
+        </>
+      )}
     </aside>
   );
 }

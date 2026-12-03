@@ -37,10 +37,12 @@ export const MY_CHART_DEFER = (deptKey, chartId) => `${MY_CHART(deptKey, chartId
 export const MY_CHART_TRANSFER = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/transfer`;
 export const MY_CHART_QUERIES = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/queries`;
 export const MY_CHART_COMMENTS = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/comments`;
-export const MY_CHART_SESSION = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/session`; // denial: accept correction
+export const MY_CHART_GROUP = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/group`; // inpatient MS-DRG grouper
+export const MY_CHART_SESSION =(deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/session`; // denial: accept correction
 // Reference lists for the workspace and admin upload (dispositions, POA, MS-DRGs, remit codes …)
 export const REFERENCE_WORK_QUEUE = '/reference/work-queue';
 // ICD-10-CM tabular notes for a code and its parents (Excludes1, Use additional code …)
+export const CODE_PCS_BUILDER = '/codes/pcs-builder'; // guided ICD-10-PCS: next valid character
 export const CODE_NOTES = (code) => `/codes/notes/${encodeURIComponent(code)}`;
 export const FEE_RVU = '/fees/rvu'; // GET ?codes=99214,20610 — Medicare fee schedule (active CMS release)
 // Public (no sign-in): active departments with charts, for the sign-in page

@@ -1,6 +1,8 @@
 /* CODIVIA workspace — coding sections: diagnoses, E/M level, CPT / HCPCS lists, charge lines (claim grid),
    procedures, abstract, MS-DRG. */
 import { useMemo, useState } from 'react';
+import { SevBadge } from './Grouper.jsx';
+import { PcsBuilder } from './PcsBuilder.jsx';
 import { DX_CLASS_LABEL, dxClassOptions, firstTerm, isEM, LETTERS, money, norm, uid, valueLabel } from './model.js';
 
 // `lists` = the reference lists from GET /reference/work-queue (useReference).
@@ -84,7 +86,7 @@ function DxEditRow({ x, set, editDx, onDone, colSpan }) {
 // letters: show each diagnosis's pointer letter (A, B, C …), the letter charge lines link to.
 // show: 'first' = only the principal / primary row, 'secondary' = only the others (inpatient steps 2
 // and 3), unset = all rows. Row numbers stay the claim sequence.
-export function DxSection({ draft, change, set, lists, readOnly, evidence, docs, onGoEvidence, onInfo, removeDx, editDx, letters, show }) {
+export function DxSection({ draft, change, set, lists, readOnly, evidence, docs, onGoEvidence, onInfo, removeDx, editDx, letters, show, sev }) {
   const [dragId, setDragId] = useState(null);
   const [over, setOver] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -186,6 +188,7 @@ export function DxSection({ draft, change, set, lists, readOnly, evidence, docs,
                   </td>
                   <td className="dsx">
                     {x.desc || '—'}
+                    {sev && x.cls !== P && <SevBadge s={sev[norm(x.code)]} />}
                   </td>
                   <td>{typeLabel(x)}</td>
                   {set.inpatient && (
@@ -764,13 +767,34 @@ export function LinesSection({ draft, change, edits, original, describe, lists, 
 
 // ---------- procedures (ICD-10-PCS) ----------
 const PCS_AXES = ['Section', 'Body system', 'Root operation', 'Body part', 'Approach', 'Device', 'Qualifier'];
-export function PcsSection({ draft, change, evidence, docs, onGoEvidence, readOnly }) {
+export function PcsSection({ draft, change, readOnly, chart, onAdd }) {
+  const [building, setBuilding] = useState(false);
+  const e = (chart && chart.encounter) || {};
+  // Operating physician choices: the attending and every note author on the chart.
+  const people = [...new Set([e.provider, ...((chart && chart.documents) || []).map((x) => x.author)].filter(Boolean))];
+  const iso = (v) => {
+    const t = Date.parse(v);
+    return Number.isNaN(t) ? undefined : new Date(t).toISOString().slice(0, 10);
+  };
+  const makePrincipal = (i) =>
+    change((d) => {
+      const [p] = d.pcs.splice(i, 1);
+      d.pcs.unshift(p);
+    });
   return (
     <div className="sec">
       <div className="sh">
         <h3>Procedures (ICD-10-PCS)</h3>
-        <span className="hint">Type ICD-10-PCS codes in the box above. Row 1 is the principal procedure.</span>
+        <span className="hint">Type a code in the box above or build it from the PCS tables. Row 1 is the principal procedure: the one done for definitive treatment, most related to the principal diagnosis.</span>
+        {!readOnly && onAdd && (
+          <span className="r">
+            <button type="button" className={'btn sm' + (building ? ' primary' : '')} onClick={() => setBuilding((x) => !x)}>
+              {building ? 'Hide builder' : 'Build from PCS tables'}
+            </button>
+          </span>
+        )}
       </div>
+      {building && !readOnly && onAdd && <PcsBuilder date={e.discharge || e.admit || ''} onAdd={onAdd} onClose={() => setBuilding(false)} />}
       {draft.pcs.length ? (
         <table className="wsx-simple">
           <thead>
@@ -779,13 +803,24 @@ export function PcsSection({ draft, change, evidence, docs, onGoEvidence, readOn
               <th>Code</th>
               <th>Description</th>
               <th>Date</th>
+              <th>Operating physician</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {draft.pcs.map((p, i) => (
               <tr key={p.id}>
-                <td>{i === 0 ? <span className="pill brand">Princ.</span> : i + 1}</td>
+                <td>
+                  {i === 0 ? (
+                    <span className="pill brand">Princ.</span>
+                  ) : readOnly ? (
+                    i + 1
+                  ) : (
+                    <button type="button" className="ibtn" title="Make this the principal procedure" onClick={() => makePrincipal(i)}>
+                      {i + 1} ▲
+                    </button>
+                  )}
+                </td>
                 <td>
                   <span className="code">{p.code}</span>
                   <div className="wsx-pcschars">
@@ -799,11 +834,31 @@ export function PcsSection({ draft, change, evidence, docs, onGoEvidence, readOn
                       ))}
                   </div>
                 </td>
-                <td style={{ fontSize: 13 }}>
-                  {p.desc}
+                <td style={{ fontSize: 13 }}>{p.desc}</td>
+                <td>
+                  <input
+                    type="date"
+                    className="inp"
+                    style={{ height: 32, width: 140 }}
+                    value={iso(p.date) || ''}
+                    min={iso(e.admit)}
+                    max={iso(e.discharge)}
+                    disabled={readOnly}
+                    onChange={(ev) => change((d) => (d.pcs[i].date = ev.target.value))}
+                    aria-label={'Procedure date for ' + p.code}
+                  />
                 </td>
                 <td>
-                  <input className="inp" style={{ height: 32, width: 112 }} placeholder="MM/DD/YYYY" value={p.date} disabled={readOnly} onChange={(e) => change((d) => (d.pcs[i].date = e.target.value.slice(0, 20)))} aria-label="Procedure date" />
+                  <input
+                    className="inp"
+                    style={{ height: 32, minWidth: 150 }}
+                    list="pcs-people"
+                    value={p.surgeon || ''}
+                    placeholder="Name"
+                    disabled={readOnly}
+                    onChange={(ev) => change((d) => (d.pcs[i].surgeon = ev.target.value.slice(0, 80)))}
+                    aria-label={'Operating physician for ' + p.code}
+                  />
                 </td>
                 <td>
                   {!readOnly && (
@@ -819,6 +874,11 @@ export function PcsSection({ draft, change, evidence, docs, onGoEvidence, readOn
       ) : (
         <div className="empty">No procedures coded.</div>
       )}
+      <datalist id="pcs-people">
+        {people.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
     </div>
   );
 }

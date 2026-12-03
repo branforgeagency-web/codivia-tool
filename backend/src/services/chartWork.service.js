@@ -215,7 +215,7 @@ const assertDiagnoses = async (chart, profile, submission) => {
 };
 
 const submitWork = async (student, chartId, submission) => {
-  const chart = await Chart.findById(chartId).select('dept deptName position answerKey keyMeta workType encounterType billingType').lean();
+  const chart = await Chart.findById(chartId).select('dept deptName position answerKey keyMeta workType encounterType billingType patient.age encounter').lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found');
   await findChart(student, chart.dept, chartId);
   const work = await ChartWork.findOne({ student: student._id, chart: chartId }).select('queries').lean();
@@ -226,7 +226,9 @@ const submitWork = async (student, chartId, submission) => {
   const profile = encounterProfile(chart, (department && department.elements) || []);
   // Students may submit with open errors: wrong or missing codes cost marks in gradeWork instead of blocking.
   // assertDiagnoses is kept but no longer called (only a pending physician query blocks a submit).
-  const result = gradeWork({ ...chart, profile, isInpatient: profile.facilityIP, workType: chart.workType || WORK_TYPES.CODE }, submission);
+  // queried: the student sent a physician query (inpatient rubric "query expected").
+  const queried = !!(work && work.queries && work.queries.length);
+  const result = gradeWork({ ...chart, profile, queried, isInpatient: profile.facilityIP, workType: chart.workType || WORK_TYPES.CODE }, submission);
   const saved = toSaved(result, chart.dept, Date.now());
   // Kept for the auditor, with the workspace sheet (None ticks, abstract, accepted edits, notes) as it
   // was at submit; replacing the row also drops any audit of the previous submission.

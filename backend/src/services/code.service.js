@@ -1,4 +1,6 @@
 const { Code, IcdIndexTerm, IcdTableRow, IcdNote } = require('../models');
+const { pcsStep } = require('../utils/pcsTables');
+const { PCS_BUILDER_TEXT } = require('../config/pcs');
 const {
   CODE_SYSTEMS,
   CODE_SYSTEM_LIST,
@@ -296,7 +298,12 @@ const searchTable = async (table, q) => {
   return { columns: ICD_TABLE_META[table].columns, results, totalResults: results.length, totalRows };
 };
 
+// Guided ICD-10-PCS builder: valid values for the next character (utils/pcsTables.js). date = the
+// procedure or discharge date, which picks the code-set year.
+const pcsBuilder = ({ prefix = '', date = '' } = {}) => ({ ...pcsStep(prefix, date), text: PCS_BUILDER_TEXT });
+
 module.exports = {
+  pcsBuilder,
   warmCodeCache,
   getMeta,
   searchCodes,

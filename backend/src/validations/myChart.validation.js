@@ -39,7 +39,7 @@ const draft = Joi.object({
     )
     .max(W.lines),
   pcs: Joi.array()
-    .items(Joi.object({ id: id.required(), code: code.required(), desc: str(W.desc), date: str(20), ev: Joi.array().items(id).max(W.evidence) }))
+    .items(Joi.object({ id: id.required(), code: code.required(), desc: str(W.desc), date: str(20), surgeon: str(W.short), ev: Joi.array().items(id).max(W.evidence) }))
     .max(W.pcs),
   drg: str(300),
   abs: Joi.object({ admitType: str(W.short), admitSrc: str(W.short), disp: str(W.short), attending: str(W.short) }),
@@ -110,9 +110,19 @@ const sendQuery = {
   }),
 };
 
+// Live MS-DRG grouping: the codes on screen (first diagnosis = principal), not the saved draft.
+const groupChart = {
+  params: chartParams,
+  body: Joi.object({
+    dx: Joi.array().items(Joi.object({ code: code.required(), poa: str(6) })).max(W.dx).default([]),
+    pcs: Joi.array().items(code).max(W.pcs).default([]),
+    disp: str(W.short),
+  }),
+};
+
 const addComment = {
   params: chartParams,
   body: Joi.object({ text: Joi.string().trim().min(1).max(W.comment).required() }),
 };
 
-module.exports = { draft, getMyDepartments, getMyQueue, getMyChart, getWork, openSession, saveWork, deferChart, transferChart, sendQuery, addComment };
+module.exports = { draft, getMyDepartments, getMyQueue, getMyChart, groupChart, getWork, openSession, saveWork, deferChart, transferChart, sendQuery, addComment };

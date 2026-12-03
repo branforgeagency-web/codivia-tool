@@ -429,3 +429,15 @@ table.wsx-simple{width:100%;border-collapse:collapse;font-size:14px}
 .wsx-val{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:118px}
 .wsx-val .amt{font-family:var(--w-mono);font-size:13.5px}
 .wsx-val .pill{font-size:11px;padding:1px 8px}
+
+/* Inpatient result: MS-DRG coded vs audited + weighted parts */
+.wsx-ipres { margin: 14px 0; }
+.wsx-ipres .drgs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.wsx-ipres .drgs > div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.wsx-ipres .drgs > div.ok { border-color: #bfe3cb; background: #eaf6ee; }
+.wsx-ipres .drgs > div.bad { border-color: #f4b9b2; background: #fdecea; }
+.wsx-ipres small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); font-weight: 600; }
+.wsx-ipres b { font-size: 22px; }
+.wsx-ipres span { font-size: 12.5px; }
+.wsx-ipres em { font-style: normal; font-size: 12px; color: var(--muted); }
+.wsx-ipres tr.muted td { color: var(--muted); }

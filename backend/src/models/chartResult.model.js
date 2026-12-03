@@ -16,6 +16,7 @@ const chartResultSchema = new mongoose.Schema(
     correct: { type: Number, required: true, min: 0 }, // how many codes were right
     at: { type: Number, required: true }, // when submitted, ms since epoch
     drgOk: Boolean,
+    ip: { type: Mixed, default: undefined }, // inpatient: { rubric: [{ key, label, weight, earned }], drg: { mine, key, mineWeight, keyWeight, grouped … } }
     miss: { type: [String], default: undefined }, // codes missed
     wrong: { type: [Mixed], default: undefined }, // [entered code, audited code] pairs
     // What was graded, kept for the auditor (not sent in the students' results map: see RESULT_LIST_FIELDS).

@@ -10,6 +10,8 @@
 // graded on codes and sequencing alone.
 
 const { DX_CLASSES, encounterProfile } = require('../config/encounter');
+const { IP_QUERY_TEXT } = require('../config/ipGrading');
+const { scoreInpatient } = require('./gradeInpatient');
 
 const norm = (s) => String(s || '').toUpperCase().replace(/[\s.]/g, '');
 const DX_TYPES = ['PDx', 'SDx', 'Dx'];
@@ -31,7 +33,8 @@ const gradeWork = (chart, sub) => {
   // chart.profile = config/encounter encounterProfile(); built here for callers that don't pass one.
   const profile = chart.profile || encounterProfile({}, chart.isInpatient || key.some((k) => k.type === 'PCS' || k.type === 'DRG') ? ['ICD10PCS'] : []);
   const checks = [];
-  const add = (ok, title, why, kind) => checks.push({ ok: !!ok, title, why: why || '', kind });
+  // part / code: which inpatient rubric part a check belongs to (utils/gradeInpatient.js).
+  const add = (ok, title, why, kind, part, code) => checks.push({ ok: !!ok, title, why: why || '', kind, ...(part ? { part } : {}), ...(code ? { code } : {}) });
 
   const dxKey = key.filter((k) => DX_TYPES.includes(k.type));
   const lineKey = key.filter((k) => LINE_TYPES.includes(k.type));
@@ -74,15 +77,15 @@ const gradeWork = (chart, sub) => {
       else if (at >= 0 && at === firstAt) title = `${k.code} is the ${pTerm} but is not sequenced first`;
       else if (at >= 0) title = `${k.code} is coded as a secondary diagnosis → it is the ${pTerm}` + (pickedFirst ? ` (not ${pickedFirst.code})` : '');
       else title = `${pLabel} ${pickedFirst ? pickedFirst.code : '(none)'} → should be ${k.code}`;
-      add(ok, title, k.why, 'dx');
+      add(ok, title, k.why, 'dx', 'pdx');
     } else {
       const asFirst = at >= 0 && at === firstAt;
-      add(at >= 0, `Secondary diagnosis ${k.code} ${at >= 0 ? 'reported' + (asFirst ? ` (classified as ${pTerm} — it is a secondary diagnosis)` : '') : 'missing'}`, k.why, 'dx');
+      add(at >= 0, `Secondary diagnosis ${k.code} ${at >= 0 ? 'reported' + (asFirst ? ` (classified as ${pTerm} — it is a secondary diagnosis)` : '') : 'missing'}`, k.why, 'dx', 'sdx', code);
     }
     if (k.poa && profile.facilityIP && at >= 0) {
       const poa = dx[at].poa || '';
       add(poa === k.poa, `${k.code} POA: ${POA_LABEL[poa] || 'blank'}` + (poa === k.poa ? '' : ` → should be ${POA_LABEL[k.poa] || k.poa}`),
-        k.poa === '1' ? 'This code is on the POA-exempt list — report 1 (exempt).' : 'POA describes whether the condition was present when the order to admit was written.', 'poa');
+        k.poa === '1' ? 'This code is on the POA-exempt list — report 1 (exempt).' : 'POA describes whether the condition was present when the order to admit was written.', 'poa', 'poa');
     }
   });
   const dxKeyCodes = expectedDx.map((k) => norm(k.code));
@@ -92,10 +95,10 @@ const gradeWork = (chart, sub) => {
     const u = uncertainKey[uncertainCodes.indexOf(norm(d.code))];
     if (u) {
       add(false, `Uncertain diagnosis ${d.code} should not be reported on ${profile.encounterType === 'IP' ? 'a professional inpatient' : 'an outpatient'} claim`,
-        'Diagnoses documented as “probable”, “suspected”, “likely” or “rule out” are not coded for outpatient and professional services — code the signs, symptoms or findings instead (ICD-10-CM OCG IV.H). They are coded as if established only for inpatient admissions (OCG II.H).', 'dx');
+        'Diagnoses documented as “probable”, “suspected”, “likely” or “rule out” are not coded for outpatient and professional services — code the signs, symptoms or findings instead (ICD-10-CM OCG IV.H). They are coded as if established only for inpatient admissions (OCG II.H).', 'dx', 'sdx', norm(d.code));
       return;
     }
-    add(false, `Diagnosis ${d.code} should not be reported`, (meta.extraWhy || {})[d.code] || 'Not supported by the documentation and coding guidelines.', 'dx');
+    add(false, `Diagnosis ${d.code} should not be reported`, (meta.extraWhy || {})[d.code] || 'Not supported by the documentation and coding guidelines.', 'dx', 'sdx', norm(d.code));
   });
 
   // ---- charge lines ----
@@ -133,26 +136,42 @@ const gradeWork = (chart, sub) => {
   const pcsKeyCodes = pcsKey.map((k) => norm(k.code));
   pcsKey.forEach((k) => {
     const ok = pcs.map(norm).includes(norm(k.code));
-    add(ok, `Procedure ${k.code} ${ok ? 'coded' : 'missing'}`, k.why, 'pcs');
+    add(ok, `Procedure ${k.code} ${ok ? 'coded' : 'missing'}`, k.why, 'pcs', 'pcs');
   });
   pcs.filter((c) => !pcsKeyCodes.includes(norm(c))).forEach((c) =>
-    add(false, `Procedure ${c} is incorrect`, (meta.extraWhy || {})[c] || 'Check every character against the documentation (body part, approach, device, qualifier, duration).', 'pcs'));
+    add(false, `Procedure ${c} is incorrect`, (meta.extraWhy || {})[c] || 'Check every character against the documentation (body part, approach, device, qualifier, duration).', 'pcs', 'pcs'));
 
   // ---- MS-DRG, disposition ----
   let drgOk = null;
   if (drgKey) {
     const mine = String(sub.drg || '').split(' — ')[0].trim();
     drgOk = mine === drgKey.code;
-    add(drgOk, `MS-DRG ${mine || '(none)'}` + (drgOk ? ' matches the audit' : ` → audited MS-DRG ${drgKey.code}`), drgKey.why, 'drg');
+    add(drgOk, `MS-DRG ${mine || '(none)'}` + (drgOk ? ' matches the audit' : ` → audited MS-DRG ${drgKey.code}`), drgKey.why, 'drg', 'drg');
   }
+  // Abstract fields by their UB-04 code ("03 · SNF" = "03 Skilled nursing facility"); text when there is no code.
+  const ubCode = (s) => {
+    const m = String(s || '').match(/^\s*(\d{1,2})\b/);
+    return m ? m[1].padStart(2, '0') : norm(s);
+  };
+  const ip = meta.ip || {};
+  const abs = (sub.draft && sub.draft.abs) || {};
+  [
+    ['admitType', 'Admission type', 'The admission type (UB-04 FL 14) comes from the admission order and ED / clinic notes.'],
+    ['admitSrc', 'Point of origin', 'The point of origin (UB-04 FL 15) is where the patient came from before this admission.'],
+  ].forEach(([k, label, why]) => {
+    if (!ip[k]) return;
+    const ok = !!abs[k] && ubCode(abs[k]) === ubCode(ip[k]);
+    add(ok, `${label} ${abs[k] || '(blank)'}` + (ok ? '' : ` → should be ${ip[k]}`), why, 'abs', 'abs');
+  });
   if (meta.disp) {
-    // By the UB-04 status code ("03 · SNF" = "03 Skilled nursing facility"); text when there is no code.
-    const dispCode = (s) => {
-      const m = String(s || '').match(/^\s*(\d{1,2})\b/);
-      return m ? m[1].padStart(2, '0') : norm(s);
-    };
-    const ok = !!sub.disp && dispCode(sub.disp) === dispCode(meta.disp);
-    add(ok, `Discharge disposition ${sub.disp || '(blank)'}` + (ok ? '' : ` → should be ${meta.disp}`), meta.dispWhy || 'Read the discharge summary: disposition changes the payment for post-acute transfer DRGs.', 'abs');
+    const ok = !!sub.disp && ubCode(sub.disp) === ubCode(meta.disp);
+    add(ok, `Discharge disposition ${sub.disp || '(blank)'}` + (ok ? '' : ` → should be ${meta.disp}`), meta.dispWhy || 'Read the discharge summary: disposition changes the payment for post-acute transfer DRGs.', 'abs', 'abs');
+  }
+  // Physician query: was one expected (answer key "Query Expected"), and did the student send one?
+  if (ip.queryExpected === 'yes' || ip.queryExpected === 'no') {
+    const want = ip.queryExpected === 'yes';
+    const sent = !!chart.queried;
+    add(sent === want, (want ? IP_QUERY_TEXT.expected : IP_QUERY_TEXT.notExpected) + (sent ? ' — you sent one' : ' — you did not send one'), ip.queryWhy || IP_QUERY_TEXT.why, 'query', 'query');
   }
 
   // ---- denial paperwork ----
@@ -163,7 +182,9 @@ const gradeWork = (chart, sub) => {
 
   if (!checks.length) add(false, 'Nothing to grade', 'This chart has no answer key.', 'none');
   const correct = checks.filter((c) => c.ok).length;
-  const accuracy = Math.round((correct / checks.length) * 100);
+  // Inpatient facility charts: weighted DRG-validation score (config/ipGrading.js).
+  const ipRes = profile.facilityIP && chart.workType !== 'denial' ? scoreInpatient(chart, sub, { checks, pKey, expectedDx, pcsKey, drgKey, firstAt }) : null;
+  const accuracy = ipRes ? ipRes.accuracy : Math.round((correct / checks.length) * 100);
 
   // Missed audited codes, and "you coded X, the audited code is Y" pairs (same family first).
   const missed = [
@@ -179,7 +200,7 @@ const gradeWork = (chart, sub) => {
     return [c, sub2 ? sub2.code : ''];
   });
 
-  return { accuracy, total: checks.length, correct, checks, drgOk, missed: missed.map((k) => k.code), wrong, drgKey: drgKey ? { code: drgKey.code, desc: drgKey.desc } : null };
+  return { accuracy, total: checks.length, correct, checks, drgOk, missed: missed.map((k) => k.code), wrong, drgKey: drgKey ? { code: drgKey.code, desc: drgKey.desc } : null, ...(ipRes ? { ip: ipRes.ip } : {}) };
 };
 
 // What is stored in ChartResult (same fields as before).
@@ -188,6 +209,7 @@ const toSaved = (res, dept, at) => {
   if (res.drgOk === true || res.drgOk === false) saved.drgOk = res.drgOk;
   if (res.missed.length) saved.miss = res.missed.slice(0, 12);
   if (res.wrong.length) saved.wrong = res.wrong.slice(0, 12);
+  if (res.ip) saved.ip = res.ip; // inpatient: rubric parts, MS-DRG coded vs audited with weights
   return saved;
 };
 

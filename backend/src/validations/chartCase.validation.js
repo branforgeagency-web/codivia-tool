@@ -3,6 +3,7 @@ const { CASE_LIMITS: L } = require('../config/chartUploads');
 const { CHART_IMPORT } = require('../config/chartImport');
 const { DENIAL_DECISIONS, POA_VALUES, WORK_TYPE_LIST } = require('../config/workQueue');
 const { BILLING_TYPE_LIST, ENCOUNTER_TYPE_LIST } = require('../config/encounter');
+const { CHART_MODES } = require('../config/codingSettings');
 
 // The work-queue fields a chart can carry (same shape as the Chart model). Shared by the admin
 // upload (drafts may be incomplete; publishing checks completeness in the service).
@@ -152,6 +153,14 @@ const keyMeta = Joi.object({
   decision: Joi.string().valid('', ...DENIAL_DECISIONS),
   decisionWhy: text(L.why),
   extraWhy: Joi.object().pattern(Joi.string().max(L.code), Joi.string().max(L.why)).max(50),
+  // Inpatient: correct abstract values, query expected, practice / assessment (grouper hidden).
+  ip: Joi.object({
+    admitType: text(L.short),
+    admitSrc: text(L.short),
+    queryExpected: Joi.string().valid('', 'yes', 'no'),
+    queryWhy: text(L.why),
+    mode: Joi.string().valid('', ...CHART_MODES),
+  }),
 });
 
 // One answer key row, with the optional stricter checks.

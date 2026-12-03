@@ -41,7 +41,15 @@ const searchTable = {
   query: Joi.object({ q: optionalQuery }),
 };
 
+const pcsBuilder = {
+  query: Joi.object({
+    prefix: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{0,7}$/).allow(''),
+    date: Joi.string().trim().max(20).allow(''),
+  }),
+};
+
 module.exports = {
+  pcsBuilder,
   searchCodes,
   getCode,
   getFamily,

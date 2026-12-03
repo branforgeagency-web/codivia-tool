@@ -22,6 +22,7 @@ module.exports = {
   getMyDepartments,
   getMyQueue,
   getMyChart,
+  groupChart: work(myChartService.groupMyChart),
   getWork: work((user, dept, chart) => chartWorkService.getWork(user, dept, chart)),
   saveWork: work(chartWorkService.saveDraft),
   deferChart: work(chartWorkService.deferChart),

@@ -14,6 +14,8 @@ const { DEMOGRAPHICS } = require('../config/demographics');
 const { CODING_STEP_RULES } = require('../config/codingSteps');
 const { DRAFT_SYNC } = require('../config/drafts');
 const { withMediaUrls } = require('../utils/chartMedia');
+const { groupChart } = require('../utils/msdrgGrouper');
+const { MSDRG_TEXT } = require('../config/msdrg');
 
 // ---------- Student "My Charts" ----------
 // Only the signed-in student's own allocated departments and charts. Never returns answer keys.
@@ -204,8 +206,8 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
 
   const [allCharts, results, works] = await Promise.all([
     Chart.find(inRange).select('_id workType encounterType billingType').lean(),
-    ChartResult.find({ student: student._id, dept: deptKey }).select('chart accuracy at audit.verdict').lean(),
-    ChartWork.find({ student: student._id, dept: deptKey }).select('chart status defer transfer updatedAt').lean(),
+    ChartResult.find({ student: student._id, dept: deptKey }).select('chart accuracy at audit.verdict ip.drg').lean(),
+    ChartWork.find({ student: student._id, dept: deptKey }).select('chart status defer transfer updatedAt queries.answer queries.answeredAt').lean(),
   ]);
   const scoreOf = new Map(results.map((r) => [r.chart, r]));
   const workOf = new Map(works.map((w) => [w.chart, w]));
@@ -243,6 +245,13 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
   ]);
   const scored = rangeCharts.filter((c) => scoreOf.has(c._id));
   const assigned = rangeCharts.length; // in this setting
+  const stats = {
+    assigned,
+    worked: scored.length,
+    avg: average(scored.map((c) => scoreOf.get(c._id).accuracy)),
+    percent: assigned ? Math.round((scored.length / assigned) * 100) : 0,
+    ...drgStats(scored.map((c) => scoreOf.get(c._id).ip).filter((ip) => ip && ip.drg && ip.drg.key)),
+  };
 
   return {
     department: { key: department._id, name: department.name, icon: department.icon, group: department.group, elements: department.elements, pool },
@@ -254,9 +263,10 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
       allAssigned: scope.assigned,
       level: scope.level || ALL_LEVELS,
       assigned,
-      worked: scored.length,
-      avg: average(scored.map((c) => scoreOf.get(c._id).accuracy)),
-      percent: assigned ? Math.round((scored.length / assigned) * 100) : 0,
+      worked: stats.worked,
+      avg: stats.avg,
+      percent: stats.percent,
+      tiles: SETTING_INFO[setting].tiles.map((t) => tileOf(t, stats)),
     },
     filters: QUEUE_TABS.map((f) => ({ ...f, count: byTab[f.key].length })),
     types: typeCounts.filter((t) => t.count > 0 || t.key === WORK_TYPES.CODE),
@@ -277,6 +287,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
         accuracy: score ? score.accuracy : null,
         audited: Boolean(score && score.audit), // an auditor reviewed this submission
         inProgress: !!work && work.status === WORK_STATUS.IN_PROGRESS && !score,
+        queryPending: !score && chartWorkService.hasPendingQuery(work),
         deferReason: work && work.status === WORK_STATUS.DEFERRED ? (work.defer || {}).reason || '' : '',
         transferredTo: work && work.status === WORK_STATUS.TRANSFERRED ? (work.transfer || {}).queue || '' : '',
         rules: (c.original && c.original.rules) || [],
@@ -291,6 +302,26 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
   };
 };
 
+// Inpatient tiles: share of graded charts whose MS-DRG matched the audit, and the case mix index
+// (average relative weight) of the student's DRGs vs the audited ones.
+const drgStats = (list) => {
+  const cmiOf = (k) => {
+    const w = list.map((d) => d.drg[k]).filter((x) => typeof x === 'number');
+    return w.length ? (w.reduce((a, b) => a + b, 0) / w.length).toFixed(4) : '—';
+  };
+  return {
+    drgMatch: list.length ? Math.round((list.filter((d) => d.drg.mine === d.drg.key).length / list.length) * 100) + '%' : '—',
+    cmi: cmiOf('mineWeight'),
+    cmiKey: cmiOf('keyWeight'),
+  };
+};
+const tileOf = (t, stats) => ({
+  key: t.key,
+  label: t.label,
+  value: t.key === 'avg' || t.key === 'percent' ? stats[t.key] + '%' : String(stats[t.key] ?? '—'),
+  sub: String(t.sub || '').replace(/\{(\w+)\}/g, (m, k) => (stats[k] != null ? stats[k] : m)),
+});
+
 const isInpatientDept = isInpatientElements;
 
 // One chart to work: documents, encounter, what arrived with it (review / denial), the student's
@@ -301,7 +332,7 @@ const getMyChart = async (student, deptKey, chartId) => {
     .select('-answerKey -keyMeta -cdiResponse -createdAt -updatedAt -__v')
     .lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
-  const [work, result, queue] = await Promise.all([
+  const [work, result, queue, modeOf] = await Promise.all([
     ChartWork.findOne({ student: student._id, chart: chartId }).lean(),
     ChartResult.findOne({ student: student._id, chart: chartId }).select('-_id -student').lean(),
     // Charts seeded before work types existed have no workType: they are "code".
@@ -312,6 +343,7 @@ const getMyChart = async (student, deptKey, chartId) => {
       .select('_id')
       .sort({ position: 1 })
       .lean(),
+    Chart.findById(chartId).select('keyMeta.ip.mode').lean(), // only the mode, never the key
   ]);
   const { _id, source, ...rest } = chart;
   const usedRemits = new Set(((chart.original && chart.original.lines) || []).map((l) => l.remit).filter(Boolean));
@@ -342,7 +374,26 @@ const getMyChart = async (student, deptKey, chartId) => {
     demographics: DEMOGRAPHICS,
     // Which coding step opens when (config/codingSteps.js).
     codingSteps: CODING_STEP_RULES,
+    // Inpatient: live MS-DRG grouping (POST …/group); hidden until submit on assessment charts.
+    grouper: profile.facilityIP ? { ...MSDRG_TEXT, hidden: isAssessment(modeOf) && !result } : null,
   };
 };
 
-module.exports = { getMyDepartments, getMyQueue, getMyChart, findMyRange, isInpatientDept };
+const isAssessment = (chart) => !!(chart && chart.keyMeta && chart.keyMeta.ip && chart.keyMeta.ip.mode === 'assessment');
+
+// CODIVIA Grouper for the student's current codes (inpatient facility charts only). Assessment charts
+// return { hidden } until the chart is submitted, so the DRG can't be found by trial and error.
+const groupMyChart = async (student, deptKey, chartId, body) => {
+  const { department, scope } = await findMyRange(student, deptKey);
+  const chart = await Chart.findOne({ $and: [scope.match, { _id: chartId }] })
+    .select('patient.age encounter encounterType billingType keyMeta.ip.mode')
+    .lean();
+  if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
+  if (!encounterProfile(chart, department.elements).facilityIP)
+    throw new ApiError(httpStatus.BAD_REQUEST, 'MS-DRG grouping is for inpatient hospital charts');
+  if (isAssessment(chart) && !(await ChartResult.exists({ student: student._id, chart: chartId })))
+    return { available: true, hidden: true, message: MSDRG_TEXT.hiddenNote };
+  return groupChart(chart, body);
+};
+
+module.exports = { getMyDepartments, getMyQueue, getMyChart, groupMyChart, findMyRange, isInpatientDept };

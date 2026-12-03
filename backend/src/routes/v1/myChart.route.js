@@ -26,6 +26,8 @@ router.post('/:deptKey/charts/:chartId/defer', validate(v.deferChart), c.deferCh
 router.post('/:deptKey/charts/:chartId/transfer', validate(v.transferChart), c.transferChart);
 router.post('/:deptKey/charts/:chartId/queries', validate(v.sendQuery), c.sendQuery);
 router.post('/:deptKey/charts/:chartId/session', validate(v.openSession), c.openSession); // denial: accept correction
+// Inpatient: CODIVIA Grouper (MS-DRG) for the codes on screen.
+router.post('/:deptKey/charts/:chartId/group', validate(v.groupChart), c.groupChart);
 router.post('/:deptKey/charts/:chartId/comments', validate(v.addComment), c.addComment);
 
 module.exports = router;

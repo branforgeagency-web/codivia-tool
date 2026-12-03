@@ -13,6 +13,7 @@ router.use(auth(), permit(MODULES.CODES, ACTIONS.VIEW));
 
 // Fixed paths first, so they aren't taken as /:system/:code.
 router.get('/meta', c.getMeta);
+router.get('/pcs-builder', validate(v.pcsBuilder), c.pcsBuilder); // guided ICD-10-PCS (next valid character)
 router.get('/search', validate(v.searchCodes), c.searchCodes);
 router.post('/validate', validate(v.validateCodes), c.validateCodes);
 router.get('/family/:stem', validate(v.getFamily), c.getFamily);

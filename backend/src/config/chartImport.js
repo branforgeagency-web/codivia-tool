@@ -121,6 +121,13 @@ const CHART_IMPORT = Object.freeze({
       dispWhy: ['Disposition Why', 'Disposition Reason'],
       decision: ['Decision', 'Denial Decision'],
       decisionWhy: ['Decision Why', 'Decision Reason'],
+      // Inpatient (keyMeta.ip): the correct abstract values, whether a physician query is expected,
+      // and practice / assessment mode (assessment hides the grouper until submit).
+      admitType: ['Admission Type', 'Admit Type'],
+      admitSrc: ['Point of Origin', 'Admission Source', 'Admit Source'],
+      queryExpected: ['Query Expected'],
+      queryWhy: ['Query Why', 'Query Reason'],
+      mode: ['Mode', 'Chart Mode'],
     },
   },
 
@@ -138,6 +145,7 @@ const CHART_IMPORT = Object.freeze({
       denial: ['denial', 'denial review', 'denial management'],
       drg: ['drg', 'drg validation'],
     },
+    mode: { practice: ['practice', 'learning'], assessment: ['assessment', 'exam', 'test'] },
     difficulty: { beginner: ['beginner', 'easy', 'basic'], moderate: ['moderate', 'medium', 'intermediate'], advanced: ['advanced', 'hard', 'difficult'] },
     ptype: { new: ['new', 'new patient'], est: ['est', 'established', 'established patient'] },
     decision: { correct: ['correct', 'correct and resubmit', 'resubmit'], appeal: ['appeal'], writeoff: ['writeoff', 'write off', 'write-off'] },

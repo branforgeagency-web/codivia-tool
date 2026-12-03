@@ -55,6 +55,8 @@ import {
 } from './model.js';
 import { ResultView } from './Result.jsx';
 import { AuditFeedback } from './AuditFeedback.jsx';
+import { GrouperPanel, WorkingDrg } from './Grouper.jsx';
+import { drgText, severityMap, useGrouper } from './useGrouper.js';
 import {
   AbstractSection,
   ChargeList,
@@ -457,6 +459,15 @@ export default function WorkspacePage() {
     () => (chart ? chartReviewRows(chart, docsCached) : []),
     [chart, docsCached],
   );
+
+  // Inpatient: CODIVIA Grouper on the codes on screen (off on assessment charts until submit).
+  const grpOn = !!(chart && chart.grouper && !chart.grouper.hidden && !result);
+  const grp = useGrouper(dept, chartId, draft, grpOn, 'principal');
+  const grpDrg = grp.result && grp.result.available && grp.result.drg ? drgText(grp.result) : '';
+  // The claim's MS-DRG is the grouper's output, as in a hospital encoder.
+  useEffect(() => {
+    if (grpDrg && !grp.busy && draft && draft.drg !== grpDrg) change((d) => (d.drg = grpDrg));
+  }, [grpDrg, grp.busy, change]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!(stu.depts && stu.depts[dept] != null) || missing)
     return <Navigate to={deptQueuePath(dept)} replace />;
@@ -974,12 +985,16 @@ export default function WorkspacePage() {
       editDx={editDx}
       letters={stepMode && !set.inpatient}
       show={curTab === 'pdx' ? 'first' : curTab === 'sdx' ? 'secondary' : undefined}
+      sev={grpOn ? severityMap(grp.result) : null}
     />
   );
-  // Step 5 (inpatient): the MS-DRG plus what is still open before the claim is final.
+  // Step 5 (inpatient): the MS-DRG plus what is still open before the claim is final. With the grouper
+  // on, the DRG follows the codes; the manual picker is for hidden / unavailable grouping only.
+  const grpLive = grpOn && !(grp.result && grp.result.available === false);
   const groupStep = (
     <>
-      <DrgSection draft={draft} change={change} original={chart.original} lists={lists} />
+      <GrouperPanel g={grp.result} busy={grp.busy} info={grpOn ? chart.grouper : null} />
+      {!grpLive && <DrgSection draft={draft} change={change} original={chart.original} lists={lists} />}
       <div className={'ehr-validate ' + statusText[0]}>
         <span>{statusText[1]}</span>
         {(errs > 0 || openWarns > 0) && (
@@ -1004,9 +1019,8 @@ export default function WorkspacePage() {
       <PcsSection
         draft={draft}
         change={change}
-        evidence={draft.evidence}
-        docs={docs}
-        onGoEvidence={goEvidence}
+        chart={chart}
+        onAdd={(code, desc) => savePcs([null, null, code, desc])}
       />
     ) : curTab === 'drg' ? (
       groupStep
@@ -1092,9 +1106,8 @@ export default function WorkspacePage() {
       <PcsSection
         draft={draft}
         change={change}
-        evidence={draft.evidence}
-        docs={docs}
-        onGoEvidence={goEvidence}
+        chart={chart}
+        onAdd={(code, desc) => savePcs([null, null, code, desc])}
       />
     ) : tab === 'abs' ? (
       <AbstractSection draft={draft} change={change} chart={chart} lists={lists} />
@@ -1543,6 +1556,10 @@ export default function WorkspacePage() {
             vitals={visitVitals}
             medCount={medsOf(visitSecs).length}
             alertText={pending ? 'Physician query pending' : type.label}
+            pcs={draft.pcs}
+            abs={draft.abs}
+            sev={grpOn ? severityMap(grp.result) : null}
+            drgCard={set.inpatient ? <WorkingDrg g={grp.result} busy={grp.busy} info={result ? null : chart.grouper} /> : null}
             onProfile={() => setActivity('demo')}
           />
         </SectionBoundary>

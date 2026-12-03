@@ -1,6 +1,10 @@
 const { codeService } = require('../services');
 const httpStatus = require('../utils/httpStatus');
 
+const pcsBuilder = async (req, res) => {
+  res.status(httpStatus.OK).json(codeService.pcsBuilder(req.query));
+};
+
 const getMeta = async (req, res) => {
   res.status(httpStatus.OK).json(await codeService.getMeta());
 };
@@ -38,6 +42,7 @@ const searchTable = async (req, res) => {
 };
 
 module.exports = {
+  pcsBuilder,
   getMeta,
   searchCodes,
   getCode,

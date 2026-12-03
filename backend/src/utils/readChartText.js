@@ -286,6 +286,15 @@ function readChartText(text, { departments = [] } = {}) {
     decisionWhy: clip(K['keyMeta.decisionWhy'], CASE_LIMITS.why),
     extraWhy,
   };
+  // Inpatient extras, only when the key has any of them.
+  const ip = {
+    admitType: clip(K['keyMeta.admitType']),
+    admitSrc: clip(K['keyMeta.admitSrc']),
+    queryExpected: K['keyMeta.queryExpected'] ? (YES.has(norm(K['keyMeta.queryExpected'])) ? 'yes' : 'no') : '',
+    queryWhy: clip(K['keyMeta.queryWhy'], CASE_LIMITS.why),
+    mode: pick('mode', K['keyMeta.mode']),
+  };
+  if (Object.values(ip).some(Boolean)) keyMeta.ip = Object.fromEntries(Object.entries(ip).filter(([, v]) => v));
 
   // Original coding (charge review, DRG validation, denial).
   const origLines = blocks.original || [];

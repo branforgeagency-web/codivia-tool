@@ -77,6 +77,13 @@ function Status({ c }) {
         <div style={muted}>{c.deferReason}</div>
       </>
     );
+  if (c.queryPending)
+    return (
+      <>
+        <span style={pill(TYPE_TONE.err)}>Query pending</span>
+        <div style={muted}>waiting for the physician</div>
+      </>
+    );
   if (c.inProgress) return <span style={pill(TYPE_TONE.brand)}>In progress</span>;
   return <span style={{ color: 'var(--muted)', fontSize: 12 }}>Not started</span>;
 }
@@ -225,10 +232,10 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
       </div>
       {settings.length > 0 && <SettingPicker settings={settings} value={shown} onPick={pickSetting} />}
       <div className="stat-row">
-        <StatCard k="Allocated" v={sum.assigned} s="assigned to you" />
-        <StatCard k="Worked" v={sum.worked} s="in this allocation" teal={true} />
-        <StatCard k="Avg Accuracy" v={(sum.avg || 0) + '%'} s="across worked" />
-        <StatCard k="Progress" v={sum.percent + '%'} s="of allocated charts worked" />
+        {/* Tiles per coding setting come from the backend (config/codingSettings.js). */}
+        {(sum.tiles || []).map((t, i) => (
+          <StatCard key={t.key} k={t.label} v={t.value} s={t.sub} teal={i === 1} />
+        ))}
       </div>
       <div className="card">
         <div className="card-h" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

@@ -132,6 +132,19 @@ export function runEdits({ chart, draft: d, notes = {}, describe = () => '', loo
     if (!d.abs.disp) add('err', 'abs', 'Discharge disposition missing', 'Choose the discharge disposition (UB-04 FL 17).', 'UB-04 required field');
     if (!d.abs.admitType) add('warn', 'abs', 'Admission type missing', 'Choose the admission type (UB-04 FL 14).', 'UB-04');
     if (set.hasPCS && !d.pcs.length) add('info', 'pcs', 'Procedure check', 'No ICD-10-PCS procedure coded. Check the record for reportable procedures (ventilation, lines, surgery…).', 'Coder prompt');
+    if (!d.abs.admitSrc) add('warn', 'abs', 'Point of origin missing', 'Choose the point of origin for admission (UB-04 FL 15).', 'UB-04');
+    // UB-04 FL 74: every ICD-10-PCS procedure carries its date, within the stay; FL 76-77: the operating physician.
+    const enc = chart.encounter || {};
+    const from = Date.parse(enc.admit);
+    const to = Date.parse(enc.discharge);
+    d.pcs.forEach((p, i) => {
+      const label = (i === 0 ? 'Principal procedure ' : 'Procedure ') + p.code;
+      const at = Date.parse(p.date);
+      if (!p.date) add('warn', 'pcs', 'Procedure date missing', `${label}: enter the date it was performed.`, 'UB-04 FL 74');
+      else if (!Number.isNaN(at) && ((!Number.isNaN(from) && at < from) || (!Number.isNaN(to) && at > to)))
+        add('err', 'pcs', 'Procedure date outside the stay', `${label} is dated ${p.date}, outside the admission (${enc.admit} – ${enc.discharge}). Procedures before admission are not reported on this claim.`, 'UB-04 FL 74');
+      if (!p.surgeon) add('warn', 'pcs', 'Operating physician missing', `${label}: enter the physician who performed it.`, 'UB-04 FL 76-77');
+    });
   }
   return out;
 }
