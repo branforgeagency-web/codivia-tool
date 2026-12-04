@@ -20,6 +20,7 @@ export const PATHS = {
   adminQueries: '/admin/queries',
   adminActivity: '/admin/activity',
   adminAudit: '/admin/audit',
+  adminPackages: '/admin/packages',
   // auditor
   auditorDashboard: '/auditor/dashboard',
   auditorStudents: '/auditor/students',

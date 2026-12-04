@@ -22,6 +22,7 @@ const CATEGORY_ICON = {
   charts: 'bi-file-earmark-medical',
   departments: 'bi-folder2',
   work: 'bi-chat-left-text',
+  packages: 'bi-box-seam',
 };
 
 const day = (when) => new Date(when).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });

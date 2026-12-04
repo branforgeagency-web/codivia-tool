@@ -93,6 +93,13 @@ export const ADMIN_AUDITOR = (userId) => `${ADMIN_AUDITORS}/${encodeURIComponent
 export const ADMIN_AUDITOR_STATUS = (userId) => `${ADMIN_AUDITOR(userId)}/status`; // PATCH { status }
 export const ADMIN_AUDITOR_ASSIGNMENTS = (userId) => `${ADMIN_AUDITOR(userId)}/assignments`; // GET ?dept= · PUT { dept, students: [uid] }
 
+// Chart packages (home-page pricing cards). Admin: list / create / edit / enable-disable / soft delete.
+export const ADMIN_PACKAGES = '/admin/packages'; // GET ?status=all|active|disabled&dept=&search=&sortBy=&order=&page= · POST
+export const ADMIN_PACKAGES_META = `${ADMIN_PACKAGES}/meta`; // GET form options: filters, sorts, limits, defaults, badges, currency
+export const ADMIN_PACKAGE = (id) => `${ADMIN_PACKAGES}/${encodeURIComponent(id)}`; // GET · PATCH (changed fields) · DELETE (soft)
+export const ADMIN_PACKAGE_STATUS = (id) => `${ADMIN_PACKAGE(id)}/status`; // PATCH { status: active|disabled }
+export const PUBLIC_PACKAGES = '/packages'; // GET (no sign-in) active packages for the home page, ?dept=
+
 // Coding audit (auditor only): assigned students' submitted charts
 export const AUDITS = '/audits';
 export const AUDIT_META = `${AUDITS}/meta`; // GET labels, options, thresholds and limits (statuses, findingTypes, keyGroups …)

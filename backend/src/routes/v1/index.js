@@ -24,6 +24,8 @@ const mediaRoute = require('./media.route');
 const feeRoute = require('./fee.route');
 const adminAuditorRoute = require('./adminAuditor.route');
 const chartAuditRoute = require('./chartAudit.route');
+const adminPackageRoute = require('./adminPackage.route');
+const packageRoute = require('./package.route');
 
 const router = express.Router();
 
@@ -42,7 +44,9 @@ const routes = [
   { path: '/admin/work', route: adminWorkRoute },
   { path: '/admin/audit', route: auditRoute },
   { path: '/admin/auditors', route: adminAuditorRoute },
+  { path: '/admin/packages', route: adminPackageRoute },
   { path: '/audits', route: chartAuditRoute },
+  { path: '/packages', route: packageRoute }, // public: home-page pricing cards
   { path: '/media-upload', route: mediaRoute },
   { path: '/reference', route: referenceRoute },
   { path: '/codes', route: codeRoute },

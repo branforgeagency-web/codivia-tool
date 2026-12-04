@@ -9,6 +9,7 @@ const AUDIT_CATEGORIES = Object.freeze([
   { key: 'departments', label: 'Departments' },
   { key: 'work', label: 'Chart work' },
   { key: 'auditors', label: 'Auditors & audits' },
+  { key: 'packages', label: 'Packages' },
 ]);
 const AUDIT_CATEGORY_KEYS = Object.freeze(AUDIT_CATEGORIES.map((c) => c.key));
 
@@ -51,6 +52,12 @@ const AUDIT_ACTIONS = Object.freeze({
   'auditor.delete': { category: 'auditors', label: 'Deleted auditor' },
   'auditor.assign': { category: 'auditors', label: 'Assigned students to auditor' },
   'audit.complete': { category: 'auditors', label: 'Completed chart audit' },
+
+  'package.create': { category: 'packages', label: 'Created package' },
+  'package.update': { category: 'packages', label: 'Edited package' },
+  'package.disable': { category: 'packages', label: 'Disabled package' },
+  'package.enable': { category: 'packages', label: 'Enabled package' },
+  'package.delete': { category: 'packages', label: 'Deleted package' },
 });
 const AUDIT_ACTION_KEYS = Object.freeze(Object.keys(AUDIT_ACTIONS));
 
