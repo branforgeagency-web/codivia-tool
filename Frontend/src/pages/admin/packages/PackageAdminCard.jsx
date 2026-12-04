@@ -32,7 +32,7 @@ export function PackageAdminCard({ pkg, currency, onPreview, onEdit, onToggleSta
       <ul className="pa-facts">
         <li>
           <i className="bi bi-folder2" aria-hidden="true" />
-          {pkg.deptName}
+          {pkg.department ? pkg.department.name : pkg.dept}
         </li>
         <li>
           <i className="bi bi-file-earmark-medical" aria-hidden="true" />

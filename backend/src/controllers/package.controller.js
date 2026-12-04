@@ -49,4 +49,23 @@ const getPublicPackages = async (req, res) => {
   res.status(httpStatus.OK).json(await packageService.getPublicPackages(req.query));
 };
 
-module.exports = { getMeta, getPackages, getPackage, createPackage, updatePackage, setPackageStatus, deletePackage, getPublicPackages };
+const getPublicPackageDepartments = async (req, res) => {
+  res.status(httpStatus.OK).json(await packageService.getPublicPackageDepartments());
+};
+
+const getPublicDepartmentPackages = async (req, res) => {
+  res.status(httpStatus.OK).json(await packageService.getPublicDepartmentPackages(req.params.deptId));
+};
+
+module.exports = {
+  getMeta,
+  getPackages,
+  getPackage,
+  createPackage,
+  updatePackage,
+  setPackageStatus,
+  deletePackage,
+  getPublicPackages,
+  getPublicPackageDepartments,
+  getPublicDepartmentPackages,
+};

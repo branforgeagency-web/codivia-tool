@@ -13,27 +13,29 @@ const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 
 // ---------- Chart packages (admin /admin/packages, public /packages) ----------
+// A package stores only the department id (`dept`); its name / icon come from populating `department`.
 
 const LIVE = Object.freeze({ deletedAt: null });
+const ON_SALE = Object.freeze({ ...LIVE, status: PACKAGE_STATUS.ACTIVE });
 const PUBLIC_FIELDS = 'name badge dept chartCount price mrp description highlightNote features accessDays ctaLabel footnote featured';
+const DEPT_FIELDS = 'name icon group';
+const BY_PRICE = Object.freeze({ price: 1, chartCount: 1, _id: 1 });
 
 const notFound = () => new ApiError(httpStatus.NOT_FOUND, 'Package not found');
 const fieldError = (field, message) => new ApiError(httpStatus.BAD_REQUEST, message, [{ field, message }]);
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const deptNames = async (keys) => {
-  const docs = await Department.find({ _id: { $in: [...new Set(keys)] } }).select('name').lean();
-  return Object.fromEntries(docs.map((d) => [d._id, d.name]));
-};
+const withDept = (query) => query.populate({ path: 'department', select: DEPT_FIELDS });
+const deptView = (d, id) => (d ? { id: String(d._id), name: d.name, icon: d.icon || '', group: d.group } : { id, name: id, icon: '', group: '' });
 
 // Same shape for admin and public; `discountPercent` is derived, never stored.
-const view = (p, names, admin = false) => {
+const view = (p, admin = false) => {
   const out = {
     id: String(p._id),
     name: p.name,
     badge: p.badge,
     dept: p.dept,
-    deptName: names[p.dept] || p.dept,
+    department: deptView(p.department, p.dept),
     chartCount: p.chartCount,
     price: p.price,
     mrp: p.mrp,
@@ -58,7 +60,7 @@ const assertMrp = ({ price, mrp }) => {
 };
 
 const findPackage = async (packageId) => {
-  const p = await Package.findOne({ _id: packageId, ...LIVE }).lean();
+  const p = await withDept(Package.findOne({ _id: packageId, ...LIVE })).lean();
   if (!p) throw notFound();
   return p;
 };
@@ -86,21 +88,21 @@ const queryPackages = async ({ status = 'all', dept, search, sortBy = 'price', o
   const dir = order === 'asc' ? 1 : -1;
 
   const [docs, totalResults, counts] = await Promise.all([
-    Package.find(listFilter)
-      .sort({ [sortBy]: dir, price: 1, chartCount: 1, _id: 1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
+    withDept(
+      Package.find(listFilter)
+        .sort({ [sortBy]: dir, ...BY_PRICE })
+        .skip((page - 1) * limit)
+        .limit(limit)
+    ).lean(),
     Package.countDocuments(listFilter),
     Package.aggregate([{ $match: LIVE }, { $group: { _id: '$status', n: { $sum: 1 }, charts: { $sum: '$chartCount' } } }]),
   ]);
   const byStatus = Object.fromEntries(counts.map((c) => [c._id, c]));
   const n = (s) => (byStatus[s] ? byStatus[s].n : 0);
   const total = counts.reduce((sum, c) => sum + c.n, 0);
-  const names = await deptNames(docs.map((d) => d.dept));
 
   return {
-    results: docs.map((p) => view(p, names, true)),
+    results: docs.map((p) => view(p, true)),
     page,
     limit,
     totalPages: Math.max(1, Math.ceil(totalResults / limit)),
@@ -115,31 +117,29 @@ const queryPackages = async ({ status = 'all', dept, search, sortBy = 'price', o
   };
 };
 
-const getPackage = async (packageId) => {
-  const p = await findPackage(packageId);
-  return view(p, await deptNames([p.dept]), true);
-};
+const getPackage = async (packageId) => view(await findPackage(packageId), true);
 
 const createPackage = async (body, actor) => {
   await assertDept(body.dept);
   assertMrp(body);
   const p = await Package.create({ ...body, createdBy: actor._id, updatedBy: actor._id });
-  return view(p.toObject(), await deptNames([p.dept]), true);
+  await p.populate({ path: 'department', select: DEPT_FIELDS });
+  return view(p.toObject({ virtuals: true }), true);
 };
 
 const updatePackage = async (packageId, body, actor) => {
   const before = await findPackage(packageId);
   if (body.dept && body.dept !== before.dept) await assertDept(body.dept);
   assertMrp({ price: body.price ?? before.price, mrp: body.mrp !== undefined ? body.mrp : before.mrp });
-  const p = await Package.findOneAndUpdate({ _id: packageId, ...LIVE }, { ...body, updatedBy: actor._id }, { new: true, runValidators: true }).lean();
+  const p = await withDept(Package.findOneAndUpdate({ _id: packageId, ...LIVE }, { ...body, updatedBy: actor._id }, { new: true, runValidators: true })).lean();
   if (!p) throw notFound();
-  return { before: view(before, {}, true), package: view(p, await deptNames([p.dept]), true) };
+  return { before: view(before, true), package: view(p, true) };
 };
 
 const setStatus = async (packageId, status, actor) => {
-  const p = await Package.findOneAndUpdate({ _id: packageId, ...LIVE }, { status, updatedBy: actor._id }, { new: true }).lean();
+  const p = await withDept(Package.findOneAndUpdate({ _id: packageId, ...LIVE }, { status, updatedBy: actor._id }, { new: true })).lean();
   if (!p) throw notFound();
-  return view(p, await deptNames([p.dept]), true);
+  return view(p, true);
 };
 
 // Soft delete: hidden everywhere, kept in the database.
@@ -149,13 +149,44 @@ const deletePackage = async (packageId, actor) => {
   return p;
 };
 
-// Home page: active packages, cheapest first. Not paged (a handful of cards), capped by publicMax.
+// ---------- public (home page) ----------
+
+const onSale = (filter) => withDept(Package.find(filter).select(PUBLIC_FIELDS).sort(BY_PRICE).limit(PACKAGE_LIMITS.publicMax)).lean();
+
+// All active packages, cheapest first (?dept= narrows to one department). Not paged: a handful of cards.
 const getPublicPackages = async ({ dept } = {}) => {
-  const filter = { ...LIVE, status: PACKAGE_STATUS.ACTIVE };
-  if (dept) filter.dept = dept;
-  const docs = await Package.find(filter).select(PUBLIC_FIELDS).sort({ price: 1, chartCount: 1, _id: 1 }).limit(PACKAGE_LIMITS.publicMax).lean();
-  const names = await deptNames(docs.map((d) => d.dept));
-  return { results: docs.map((p) => view(p, names)), totalResults: docs.length, currency: PACKAGE_CURRENCY };
+  const docs = await onSale(dept ? { ...ON_SALE, dept } : ON_SALE);
+  return { results: docs.map((p) => view(p)), totalResults: docs.length, currency: PACKAGE_CURRENCY };
 };
 
-module.exports = { getMeta, queryPackages, getPackage, createPackage, updatePackage, setStatus, deletePackage, getPublicPackages };
+// Departments that have active packages (home-page department tabs), in the Departments page order.
+const getPublicPackageDepartments = async () => {
+  const groups = await Package.aggregate([
+    { $match: ON_SALE },
+    { $group: { _id: '$dept', packages: { $sum: 1 }, fromPrice: { $min: '$price' } } },
+  ]);
+  const byDept = Object.fromEntries(groups.map((g) => [g._id, g]));
+  const depts = await Department.find({ _id: { $in: Object.keys(byDept) } }).select(`${DEPT_FIELDS} order`).sort({ order: 1, _id: 1 }).lean();
+  const results = depts.map((d) => ({ ...deptView(d), packages: byDept[d._id].packages, fromPrice: byDept[d._id].fromPrice }));
+  return { results, totalResults: results.length, currency: PACKAGE_CURRENCY };
+};
+
+// One department with its active packages.
+const getPublicDepartmentPackages = async (deptId) => {
+  const [department, docs] = await Promise.all([Department.findById(deptId).select(DEPT_FIELDS).lean(), onSale({ ...ON_SALE, dept: deptId })]);
+  if (!department) throw new ApiError(httpStatus.NOT_FOUND, 'Department not found');
+  return { department: deptView(department), results: docs.map((p) => view(p)), totalResults: docs.length, currency: PACKAGE_CURRENCY };
+};
+
+module.exports = {
+  getMeta,
+  queryPackages,
+  getPackage,
+  createPackage,
+  updatePackage,
+  setStatus,
+  deletePackage,
+  getPublicPackages,
+  getPublicPackageDepartments,
+  getPublicDepartmentPackages,
+};

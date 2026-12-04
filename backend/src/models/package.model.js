@@ -30,7 +30,11 @@ const packageSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// `dept` holds the Department id (its key, e.g. CARDIO); `department` populates the record.
+packageSchema.virtual('department', { ref: 'Department', localField: 'dept', foreignField: '_id', justOne: true });
+
 packageSchema.index({ deletedAt: 1, status: 1, price: 1 });
+packageSchema.index({ dept: 1, deletedAt: 1, status: 1 });
 packageSchema.plugin(toJSON);
 
 module.exports = mongoose.model('Package', packageSchema);

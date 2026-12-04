@@ -75,5 +75,15 @@ const deletePackage = { params: Joi.object({ packageId }) };
 
 // Home page: active packages, optionally one department.
 const getPublicPackages = { query: Joi.object({ dept: dept.allow('') }) };
+const getPublicDepartmentPackages = { params: Joi.object({ deptId: dept.required() }) };
 
-module.exports = { getPackages, getPackage, createPackage, updatePackage, setPackageStatus, deletePackage, getPublicPackages };
+module.exports = {
+  getPackages,
+  getPackage,
+  createPackage,
+  updatePackage,
+  setPackageStatus,
+  deletePackage,
+  getPublicPackages,
+  getPublicDepartmentPackages,
+};

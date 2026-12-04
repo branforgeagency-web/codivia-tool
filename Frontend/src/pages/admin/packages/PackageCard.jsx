@@ -13,12 +13,13 @@ export function PackageCard({ pkg, currency, actions, footer }) {
       <h3 className="pk-name">{pkg.name || 'Package name'}</h3>
       <div className="pk-price">
         <b>{money(pkg.price, currency) || currency.symbol + '0'}</b>
-        {pkg.mrp != null && pkg.mrp !== '' && <s>{money(pkg.mrp, currency)}</s>}      </div>
+        {pkg.mrp != null && pkg.mrp !== '' && <s>{money(pkg.mrp, currency)}</s>}
+      </div>
       {pkg.description && <p className="pk-desc">{pkg.description}</p>}
 
       <div className="pk-highlight">
         <strong>
-          <em>{pkg.chartCount || 0}</em> {pkg.deptName || pkg.dept || 'Department'} charts
+          <em>{pkg.chartCount || 0}</em> {(pkg.department && pkg.department.name) || pkg.dept || 'Department'} charts
         </strong>
         {pkg.highlightNote && <small>{pkg.highlightNote}</small>}
       </div>

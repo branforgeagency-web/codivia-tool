@@ -102,7 +102,7 @@ export function PackageForm({ pkg, meta, onClose, onSaved }) {
   };
 
   const dept = departments[f.dept];
-  const preview = { ...bodyOf(f), deptName: dept ? dept.name : '' };
+  const preview = { ...bodyOf(f), department: dept ? { id: dept.key, name: dept.name } : null };
   const Err = ({ k }) => (errs[k] ? <em>{errs[k]}</em> : null);
 
   return (
