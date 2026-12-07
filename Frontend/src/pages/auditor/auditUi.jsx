@@ -29,13 +29,20 @@ export function ScorePill({ row }) {
   );
 }
 
-export function StatusBadge({ status, priority }) {
+// `appeal`: the student's appeal status on a completed audit (open / answered), labels from meta.appeal.
+// paused: the student is correcting it; finalized: verified & completed; round > 1: corrected and sent back.
+export function StatusBadge({ status, priority, appeal, paused, finalized, round }) {
   const meta = useAuditMeta();
   const s = ((meta && meta.statuses) || []).find((x) => x.key === status) || { label: status, tone: 'muted' };
+  const a = appeal && ((meta && meta.appeal && meta.appeal.statuses) || []).find((x) => x.key === appeal);
   return (
     <span className="au-badges">
       <span className={'dc-badge ' + s.tone}>{s.label}</span>
-      {priority && status !== 'completed' && (
+      {a && <span className={'dc-badge ' + a.tone}>{a.label}</span>}
+      {paused && meta && meta.finalize && <span className="dc-badge warn">{meta.finalize.pausedBadge}</span>}
+      {finalized && meta && meta.finalize && <span className="dc-badge ok">{meta.finalize.completedBadge}</span>}
+      {round > 1 && <span className="dc-badge muted">{((meta && meta.history && meta.history.round) || 'Round') + ' ' + round}</span>}
+      {priority && status !== 'completed' && !paused && (
         <span className="dc-badge danger" title={meta ? `Automatic score below ${meta.priorityBelow}%` : ''}>
           Priority
         </span>

@@ -71,6 +71,14 @@ export function StudentProvider() {
     }
   };
 
+  // Redo: the chart's score is gone on the server until the student submits again.
+  const forgetResult = useCallback((chartId) => {
+    setResults((cur) => {
+      const { [chartId]: gone, ...rest } = cur;
+      return rest;
+    });
+  }, []);
+
   // aggregate stats per department
   const stats = useMemo(() => {
     const perDept = {};
@@ -110,6 +118,7 @@ export function StudentProvider() {
     dbStatus,
     results,
     submitChart,
+    forgetResult,
     saveState,
     stats,
     certificates,

@@ -1,5 +1,5 @@
 /* CODIVIA platform — auditor Audit Queue (route: /auditor/queue).
-   Submitted charts of the auditor's assigned students. Tabs: To audit / In progress / Audited / All;
+   Submitted charts of the auditor's assigned students. Tabs from the server (config/auditors.js AUDIT_QUEUE_TABS);
    filters: department, priority (low auto-score), student (?student= from My Students), search.
    Data: GET /audits/queue (server-paged). Styles: .ad-* / .au-* in refinements.css */
 import { useState } from 'react';
@@ -11,13 +11,12 @@ import { auditReviewPath } from '../../routes/paths.js';
 import { AUDIT_QUEUE } from '../../services/endpoints.js';
 import { ScorePill, StatusBadge, fmtDate, useWorkTypeLabel } from './auditUi.jsx';
 
-const TABS = ['pending', 'draft', 'completed', 'all'];
-
 export default function AuditQueue() {
   const workTypeLabel = useWorkTypeLabel();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const status = TABS.includes(params.get('status')) ? params.get('status') : 'pending';
+  // Tab keys come from the server (filters below); the server checks the value.
+  const status = params.get('status') || 'pending';
   const student = params.get('student') || '';
   const dept = params.get('dept') || '';
   const priority = params.get('priority') === '1';
@@ -66,7 +65,7 @@ export default function AuditQueue() {
     { key: 'deptName', header: 'Department' },
     { key: 'at', header: 'Submitted', render: (r) => fmtDate(r.at) },
     { key: 'score', header: 'Score', align: 'right', render: (r) => <ScorePill row={r} /> },
-    { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} priority={r.priority} /> },
+    { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} priority={r.priority} appeal={r.appeal} paused={r.paused} finalized={r.finalized} round={r.round} /> },
     {
       key: 'open',
       header: '',

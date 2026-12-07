@@ -1,5 +1,11 @@
 # CLAUDE.md — CODIVIA (medical-coding practice platform)
 
+> **Save credits — read first.** 1) Find the file in §5, then `Grep` the symbol, then read only that line range.
+> 2) Never scan the repo (`ls -R`, broad Glob/find, Explore agents) and never open `node_modules`, `public/data`, `backend/src/data`.
+> 3) Don't re-read a file you just edited; don't re-run tests/build after every edit — once at the end.
+> 4) Read [docs/claude/ehr-tabs.md](docs/claude/ehr-tabs.md) only for Chart Review / EHR tab work.
+> 5) Short replies: plan in a few lines, confirm, do it, summarise in a few lines. No full-file prettier runs (they rewrite whole files).
+
 Claude: this file is the project map. **Read it before exploring.** Go straight to the files named
 here instead of scanning the repo, and read only the part of a big file you need (the workspace
 files are 300–1000 lines). Keep this file up to date when structure or rules change (see the end).
@@ -64,7 +70,7 @@ no `try/catch`/`catchAsync` (Express 5 forwards async errors). Guard routes with
 `src/services/apiHelper.js` + a constant/builder from `src/services/endpoints.js` (ids through
 `encodeURIComponent`, query strings in `options.params`). Page URLs live in `src/routes/paths.js`;
 routes in `src/routes/AppRoutes.jsx` (lazy pages, per role). Shared data: `SessionContext`,
-`StudentContext`, `AdminContext`; reference lists via `useReference()`; paged lists via `useApiList` (caches seen pages, prefetches next/prev, `pagerProps.loading` → pager spinner + rows fade; spread `{...list.pagerProps}` into `<Pagination>` to get it).
+`StudentContext`, `AdminContext`; reference lists via `useReference()`; paged lists via `useApiList` (caches seen pages, prefetches next/prev, `pagerProps.loading` → pager spinner + rows fade; spread `{...list.pagerProps}` into `<Pagination>` to get it). Action buttons that call the API: wrap the handler in `useSingleFlight` (`hooks/useSingleFlight.js`, ignores repeat clicks while running) and show failures with `errorText(e, fallback)` (`utils/apiError.js`: offline / server down / 5xx messages; `isConflict` for 409 = screen out of date → reload).
 Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; workspace has
 `workspace.css`), colours from `src/theme/theme.js` → CSS variables. Bootstrap Icons for icons.
 
@@ -102,7 +108,8 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 | Change a chart's difficulty | Admin Upload › Uploaded charts row dropdown → `PATCH /admin/uploads/:id/difficulty` (`setDifficulty`, chart follows). Shifts which charts level allocations cover |
 | Admin Users page (Students + Auditors tabs) | FE `pages/admin/Students.jsx` (tabs, `?tab=auditors`), `pages/admin/Auditors.jsx`, `components/admin/AuditorCard.jsx`, `components/AssignStudentsForm.jsx`; Add/Edit/Status forms take `role` · BE `adminAuditor.*` (`/admin/auditors`), model `auditAssignment.model.js` (one auditor per student+dept) |
 | **Auditor role** (coding audit) | FE `pages/auditor/` (`AuditStation.jsx` = dashboard, `AuditQueue.jsx`, `AuditorStudents.jsx`, `AuditReview.jsx` = worksheet + form, `AuditChart.jsx` = the student's EHR screens read-only), `layouts/AuditorLayout.jsx`, `styles/auditor.css` · BE `chartAudit.*` (`/audits`), model `chartAudit.model.js` (`reviewed`, `findings[].item`), `config/auditors.js` (finding types, priority < 80%, `AUDIT_SECTIONS` / item states / `AUDIT_RULES`), worksheet builder `utils/auditItems.js` (test `test/auditItems.test.js`) |
-| Student sees audit | FE `workspace/AuditFeedback.jsx`, "Audited" tag in `DeptQueue.jsx` · data = `ChartResult.audit` |
+| Student sees audit | FE `workspace/AuditPanel.jsx` (slide-in side panel: findings/appeal + history; "Audit review" button in `AuditStatusBar`, opens once per new audit via localStorage `cv.auditSeen.<chartId>`, wording `STUDENT_AUDIT_ACTIONS.panel`) → `workspace/AuditFeedback.jsx`, "Audited" tag in `DeptQueue.jsx` · data = `ChartResult.audit` |
+| **Submit to Audit + appeals** (2026-12-07) | Score screen `workspace/Result.jsx` (score only + "Validate using AI" (no function yet) + "Submit to Audit"; also the workspace status bar `workspace/AuditStatusBar.jsx`) → `POST /my-charts/:dept/charts/:id/request-audit` sets `ChartResult.auditRequestedAt` (new submits store null = not sent; no field = legacy, stays queued) · appeal: `POST …/appeal` {items:[{finding (index), reason}]} → `ChartAudit.appeal` (mirrored to `ChartResult.audit.appeal`), auditor answers `PUT /audits/:s/:c/appeal` (`AppealPanel` in `AuditReview.jsx`, queue tab `appeals`) · BE `studentAudit.service.js`, `answerAppeal` in `chartAudit.service.js`, wording / rules `RESULT_ACTIONS`, `APPEAL_*` in `config/auditors.js` (sent as `chart.auditFlow`, `meta.appeal`) · chart list badge `auditState` per row of `getMyQueue` (`studentAuditState`, labels `STUDENT_AUDIT_STATES`) → `Status` in `DeptQueue.jsx` · test `test/appeal.test.js` |
 | Physician queries (admin answers) | FE `pages/admin/Queries.jsx` · BE `adminQuery.*` |
 | Code search / ICD index & notes | FE `components/code-search/FindACode.jsx`, `services/codeDb.js`, `public/data/codes/*.js` · BE `code.*`, `icd*.model.js` |
 | Medicare fees (RVU) | BE `fee.*`, `scripts/seedFees.js`, data `backend/src/data/RVU26A|B|C/` |
@@ -131,35 +138,37 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 - OP → first diagnosis is **primary** (OCG IV). IP → **principal** (OCG II). IP facility = ICD-10-PCS,
   POA, abstract, MS-DRG; IP professional = CPT/HCPCS lines, no POA. Legacy charts without
   `encounterType` derive it from the department — never write to them silently.
-- **Submit is always enabled**; open edits cost marks; only a **pending physician query** blocks submit.
+- **Submit is enabled with open edits** (they cost marks); a **pending physician query** blocks submit, and so does
+  the **audit lock** below (2026-12-07): once sent to audit, Submit is off until the student uses Correct my coding.
 - Coding steps are **stacked vertically and unlock in order** (2026-11-27): E/M, CPT, HCPCS are done with a
   code or a "None at this visit" tick (`draft.noneSteps`); ICD-10-CM needs ≥1 diagnosis; Modifiers is last.
   Rules + wording: BE `config/codingSteps.js` → `chart.codingSteps`; UI `ehr/ui/StepStack.jsx`. Locks never block Submit.
   **Inpatient facility (IPDRG) uses the same stack** (2026-12-03): Abstract (admit type, point of origin, disposition) → Principal Dx (+POA) → Secondary Dx + POA (or "none") → ICD-10-PCS (or "none") → Group & Validate (MS-DRG + open edits). Step keys `abs, pdx, sdx, pcs, drg` (`IP_STEPS` in WorkspacePage); diagnosis edits (`tab: 'dx'`) open step 2 until a principal exists, then step 3; bottom bar has ADD PROC.
 - Physician queries: **no auto-reply**; admin answers on `/admin/queries`; `cdiResponse` is a suggestion only.
 - `chart.previousRecords` drives the workspace "Previous records" panel (admin form editor not built yet).
-- **Notes follow the real EHR** (2026-11-28): each `NOTE` block = one `chart.documents` entry with `type, author, specialty, date, status` (missing ones from the visit; CHART narrative = first Progress Note `n0`); the note **type** decides the tab (`noteTabOf`): clinical notes → Notes/Trans, results / letters → their tab. Letters (letter, certificate, clearance, approval, authorization) have `recipient` (`To:`), columns Date · Letter Type · Description · From · To · Status (default Sent) and a letter-header preview. Charts without NOTE blocks work as before.
-- **ED Visits follow the real EHR** (2026-11-28): one row per emergency **visit** (not documents): this visit when dept starts `ED`, POS 23, visit type "Emergency", or it has `arrival`/`acuity`; earlier visits whose title says ED/ER/Emergency or that have `arrival`/`acuity`. Fields `arrival, departure, acuity (ESI), disposition` on `encounter` and `previousRecords[]`. Columns Arrival · Departure · Chief Complaint · Acuity · ED Diagnoses · Disposition · Provider · Dept; preview = ED details + triage vitals + discharge instructions above the visit report; filters by disposition.
-- **Results & orders follow the real EHR** (2026-11-28): `chart.clinical` { labs, meds, orders, ldas, procedures, anesthesia, media } → one row each in Labs (value, units, ref range, flag), Meds (dose, route, frequency, Active/Discontinued), Other Orders ("an order is not proof it was done"), LDAs (site, inserted/removed), Proc (performed by, links the op note), Anes (type, ASA, start/stop, duration), Treatments activity (`TREATMENT |` plans with sessions done/planned, status, diagnosis, approval; `ADMIN |` medicines given with start / stop / duration; current meds from `MED |` rows, else the note text), Card (study, interpretation, measurements "HR 112; EF 35%" → one row each in the preview, filters by study type), Media (each item can carry a real scan / photo: admin "Attach file" on the upload form → `POST /media-upload` folder `chartMedia` (PDF / PNG / JPG / WEBP / GIF) → `clinical.media[].file` {key …}; URL added on read by `utils/chartMedia.js`; students see it in `MediaViewer.jsx` with zoom / rotate). Rows are `structured` (not in the Notes activity); op / anesthesia notes are also listed in Proc / Anes as `copy` rows. The uploaded source file is never shown to students (it holds the answer key).
-- **Episodes follow the real EHR** (2026-11-28): `chart.episodes` [{ key, name, type, status, start, end, provider, dx, note }]; a visit joins one by name (`encounter.episode`, `previousRecords[].episode`, case-insensitive). Chart Review › Episodes lists them with their linked encounters; the Episode activity opens on the episode holding this visit. Charts without episodes show one episode of all visits.
+- **EHR tab specs** (Notes, ED Visits, Results & orders, Episodes, Treatments, Patient Outcomes, Patient Message, Flowsheets, Synopsis): read [docs/claude/ehr-tabs.md](docs/claude/ehr-tabs.md) **only** when working on that tab or its upload rows.
 - Fee schedule: CMS RVU files → `npm run seed:fees` → `fee*` collections; the `codes` collection is untouched.
 - **Auditor audits everything the student did** (2026-12-01): the worksheet (`utils/auditItems.js`) lists every code, None tick, abstract field, accepted claim edit and note, in workspace step order, next to the key; each row must be marked Agree or flagged with a finding before Complete (server-enforced, `AUDIT_RULES.reviewAll`). `ChartResult.submission.draft` keeps the workspace sheet at submit (older results fall back to `ChartWork.draft`). Shared EHR screens hide route / use-codes / new-query when those callbacks are not passed.
 - Student APIs **never return answer keys** (the auditor's `/audits/:studentId/:chartId` does).
 - Audits: completing one sets `ChartResult.accuracy` to the audited score (`autoAccuracy` keeps the
   automatic one); issued certificates are never revoked. An audit belongs to one submission
-  (`ChartAudit.resultAt === ChartResult.at`): a resubmission drops the audit and the chart returns to
-  the queue. `ChartResult.submission` / `checks` are saved on submit for the auditor and excluded from
+  (`ChartAudit.resultAt === ChartResult.at`). `ChartResult.submission` / `checks` are saved on submit for the auditor and excluded from
   list reads via `ChartResult.RESULT_LIST_FIELDS`.
-
-- **Treatments import** appends optional `instructions | orderRef` after approval on `TREATMENT` rows and optional `dx | orderRef` after the administering provider on `ADMIN` rows. Order references display as documented text.
-
-- **Patient Outcomes** uses `chart.episodes` and documented clinical rows. Import `OUTCOME FORM | name | date | status | episode | responses`, `OUTCOME SCORE | measure | domain | date | score | scale | milestone | episode`, `OUTCOME TASK | name | due | status | assignedTo | episode | detail`, and `OUTCOME MESSAGE | subject | date | from | to | episode | body`. Add one score row per assessment date and measure to show recovery history.
-
-- **Patient Message** reads `PATIENT MESSAGE | thread | subject | sentAt | from | to | category | body` in conversation order and `DIGITAL E/M | thread | initiatedBy | patientRelationship | period | clinician | minutes | assessment | relatedCare`. Repeat the thread identifier to group replies and associate the digital visit. Physician queries remain a separate workflow.
-
-- **Flowsheets** reads `FLOWSHEET | group | measure | recordedAt | value | unit | recordedBy | note`. Use timestamps such as `2026-03-10T08:00` and one row per reading. Groups can include Vitals, Pain, Intake and Output, Nursing, Wounds, and Screening. Existing note-derived vitals display separately by encounter.
-
-- **Synopsis** combines note vitals, `LAB` and `FLOWSHEET` readings with dated `MED`, `ADMIN`, `PROC`, and `TREATMENT` events. The optional `start | end` cells follow the order reference on `TREATMENT` rows. Compare a measure against a documented medication start and filter history by date.
+- **Audit lock, rounds, attempts — nothing is ever lost** (2026-12-07, user's flow): states and allowed actions in
+  `utils/auditState.js` (notSent → sent → inReview → audited / appealOpen / appealAnswered → paused → completed),
+  wording `STUDENT_AUDIT_STATES` / `STUDENT_AUDIT_ACTIONS` / `AUDIT_FINALIZE` in `config/auditors.js`. Submit is
+  refused (409) while with the auditor. Chart list button = **Continue on chart** (user rejected "Pause" there) +
+  **Redo** (confirm). In the chart: **Correct my coding** (`POST …/pause-audit`) → Submit reads **Continue audit**:
+  `submitWork` pushes the finished round to `ChartAudit.rounds` and sends the correction straight back (next round).
+  **Redo** (`POST …/redo`) copies result + audit to `ChartAttempt` first, then removes them. Appeals are allowed while paused too (an open appeal then blocks Continue audit). The auditor may Verify & complete a paused chart (a student who stops correcting must not block it; it clears `auditPausedAt`). Appeal reasons have no minimum length (`APPEAL_RULES.minReason` 1). Appeals repeat (no time
+  limit; answered ones move to `ChartAudit.appeals`) until the auditor's **Verify & complete**
+  (`POST /audits/:s/:c/finalize`, `finalizedAt`) → student sees "Completed", only Redo. History panel
+  `components/audit/AuditHistory.jsx` (student workspace + auditor review). Tests `test/appeal.test.js`, `test/auditFlow.test.js`.
+- **Students never see their errors before the audit** (2026-12-07, user's choice): every student read of a
+  result goes through `utils/studentResult.js` (`STUDENT_HIDDEN_RESULT_FIELDS`: checks, miss, wrong, ip, drgKey …);
+  the issues reach them only as the auditor's findings. Only charts the student sends with "Submit to Audit"
+  reach the auditor. The auditor accepts (finding withdrawn) or upholds (reply required) each appealed finding
+  and may change the score. Open appeal blocks "Update audit" and Verify & complete.
 
 ## 7. How to work with this user (saves credits and rework)
 
@@ -184,4 +193,4 @@ Styling: plain CSS (`src/styles/app.css`, `refinements.css` — large, grep it; 
 
 When a task adds a module, route, page, rule or decision that a future session would otherwise have to
 rediscover, add one line to the right section above (task map in §5, decisions in §6). Remove lines
-that become wrong. Keep it short — this file is loaded on every prompt.
+that become wrong. Long specs (more than ~3 lines) go in `docs/claude/<topic>.md` with a one-line pointer here. Keep it short — this file is loaded on every prompt.

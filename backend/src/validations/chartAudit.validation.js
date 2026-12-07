@@ -1,7 +1,7 @@
 const Joi = require('joi');
 const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
 const { CHART_ID_PATTERN } = require('../config/certificates');
-const { AUDIT_LIMITS: L, AUDIT_QUEUE_TAB_KEYS, AUDIT_VERDICT_LIST, FINDING_TYPE_KEYS } = require('../config/auditors');
+const { AUDIT_LIMITS: L, AUDIT_QUEUE_TAB_KEYS, AUDIT_VERDICT_LIST, FINDING_TYPE_KEYS, APPEAL_DECISION_KEYS, APPEAL_RULES } = require('../config/auditors');
 const { objectId } = require('./custom.validation');
 
 const page = Joi.number().integer().min(1).default(1);
@@ -53,4 +53,26 @@ const saveAudit = {
   }),
 };
 
-module.exports = { getStudents, getQueue, getAudit, saveAudit };
+// The auditor's answer to a student appeal: a decision per appealed finding, optional new score.
+const answerAppeal = {
+  params: auditParams,
+  body: Joi.object({
+    decisions: Joi.array()
+      .items(
+        Joi.object({
+          finding: Joi.number().integer().min(0).required(),
+          decision: Joi.string().valid(...APPEAL_DECISION_KEYS).required(),
+          reply: Joi.string().trim().max(APPEAL_RULES.maxReply).allow('').default(''),
+        })
+      )
+      .min(1)
+      .max(L.findings)
+      .unique('finding')
+      .required(),
+    finalAccuracy: Joi.number().integer().min(0).max(100).allow(null),
+  }),
+};
+
+const finalizeAudit = { params: auditParams };
+
+module.exports = { getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit };

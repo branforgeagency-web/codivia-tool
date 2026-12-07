@@ -313,7 +313,8 @@ export function QueryModal({ chart, standardOptions = [], templates = [], onClos
   );
 }
 
-export function SubmitModal({ draft, set, workType, errs = 0, warns = 0, onClose, onSubmit }) {
+// continueAudit: { label, confirm } when the student sends a paused chart back to the auditor.
+export function SubmitModal({ draft, set, workType, errs = 0, warns = 0, onClose, onSubmit, continueAudit }) {
   const a = useAction(onSubmit);
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const open = [errs && plural(errs, 'error'), warns && plural(warns, 'warning')]
@@ -327,7 +328,9 @@ export function SubmitModal({ draft, set, workType, errs = 0, warns = 0, onClose
   return (
     <Modal
       title={
-        set.inpatient
+        continueAudit
+          ? continueAudit.label + '?'
+          : set.inpatient
           ? 'Submit chart for audit?'
           : workType === 'review'
             ? 'Resubmit charges?'
@@ -340,11 +343,12 @@ export function SubmitModal({ draft, set, workType, errs = 0, warns = 0, onClose
             Go back
           </button>
           <button type="button" className="btn primary" disabled={a.busy} onClick={() => a.go()}>
-            {a.busy ? 'Scoring…' : 'Submit'}
+            {a.busy ? 'Scoring…' : continueAudit ? continueAudit.label : 'Submit'}
           </button>
         </>
       }
     >
+      {continueAudit && continueAudit.confirm && <p style={{ marginTop: 0 }}>{continueAudit.confirm}</p>}
       <div>
         <b>Diagnoses ({set.encounterType}):</b>{' '}
         {draft.dx

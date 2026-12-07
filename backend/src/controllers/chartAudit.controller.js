@@ -37,4 +37,28 @@ const saveAudit = async (req, res) => {
   res.status(httpStatus.OK).json(out);
 };
 
-module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit };
+const answerAppeal = async (req, res) => {
+  const { studentId, chartId } = req.params;
+  const out = await s.answerAppeal(req.user, studentId, chartId, req.body);
+  const label = await audit.labelOf('student', studentId);
+  await audit.record(req.user, 'audit.appeal', {
+    target: { type: 'student', id: studentId, label: `${chartId} · ${label}` },
+    summary: `Answered appeal — ${out.accepted} of ${out.appeal.items.length} accepted${out.after !== out.before ? `, score ${out.before}% → ${out.after}%` : ''}`,
+    details: { chart: chartId, accepted: out.accepted, appealed: out.appeal.items.length, before: out.before, after: out.after },
+  });
+  res.status(httpStatus.OK).json(out);
+};
+
+const finalizeAudit = async (req, res) => {
+  const { studentId, chartId } = req.params;
+  const out = await s.finalizeAudit(req.user, studentId, chartId);
+  const label = await audit.labelOf('student', studentId);
+  await audit.record(req.user, 'audit.finalize', {
+    target: { type: 'student', id: studentId, label: `${chartId} · ${label}` },
+    summary: 'Verified and completed audit',
+    details: { chart: chartId },
+  });
+  res.status(httpStatus.OK).json(out);
+};
+
+module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit };

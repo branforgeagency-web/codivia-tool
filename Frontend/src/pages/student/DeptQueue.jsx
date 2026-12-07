@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
@@ -9,7 +10,9 @@ import { useStudent } from '../../context/StudentContext.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import { PATHS, coderPath } from '../../routes/paths.js';
-import { MY_DEPT_CHARTS } from '../../services/endpoints.js';
+import { post } from '../../services/apiHelper.js';
+import { MY_CHART_REDO, MY_DEPT_CHARTS } from '../../services/endpoints.js';
+import { errorText } from '../../utils/apiError.js';
 import { useReference, workTypeInfo } from '../../hooks/useReference.js';
 
 // ---- Student: one department's chart queue ----
@@ -59,7 +62,16 @@ function Status({ c }) {
     return (
       <>
         <span className={'acc ' + (c.accuracy >= 90 ? 'hi' : c.accuracy >= 75 ? 'mid' : 'lo')}>{c.accuracy + '%'}</span>
-        {c.audited && <div style={muted}>✓ Audited</div>}
+        {/* Audit status (label / tone / hint from the server: config/auditors.js STUDENT_AUDIT_STATES). */}
+        {c.auditState ? (
+          <div style={{ marginTop: 4 }}>
+            <span className={'dc-badge ' + c.auditState.tone} title={c.auditState.hint}>
+              {c.auditState.label}
+            </span>
+          </div>
+        ) : (
+          c.audited && <div style={muted}>✓ Audited</div>
+        )}
         {c.transferredTo && <div style={muted}>then transferred</div>}
       </>
     );
@@ -142,7 +154,30 @@ function SettingPicker({ settings, value, onPick }) {
 const cellText = { fontSize: 12.5 };
 
 // One queue cell by column key (columns come from the server per coding setting).
-function Cell({ col, c, t, onOpen }) {
+// Submitted charts: "Continue on chart" (or "View chart" once completed) + Redo. Labels, hints and
+// whether Redo is allowed come from the server (config/auditors.js STUDENT_AUDIT_ACTIONS, utils/auditState.js).
+function AuditActions({ c, buttons, onOpen, onRedo }) {
+  const a = c.auditActions;
+  const open = a.state === 'completed' ? buttons.view : buttons.open;
+  return (
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <button className="btn btn-teal" style={{ whiteSpace: 'nowrap' }} title={open.hint} onClick={() => onOpen(c)}>
+        {open.label}
+      </button>
+      <button
+        className="btn btn-ghost"
+        style={{ whiteSpace: 'nowrap' }}
+        disabled={!a.canRedo}
+        title={a.canRedo ? buttons.redo.title : a.busyReason || ''}
+        onClick={() => onRedo(c)}
+      >
+        <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> {buttons.redo.label}
+      </button>
+    </div>
+  );
+}
+
+function Cell({ col, c, t, onOpen, buttons, onRedo }) {
   switch (col) {
     case 'mrn':
       return (
@@ -170,6 +205,7 @@ function Cell({ col, c, t, onOpen }) {
     case 'status':
       return <Status c={c} />;
     case 'action':
+      if (c.auditActions && buttons) return <AuditActions c={c} buttons={buttons} onOpen={onOpen} onRedo={onRedo} />;
       return (
         <button className={'btn ' + (c.accuracy !== null ? 'btn-ghost' : 'btn-teal')} style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c)}>
           {actionLabel(c, t)}
@@ -180,8 +216,9 @@ function Cell({ col, c, t, onOpen }) {
   }
 }
 
-export function DeptQueue({ dept, results, onBack, onOpen }) {
+export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   const [q, setQ] = useState('');
+  const [redo, setRedo] = useState(null); // the chart whose Redo is being confirmed
   const [status, setStatus] = useState('todo');
   const [type, setType] = useState('all');
   const [sort, setSort] = useState('position');
@@ -298,7 +335,7 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
                   <tr key={c.id}>
                     {columns.map((h) => (
                       <td key={h.key}>
-                        <Cell col={h.key} c={c} t={t} onOpen={onOpen} />
+                        <Cell col={h.key} c={c} t={t} onOpen={onOpen} buttons={list.data.auditButtons} onRedo={setRedo} />
                       </td>
                     ))}
                   </tr>
@@ -329,6 +366,28 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
           </div>
         )}
       </div>
+      {redo && list.data.auditButtons && (
+        <ConfirmDialog
+          title={list.data.auditButtons.redo.title}
+          subtitle={redo.id}
+          tone="warn"
+          warning={list.data.auditButtons.redo.confirm}
+          confirmLabel={list.data.auditButtons.redo.label}
+          busyLabel={list.data.auditButtons.redo.busy}
+          onConfirm={async () => {
+            try {
+              await post(MY_CHART_REDO(dept, redo.id));
+            } catch (e) {
+              throw new Error(errorText(e, 'Could not start the chart again. Please try again.'));
+            }
+          }}
+          onDone={() => {
+            onRedone && onRedone(redo.id);
+            list.reload();
+          }}
+          onClose={() => setRedo(null)}
+        />
+      )}
     </div>
   );
 }
@@ -336,8 +395,8 @@ export function DeptQueue({ dept, results, onBack, onOpen }) {
 // route: /charts/:dept — only departments allocated to the student
 export default function DeptQueuePage() {
   const { dept } = useParams();
-  const { stu, results } = useStudent();
+  const { stu, results, forgetResult } = useStudent();
   const navigate = useNavigate();
   if (!(stu.depts && stu.depts[dept] != null)) return <Navigate to={PATHS.charts} replace />;
-  return <DeptQueue dept={dept} results={results} onBack={() => navigate(PATHS.charts)} onOpen={(chart) => navigate(coderPath(dept, chart.id))} />;
+  return <DeptQueue dept={dept} results={results} onRedone={forgetResult} onBack={() => navigate(PATHS.charts)} onOpen={(chart) => navigate(coderPath(dept, chart.id))} />;
 }

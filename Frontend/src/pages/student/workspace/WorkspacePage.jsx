@@ -16,8 +16,12 @@ import { get, post, put } from '../../../services/apiHelper.js';
 import {
   FEE_RVU,
   MY_CHART,
+  MY_CHART_APPEAL,
   MY_CHART_COMMENTS,
   MY_CHART_DEFER,
+  MY_CHART_PAUSE_AUDIT,
+  MY_CHART_REDO,
+  MY_CHART_REQUEST_AUDIT,
   MY_CHART_QUERIES,
   MY_CHART_QUERY_CLOSE,
   MY_CHART_SESSION,
@@ -26,6 +30,7 @@ import {
   MY_DEPT_CHARTS,
 } from '../../../services/endpoints.js';
 import { useReference, workTypeInfo } from '../../../hooks/useReference.js';
+import { isConflict } from '../../../utils/apiError.js';
 import { DenialLeft, DenialRight } from './Denial.jsx';
 import { DocumentsPanel } from './Documents.jsx';
 import { fetchNotes } from './Encoder.jsx';
@@ -55,7 +60,8 @@ import {
   usesSteps,
 } from './model.js';
 import { ResultView } from './Result.jsx';
-import { AuditFeedback } from './AuditFeedback.jsx';
+import { AuditStatusBar } from './AuditStatusBar.jsx';
+import { AuditPanel } from './AuditPanel.jsx';
 import { GrouperPanel, WorkingDrg } from './Grouper.jsx';
 import { CodeSummary } from './CodeSummary.jsx';
 import { Suggestions } from './Suggestions.jsx';
@@ -167,7 +173,7 @@ export default function WorkspacePage() {
   const { dept, chartId } = useParams();
   const navigate = useNavigate();
   const { logout, retryCodeDB } = useSession();
-  const { session, stu, codeDB, dbStatus, submitChart } = useStudent();
+  const { session, stu, codeDB, dbStatus, submitChart, forgetResult } = useStudent();
   const userId = session && session.user ? session.user.uid : ''; // device copies are kept per user
   const { ref: lists, error: refError, retry: retryRef } = useReference(); // option lists from the database
   const [loadError, setLoadError] = useState(''); // chart could not be loaded (not a 404)
@@ -477,6 +483,18 @@ export default function WorkspacePage() {
     if (grpDrg && !grp.busy && draft && draft.drg !== grpDrg) change((d) => (d.drg = grpDrg));
   }, [grpDrg, grp.busy, change]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Audit review side panel: opens by itself once for each new audit, then only from its button.
+  const [auditOpen, setAuditOpen] = useState(false);
+  const auditAt = (chart && chart.result && chart.result.audit && chart.result.audit.at) || null;
+  useEffect(() => {
+    if (!auditAt) return;
+    const key = 'cv.auditSeen.' + chartId;
+    if (localStorage.getItem(key) === String(auditAt)) return;
+    localStorage.setItem(key, String(auditAt));
+    setAuditOpen(true);
+  }, [auditAt, chartId]);
+  const closeAudit = useCallback(() => setAuditOpen(false), []);
+
   if (!(stu.depts && stu.depts[dept] != null) || missing)
     return <Navigate to={deptQueuePath(dept)} replace />;
   if (loadError || refError)
@@ -516,7 +534,14 @@ export default function WorkspacePage() {
   const errs = edits.filter((e) => e.sev === 'err').length;
   const openWarns = edits.filter((e) => e.sev === 'warn' && !draft.acks.includes(e.key)).length;
   // Students may submit with open errors or warnings (they cost marks); only a pending physician query blocks.
-  const ready = !pending;
+  // A submitted chart is locked while it is with the auditor (server rules: utils/auditState.js).
+  const auditCan = (chart.auditFlow && chart.auditFlow.can) || null;
+  const auditLock = auditCan && !auditCan.canSubmit ? auditCan.lockReason : null;
+  const continuing = Boolean(auditCan && auditCan.continueAudit);
+  const auditHist = (chart.auditFlow && chart.auditFlow.history) || {};
+  const auditFindings = (chart.result && chart.result.audit && (chart.result.audit.findings || []).length) || 0;
+  const hasAuditReview = Boolean(chart.auditFlow && ((chart.result && chart.result.audit) || (auditHist.rounds || []).length || (auditHist.attempts || []).length));
+  const ready = !pending && !auditLock;
   const original = chart.original
     ? {
         dx: chart.original.dx || [],
@@ -918,8 +943,59 @@ export default function WorkspacePage() {
     }
     await sync.discardLocal(); // submitted: the device copy is no longer needed
     setResult({ ...res, time: elapsed() });
+    // The new submission replaces the old score and its audit; it is not sent to audit yet.
+    setChart((c) => ({ ...c, result: { ...(res.saved || res.result) } }));
+    refreshResult(); // new audit state: not sent, or straight back to the auditor after Continue audit
     setWork((w) => ({ ...(w || {}), status: 'done' }));
     setModal(null);
+  };
+  // Score screen / header: put this submission in the auditor's queue.
+  // The server answers a repeat request with the time it was first sent, so a double send is harmless.
+  const requestAudit = async () => {
+    const r = await post(MY_CHART_REQUEST_AUDIT(dept, chart.id));
+    const at = (r && r.auditRequestedAt) || new Date().toISOString();
+    const mark = (x) => ({ ...x, auditRequestedAt: at });
+    setChart((c) => ({ ...c, result: mark(c.result || {}) }));
+    setResult((x) => x && { ...x, result: mark(x.result) });
+    toast(chart.auditFlow?.actions?.audit?.sent || 'Sent to auditor');
+    await refreshResult(); // new state + buttons
+  };
+  // "Correct my coding": take the chart back from the audit; Submit becomes "Continue audit".
+  const pauseAudit = async () => {
+    try {
+      await post(MY_CHART_PAUSE_AUDIT(dept, chart.id));
+    } finally {
+      await refreshResult(); // also after a 409: show what the server has now
+    }
+    toast(chart.auditFlow?.buttons?.pause?.done || 'You can now correct your coding');
+  };
+  // Redo: new attempt from a blank sheet (the old one is kept in the history); reload the chart.
+  const redoChart = async () => {
+    const r = await post(MY_CHART_REDO(dept, chart.id));
+    forgetResult(chart.id);
+    toast((r && r.done) || chart.auditFlow?.buttons?.redo?.done || 'New attempt started');
+    setLoadAttempt((n) => n + 1);
+  };
+  // Reload the score / audit from the server when this screen is out of date (409).
+  const refreshResult = async () => {
+    try {
+      const fresh = await get(MY_CHART(dept, chart.id));
+      setChart((c) => ({ ...c, result: fresh.result, auditFlow: fresh.auditFlow || c.auditFlow }));
+    } catch {
+      /* keep what is on screen; the error message already tells the student to try again */
+    }
+  };
+  // Appeal audit findings: [{ finding (index), reason }].
+  const sendAppeal = async (items) => {
+    try {
+      const r = await post(MY_CHART_APPEAL(dept, chart.id), { items });
+      setChart((c) => ({ ...c, result: { ...c.result, audit: { ...c.result.audit, appeal: r.appeal, appeals: r.appeals || c.result.audit.appeals } } }));
+      toast(chart.auditFlow?.appeal?.text?.sent || 'Appeal sent');
+      refreshResult(); // state badge + buttons (appeal pending)
+    } catch (e) {
+      if (isConflict(e)) await refreshResult(); // already appealed elsewhere, resubmitted, window closed …
+      throw e;
+    }
   };
   const nextChart = async () => {
     try {
@@ -1210,7 +1286,9 @@ export default function WorkspacePage() {
     if (t) setTab(codingTabs.some(([k]) => k === editTab(t)) ? editTab(t) : codingTabs[0][0]);
   };
   const showSide = sideOpen && !result && !NO_SIDEBAR.includes(activity);
-  const submitLabel = set.inpatient
+  const submitLabel = continuing
+    ? chart.auditFlow.buttons.continueAudit.label
+    : set.inpatient
     ? 'Submit for audit'
     : chart.workType === 'review'
       ? 'Resubmit charges'
@@ -1243,6 +1321,9 @@ export default function WorkspacePage() {
         <div className="chip score">
           {chart.result.audit ? 'Audited score' : 'Last score'} {chart.result.accuracy}%
         </div>
+      )}
+      {chart.result && !result && chart.auditFlow && chart.auditFlow.state && (
+        <div className="chip score">{chart.auditFlow.state.label}</div>
       )}
       {pending && <div className="chip pend">On hold — query pending</div>}
     </>
@@ -1445,6 +1526,8 @@ export default function WorkspacePage() {
               ? 'Charges resubmitted'
               : 'Chart scored'
       }
+      flow={chart.auditFlow}
+      onRequestAudit={requestAudit}
       onReview={() => setResult(null)}
       onBack={() => navigate(deptQueuePath(dept))}
       onNext={nextChart}
@@ -1663,8 +1746,18 @@ export default function WorkspacePage() {
               onDiscard={discardLocalCopy}
             />
           )}
-          {chart.result && chart.result.audit && !result && (
-            <AuditFeedback audit={chart.result.audit} />
+          {chart.result && !result && (
+            <AuditStatusBar
+              flow={chart.auditFlow}
+              onRequestAudit={requestAudit}
+              onPause={pauseAudit}
+              onRedo={redoChart}
+              toast={toast}
+              panel={hasAuditReview ? { open: auditOpen, onToggle: () => setAuditOpen((o) => !o), count: auditFindings } : null}
+            />
+          )}
+          {!result && hasAuditReview && (
+            <AuditPanel open={auditOpen} onClose={closeAudit} audit={chart.result && chart.result.audit} flow={chart.auditFlow} onAppeal={sendAppeal} />
           )}
           {dbStatus === 'error' && (
             <div className="cv-banner degraded" style={{ position: 'static' }} role="alert">
@@ -1779,7 +1872,7 @@ export default function WorkspacePage() {
               type="button"
               className="ehr-sign"
               disabled={!ready}
-              title={ready ? '' : 'Wait for the answer to your physician query first'}
+              title={ready ? '' : auditLock || 'Wait for the answer to your physician query first'}
               onClick={() => setModal('submit')}
             >
               <i className="bi bi-check-lg" /> {submitLabel}
@@ -1843,6 +1936,7 @@ export default function WorkspacePage() {
             warns={openWarns}
             onClose={() => setModal(null)}
             onSubmit={doSubmit}
+            continueAudit={continuing ? chart.auditFlow.buttons.continueAudit : null}
           />
         )}
       </SectionBoundary>

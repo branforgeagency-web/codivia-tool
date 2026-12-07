@@ -1,7 +1,11 @@
-const { Allocation, Certificate, Chart, ChartResult, ChartWork, Department } = require('../models');
+const { Allocation, Certificate, Chart, ChartAudit, ChartResult, ChartWork, Department } = require('../models');
 const { CERT_THRESHOLD } = require('../config/certificates');
+const { STUDENT_AUDIT_ACTIONS } = require('../config/auditors');
 const { QUEUE_TABS, WORK_STATUS, WORK_TYPES, WORK_TYPE_LIST } = require('../config/workQueue');
 const chartWorkService = require('./chartWork.service');
+const studentAuditService = require('./studentAudit.service');
+const { studentAuditState, studentAuditActions } = studentAuditService;
+const { toStudentResult } = require('../utils/studentResult');
 const { allocationScope, countLevels, poolOf } = require('./allocation.service');
 const { ALL_LEVELS } = require('../config/allocations');
 const ApiError = require('../utils/ApiError');
@@ -209,12 +213,14 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
   const { department, pool, scope, range } = await findMyRange(student, deptKey);
   const inRange = scope.match;
 
-  const [allCharts, results, works] = await Promise.all([
+  const [allCharts, results, works, audits] = await Promise.all([
     Chart.find(inRange).select('_id workType encounterType billingType').lean(),
-    ChartResult.find({ student: student._id, dept: deptKey }).select('chart accuracy at audit.verdict ip.drg').lean(),
+    ChartResult.find({ student: student._id, dept: deptKey }).select('chart accuracy at audit.verdict audit.appeal.status audit.finalizedAt auditRequestedAt auditPausedAt ip.drg').lean(),
     ChartWork.find({ student: student._id, dept: deptKey }).select('chart status defer transfer updatedAt queries.answer queries.answeredAt').lean(),
+    ChartAudit.find({ student: student._id, dept: deptKey }).select('chart status resultAt finalizedAt').lean(), // "Audit in progress"
   ]);
   const scoreOf = new Map(results.map((r) => [r.chart, r]));
+  const auditOf = new Map(audits.map((a) => [a.chart, a]));
   const workOf = new Map(works.map((w) => [w.chart, w]));
   const settingCounts = Object.fromEntries(CODING_SETTING_LIST.map((k) => [k, 0]));
   const settingById = new Map(allCharts.map((c) => [c._id, settingOf(c, department.elements)]));
@@ -276,6 +282,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
       tiles: SETTING_INFO[setting].tiles.map((t) => tileOf(t, stats)),
     },
     filters: QUEUE_TABS.map((f) => ({ ...f, count: byTab[f.key].length })),
+    auditButtons: STUDENT_AUDIT_ACTIONS, // labels / confirm wording for Open, Pause, Redo
     types: typeCounts.filter((t) => t.count > 0 || t.key === WORK_TYPES.CODE),
     results: rows.map((c) => {
       const work = workOf.get(c._id);
@@ -293,6 +300,8 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
         tab: tabOf(work, !!score),
         accuracy: score ? score.accuracy : null,
         audited: Boolean(score && score.audit), // an auditor reviewed this submission
+        auditState: studentAuditState(score, auditOf.get(c._id)), // { key, label, tone, hint } or null (not submitted)
+        auditActions: score ? studentAuditActions(score, auditOf.get(c._id)) : null, // { state, canSubmit, continueAudit, canPause, canRedo, canAppeal, lockReason, busyReason }
         inProgress: !!work && work.status === WORK_STATUS.IN_PROGRESS && !score,
         queryPending: !score && chartWorkService.hasPendingQuery(work),
         deferReason: work && work.status === WORK_STATUS.DEFERRED ? (work.defer || {}).reason || '' : '',
@@ -339,7 +348,7 @@ const getMyChart = async (student, deptKey, chartId) => {
     .select('-answerKey -keyMeta -cdiResponse -createdAt -updatedAt -__v')
     .lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
-  const [work, result, queue, modeOf] = await Promise.all([
+  const [work, result, queue, modeOf, auditFlow] = await Promise.all([
     ChartWork.findOne({ student: student._id, chart: chartId }).lean(),
     ChartResult.findOne({ student: student._id, chart: chartId }).select('-_id -student').lean(),
     // Charts seeded before work types existed have no workType: they are "code".
@@ -351,6 +360,7 @@ const getMyChart = async (student, deptKey, chartId) => {
       .sort({ position: 1 })
       .lean(),
     Chart.findById(chartId).select('keyMeta.ip.mode').lean(), // only the mode, never the key
+    studentAuditService.auditFlowOf(student, chart.dept, chart._id), // score screen buttons, appeal wording, audit state + history
   ]);
   const { _id, source, ...rest } = chart;
   const usedRemits = new Set(((chart.original && chart.original.lines) || []).map((l) => l.remit).filter(Boolean));
@@ -373,7 +383,8 @@ const getMyChart = async (student, deptKey, chartId) => {
     isInpatient: profile.facilityIP,
     position: { index: queue.findIndex((c) => c._id === _id) + 1, of: queue.length },
     work: chartWorkService.toClientWork(work),
-    result: result || null,
+    result: toStudentResult(result) || null, // the score only: issues come from the audit
+    auditFlow,
     // Option lists (defer reasons, remit descriptions …) come from GET /reference/work-queue.
     remits: [...usedRemits],
     // Offline-safe saving: timing and wording for the workspace (config/drafts.js).

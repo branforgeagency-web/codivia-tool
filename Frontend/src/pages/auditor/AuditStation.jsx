@@ -90,7 +90,7 @@ export default function AuditStation() {
       )}
       <StatTiles>
         <StatTile lead icon={ICON.inbox} label="To audit" value={s.pending + s.draft} caption={s.priority + ' priority' + (s.priorityBelow != null ? ' (below ' + s.priorityBelow + '%)' : '')} />
-        <StatTile icon={ICON.check} label="Audited" value={s.completed} caption="completed audits" />
+        <StatTile icon={ICON.check} label="Audited" value={s.completed} caption={s.appeals ? `${s.appeals} appeal${s.appeals === 1 ? '' : 's'} to answer` : 'completed audits'} />
         <StatTile icon={ICON.users} label="Students" value={s.students} caption={'in ' + s.departments + ' department' + (s.departments === 1 ? '' : 's')} />
         <StatTile icon={ICON.scale} label="Agreement" value={s.agreementRate == null ? '—' : s.agreementRate + '%'} caption="audits agreeing with the auto-score" />
       </StatTiles>

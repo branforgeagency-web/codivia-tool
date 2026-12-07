@@ -118,7 +118,9 @@
 .au-pill.warn { background: #fff3dd; color: #8a5a00; }
 .au-pill.bad { background: #fdecea; color: var(--acc-lo); }
 .au-pill.info { background: #eef3ff; color: #24407f; }
-.au-acts { white-space: nowrap; }
+/* Agree / Flag stacked so the Audit column stays narrow and never falls outside the card. */
+.au-acts { width: 1%; white-space: nowrap; }
+.au-acts .au-act { display: flex; width: 100%; justify-content: center; margin: 0 0 4px; }
 .au-act { display: inline-flex; align-items: center; gap: 3px; margin: 0 4px 4px 0; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 11.5px; font-weight: 650; cursor: pointer; }
 .au-act.on { border-color: var(--acc-hi); background: #e8f6ee; color: var(--acc-hi); }
 .au-act.flag:hover { border-color: var(--acc-lo); color: var(--acc-lo); }
@@ -146,7 +148,14 @@
 .au-doc-body mark { background: #ffe58a; }
 .au-cmp { margin-bottom: 14px; }
 .au-cmp h4 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.au-cmp table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.au-cmp table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 12.5px; }
+/* Columns keep a readable width (narrow screens scroll sideways); long code descriptions show 3 lines, full text on hover. */
+.au-cmp th:nth-child(1), .au-cmp th:nth-child(2) { width: 30%; min-width: 130px; }
+.au-cmp th:nth-child(3) { min-width: 80px; }
+.au-cmp th:nth-child(4) { min-width: 130px; }
+.au-cmp td small.au-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.au-cmp-scroll { overflow-x: auto; } /* long codes / descriptions: scroll sideways instead of hiding the Audit column */
+.au-cmp td { overflow-wrap: break-word; }
 .au-cmp th { text-align: left; font-size: 11px; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .au-cmp td { padding: 6px; vertical-align: top; border-bottom: 1px solid var(--line); }
 .au-cmp td small { display: block; color: var(--muted); }
@@ -208,3 +217,60 @@
 .au-mini .au-mini-pager { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .au-mini ul.is-loading { opacity: 0.55; }
 .au-mini header a { white-space: nowrap; }
+
+/* Student appeal of audit findings (workspace AuditFeedback) and the auditor's answer (AuditReview AppealPanel). */
+.au-fb-list li.withdrawn > .dc-badge, .au-fb-list li.withdrawn > b { text-decoration: line-through; opacity: .6; }
+.au-fb-list li > input[type='checkbox'] { margin-right: 6px; vertical-align: middle; }
+.au-fb-reason { display: block; width: 100%; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; resize: vertical; box-sizing: border-box; }
+.au-fb-appeal { margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 6px 6px 0; font-size: 13px; }
+.au-fb-appeal small, .au-appeal-reason small { font-weight: 600; color: var(--muted); margin-right: 4px; }
+.au-fb-actions { display: flex; gap: 8px; margin: 8px 0; }
+.au-appeal h3 { display: flex; align-items: center; gap: 8px; }
+.au-appeal-item { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.au-appeal-item p { margin: 0; }
+.au-appeal-item textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; resize: vertical; box-sizing: border-box; }
+.au-appeal-reason { padding: 6px 10px; background: var(--bg); border-radius: 6px; font-size: 13px; }
+.au-appeal .au-score-in { margin: 10px 0 0; }
+.au-fb-head span.dc-badge { flex: 0 0 auto; }
+
+/* Audit history (components/audit/AuditHistory.jsx): earlier rounds and attempts. */
+.ah { margin: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.ah-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 14px; border: 0; background: none; cursor: pointer; text-align: left; font-size: 13px; }
+.ah-head .bi-chevron-up, .ah-head .bi-chevron-down { margin-left: auto; }
+.ah-count { padding: 0 7px; border-radius: 9px; background: var(--bg); font-size: 11.5px; font-weight: 700; }
+.ah-body { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.ah-attempt { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.ah-attempt-h, .ah-round-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.ah-attempt-h span, .ah-round-h span { color: var(--muted); font-size: 12px; }
+.ah-round { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; }
+.ah-feedback { margin: 4px 0; white-space: pre-wrap; }
+.ah-findings { margin: 4px 0; padding-left: 18px; }
+.ah-findings li { margin-bottom: 3px; }
+.ah-none { margin: 4px 0; font-size: 12px; }
+.ah-appeal { margin-top: 6px; padding: 6px 8px; background: var(--bg); border-radius: 8px; }
+.ah-appeal > small { display: block; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.ah-msg { padding: 4px 0; border-top: 1px dashed var(--line); }
+.ah-msg:first-of-type { border-top: 0; }
+.au-side .ah, .au-appeal + .ah { margin: 0; }
+
+/* Workspace audit status bar (workspace/AuditStatusBar.jsx). */
+.asb { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 16px 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 13px; }
+.asb-text { flex: 1; min-width: 220px; color: var(--muted); }
+.asb-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.cvx-msg.warn { background: #fff6e5; color: #8a5300; } /* auditor review: "Student correcting" */
+.cvx-msg .dc-badge { margin-right: 6px; }
+
+/* Student audit review side panel (workspace/AuditPanel.jsx): slides in from the right, no backdrop. */
+.asb-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--danger, #c0392b); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+.aud-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 90; display: flex; flex-direction: column; width: min(460px, 94vw); background: var(--bg, #fff); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(20, 16, 12, 0.18); animation: aud-panel-in 0.18s ease-out; }
+@keyframes aud-panel-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.aud-panel-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: #fff; }
+.aud-panel-head > i { font-size: 18px; color: var(--accent, var(--navy)); }
+.aud-panel-head > div { flex: 1; display: flex; flex-direction: column; }
+.aud-panel-head small { color: var(--muted); font-size: 12px; }
+.aud-panel-x { border: 0; background: none; padding: 6px 8px; border-radius: 8px; cursor: pointer; color: var(--muted); }
+.aud-panel-x:hover { background: var(--line); color: var(--ink); }
+.aud-panel-body { flex: 1; overflow-y: auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 12px; }
+.aud-panel-body .au-fb { margin: 0; }
+.aud-panel-state { margin: 0; font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .aud-panel { animation: none; } }

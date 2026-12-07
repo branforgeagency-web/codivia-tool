@@ -25,7 +25,13 @@ const chartResultSchema = new mongoose.Schema(
     // Set when an auditor completes an audit of THIS submission (a new submission replaces the row).
     // `accuracy` then holds the audited score and autoAccuracy the automatic one.
     autoAccuracy: { type: Number, min: 0, max: 100, default: undefined },
-    audit: { type: Mixed, default: undefined }, // { verdict, finalAccuracy, autoAccuracy, findings, feedback, auditorName, at }
+    audit: { type: Mixed, default: undefined }, // { verdict, finalAccuracy, autoAccuracy, findings, feedback, auditorName, at, appeal, appeals, finalizedAt }
+    auditPausedAt: { type: Date, default: undefined }, // "Correct my coding": taken back from the audit
+    round: { type: Number, default: undefined }, // audit round of this submission (1, 2 … after Continue audit)
+    attempt: { type: Number, default: undefined }, // attempt number (2, 3 … after Redo)
+    // When the student pressed "Submit to Audit" on THIS submission. New submissions store null; rows
+    // from before this flag existed have no field and stay in the auditor's queue.
+    auditRequestedAt: { type: Date, default: undefined },
   },
   { versionKey: false }
 );

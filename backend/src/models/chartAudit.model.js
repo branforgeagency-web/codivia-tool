@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
-const { AUDIT_STATUS, AUDIT_VERDICT_LIST, FINDING_TYPE_KEYS } = require('../config/auditors');
+const { AUDIT_STATUS, AUDIT_VERDICT_LIST, FINDING_TYPE_KEYS, APPEAL_STATUS, APPEAL_DECISION_KEYS } = require('../config/auditors');
 const { toJSON } = require('./plugins');
 
-const { ObjectId } = mongoose.Schema.Types;
+const { ObjectId, Mixed } = mongoose.Schema.Types;
 
 const findingSchema = new mongoose.Schema(
   {
@@ -10,6 +10,31 @@ const findingSchema = new mongoose.Schema(
     type: { type: String, enum: FINDING_TYPE_KEYS, required: true },
     comment: { type: String, default: '' },
     item: { type: String, default: '' }, // the worksheet row it is about (utils/auditItems.js key)
+  },
+  { _id: false }
+);
+
+// The student's appeal of one finding (`finding` = its index in findings) and the auditor's answer.
+const appealItemSchema = new mongoose.Schema(
+  {
+    finding: { type: Number, required: true, min: 0 },
+    code: { type: String, default: '' },
+    type: { type: String, default: '' },
+    reason: { type: String, required: true },
+    decision: { type: String, enum: APPEAL_DECISION_KEYS, default: undefined },
+    reply: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
+const appealSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: Object.values(APPEAL_STATUS), required: true },
+    at: { type: Date, required: true },
+    items: { type: [appealItemSchema], default: [] },
+    answeredAt: { type: Date, default: null },
+    accuracyBefore: { type: Number, default: undefined },
+    accuracyAfter: { type: Number, default: undefined },
   },
   { _id: false }
 );
@@ -32,6 +57,13 @@ const chartAuditSchema = new mongoose.Schema(
     reviewed: { type: [String], default: [] }, // worksheet rows the auditor marked Agree
     feedback: { type: String, default: '' },
     completedAt: { type: Date, default: null },
+    appeal: { type: appealSchema, default: undefined }, // the latest appeal (open or answered)
+    appeals: { type: [appealSchema], default: [] }, // earlier answered appeals of this round, oldest first
+    // Earlier audit rounds of this attempt: kept when the student corrects the chart and continues the
+    // audit ({ round, resultAt, autoAccuracy, finalAccuracy, verdict, findings, feedback, appeal, appeals,
+    // completedAt, auditorName }). Never removed; Redo moves the whole audit to ChartAttempt.
+    rounds: { type: [Mixed], default: [] },
+    finalizedAt: { type: Date, default: null }, // "Verify & complete": the student can only Redo after this
   },
   { timestamps: true }
 );

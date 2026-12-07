@@ -32,6 +32,8 @@ const AUDIT_QUEUE_TABS = Object.freeze([
   { key: 'pending', label: 'To audit' },
   { key: 'draft', label: 'In progress' },
   { key: 'completed', label: 'Audited' },
+  { key: 'appeals', label: 'Appeals' }, // completed audits with a student appeal waiting for an answer
+  { key: 'finalized', label: 'Completed' }, // verified & completed by the auditor
   { key: 'all', label: 'All' },
 ]);
 const AUDIT_QUEUE_TAB_KEYS = Object.freeze(AUDIT_QUEUE_TABS.map((t) => t.key));
@@ -141,7 +143,149 @@ const AUDIT_LIMITS_CFG = Object.freeze({
   assignStudents: 2000,
 });
 
+// ---- Student side: Submit to Audit, and appeals of audit findings ----
+
+// After submitting, the student sees the score only: the checks, missed / wrong codes and the key's
+// MS-DRG are left out of every student read. The student learns the issues from the audit findings.
+const STUDENT_HIDDEN_RESULT_FIELDS = Object.freeze(['submission', 'checks', 'miss', 'missed', 'wrong', 'ip', 'drgOk', 'drgKey']);
+
+// Score screen actions and wording (sent with the chart as `auditFlow`).
+const RESULT_ACTIONS = Object.freeze({
+  note: 'Your coding has been scored. Send it to your auditor: the issues they find appear on this chart once the audit is done.',
+  ai: { label: 'Validate using AI', hint: 'Coming soon', enabled: false },
+  audit: {
+    label: 'Submit to Audit',
+    sent: 'Sent to auditor',
+    sentHint: 'Your auditor will review this chart. Open it again later to see the findings.',
+    noAuditor: 'No auditor is assigned to you for this department yet. Ask your admin.',
+    already: 'This submission has already been sent to your auditor.',
+  },
+});
+
+// A student may appeal (rebut) the findings of a completed audit once, within windowDays of it.
+// The auditor accepts (finding withdrawn) or upholds each appealed finding and may change the score.
+const APPEAL_STATUS = Object.freeze({ OPEN: 'open', ANSWERED: 'answered' });
+const APPEAL_STATUS_LIST = Object.freeze([
+  { key: APPEAL_STATUS.OPEN, label: 'Appeal pending', tone: 'warn' },
+  { key: APPEAL_STATUS.ANSWERED, label: 'Appeal answered', tone: 'ok' },
+]);
+
+// Where a submitted chart stands in the audit, shown to the student in their chart list and on the
+// chart (badge tones: .dc-badge ok / warn / info / muted). Worked out by studentAuditState in
+// studentAudit.service.js.
+const STUDENT_AUDIT_STATES = Object.freeze({
+  notSent: { label: 'Not sent to audit', tone: 'warn', hint: 'Open the chart and press Submit to Audit' },
+  sent: { label: 'Waiting for audit', tone: 'muted', hint: 'Sent to your auditor' },
+  inReview: { label: 'Audit in progress', tone: 'info', hint: 'Your auditor is reviewing it' },
+  audited: { label: 'Audited', tone: 'ok', hint: 'Open the chart to see the findings, appeal or correct your coding' },
+  appealOpen: { label: 'Appeal pending', tone: 'warn', hint: 'Waiting for your auditor’s answer' },
+  appealAnswered: { label: 'Appeal answered', tone: 'ok', hint: 'Open the chart to see the answer' },
+  paused: { label: 'Correcting', tone: 'warn', hint: 'You are correcting your coding: press Continue audit when done' },
+  completed: { label: 'Completed', tone: 'ok', hint: 'Verified by your auditor' },
+});
+
+// What the student may do on a submitted chart, by audit state (studentAuditActions). A chart is
+// locked (no Submit) while it is with the auditor; "Correct my coding" (pause) reopens it and the
+// Submit button becomes "Continue audit"; Redo starts a new attempt and keeps the old one in history.
+// Redo / pause are refused while the auditor is reviewing it or an appeal waits for an answer.
+const STUDENT_AUDIT_ACTIONS = Object.freeze({
+  open: { label: 'Continue on chart', hint: 'Open the chart: see the audit, appeal or correct your coding' },
+  view: { label: 'View chart', hint: 'Open the completed chart' },
+  pause: {
+    label: 'Correct my coding',
+    hint: 'Take the chart back from the audit to fix it. Your auditor sees it as “Student correcting”.',
+    confirm: 'Take this chart back from the audit to correct it? When you are done, press Continue audit to send it back.',
+    done: 'You can now correct your coding. Press Continue audit when you are done.',
+  },
+  continueAudit: {
+    label: 'Continue audit',
+    confirm: 'Your corrected coding is scored again and goes back to your auditor. The earlier audit round stays in the history.',
+  },
+  redo: {
+    label: 'Redo',
+    title: 'Redo this chart?',
+    confirm: 'You start this chart again from a blank coding sheet. Your current score, the audit, the appeal conversation and your coding are kept in the chart history, and the score is removed from your averages until you submit again.',
+    busy: 'Starting again…',
+    done: 'New attempt started. Your earlier attempt is in the history.',
+  },
+  panel: { label: 'Audit review', title: 'Audit review', close: 'Close audit review', hint: 'Findings, appeals and history' },
+  history: { label: 'History', attempt: 'Attempt', round: 'Audit round', empty: 'No earlier attempts or rounds.' },
+  locked: {
+    sent: 'This chart is with your auditor. You can submit again after the audit, using Correct my coding.',
+    inReview: 'Your auditor is reviewing this chart. Wait for the audit to finish.',
+    audited: 'This chart has been audited. Use Correct my coding to fix it, or Redo to start again.',
+    appealOpen: 'Your appeal is waiting for your auditor. Wait for the answer.',
+    completed: 'Your auditor completed this chart. Use Redo to start a new attempt.',
+  },
+  busy: {
+    inReview: 'Not possible while your auditor is reviewing this chart.',
+    appealOpen: 'Not possible while your appeal waits for an answer.',
+    completed: 'This chart is completed. Use Redo to start a new attempt.',
+    notAudited: 'Nothing to correct yet: the chart is not with the auditor.',
+  },
+});
+
+// Auditor: close the chart once the audit and every appeal are done. The student then sees
+// "Completed" and can only Redo.
+const AUDIT_FINALIZE = Object.freeze({
+  label: 'Verify & complete',
+  confirm: 'Mark this chart as verified and completed? The student can no longer appeal or correct this attempt.',
+  done: 'Chart verified and completed.',
+  notReady: 'Complete the audit first.',
+  appealOpen: 'Answer the student’s appeal first.',
+  paused: 'The student is correcting this chart. Wait for them to continue the audit.',
+  pausedNote: 'The student is correcting this chart. Wait for Continue audit, or verify & complete it now (their unsent corrections are then not audited).',
+  already: 'This chart is already completed.',
+  completedBadge: 'Verified',
+  pausedBadge: 'Student correcting',
+});
+const APPEAL_DECISIONS = Object.freeze([
+  { key: 'accepted', label: 'Accept — finding withdrawn', short: 'Accepted', tone: 'ok' },
+  { key: 'upheld', label: 'Uphold — finding stands', short: 'Upheld', tone: 'danger', replyRequired: true },
+]);
+const APPEAL_DECISION_KEYS = Object.freeze(APPEAL_DECISIONS.map((d) => d.key));
+// windowDays null = no time limit: the conversation stays open until the auditor completes the chart.
+const APPEAL_RULES = Object.freeze({ windowDays: null, minReason: 1, maxReason: 1000, maxReply: 1000 });
+const APPEAL_TEXT = Object.freeze({
+  button: 'Appeal',
+  cancel: 'Cancel',
+  title: 'Appeal audit findings',
+  hint: 'Tick the findings you disagree with and explain why your code is correct: quote the documentation or the coding guideline. Your auditor accepts or upholds each one.',
+  reason: 'Why is your code correct?',
+  send: 'Send appeal',
+  sent: 'Appeal sent to your auditor',
+  pending: 'Appeal sent — waiting for your auditor',
+  answered: 'Your auditor answered your appeal',
+  closed: 'The appeal window has closed ({days} days after the audit).',
+  used: 'Your appeal is still waiting for your auditor’s answer.',
+  again: 'Reply again',
+  earlier: 'Earlier appeals',
+  finalized: 'This chart is completed: appeals are closed.',
+  none: 'Tick at least one finding to appeal.',
+  short: 'Write at least {n} characters for each appealed finding.',
+  yourReason: 'Your appeal',
+  reply: 'Auditor reply',
+  scoreChanged: 'Score after appeal',
+  // auditor side
+  auditorTitle: 'Student appeal',
+  auditorHint: 'Accept or uphold each appealed finding. Accepting withdraws the finding; change the score if it should move.',
+  answer: 'Send answer',
+  answerFirst: 'Answer the student’s appeal before updating this audit.',
+  replyRequired: 'Write a reply for each upheld finding.',
+});
+
 module.exports = {
+  STUDENT_HIDDEN_RESULT_FIELDS,
+  RESULT_ACTIONS,
+  APPEAL_STATUS,
+  APPEAL_STATUS_LIST,
+  STUDENT_AUDIT_STATES,
+  STUDENT_AUDIT_ACTIONS,
+  AUDIT_FINALIZE,
+  APPEAL_DECISIONS,
+  APPEAL_DECISION_KEYS,
+  APPEAL_RULES,
+  APPEAL_TEXT,
   AUDIT_STATUS,
   AUDIT_VERDICTS,
   AUDIT_VERDICT_LIST,

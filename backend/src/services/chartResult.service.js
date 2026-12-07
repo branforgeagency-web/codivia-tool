@@ -2,18 +2,25 @@ const { ChartResult, Certificate } = require('../models');
 const { MANAGER_ROLES } = require('../config/roles');
 const { CERT_THRESHOLD } = require('../config/certificates');
 const chartWorkService = require('./chartWork.service');
+const { toStudentResult } = require('../utils/studentResult');
 
 // Students read their own progress; managers may pass ?student= to read anyone's.
 const targetStudent = (student, actor) => (student && MANAGER_ROLES.includes(actor.role) ? student : actor._id);
 
 // The score is always worked out on the server from the chart's answer key; the client only sends
 // its work (diagnoses, charge lines, procedures, DRG, abstract, denial decision).
-const submitChart = (chartId, submission, student) => chartWorkService.submitWork(student, chartId, submission);
+// The student gets the score only (no checks / missed codes): the auditor's findings show the issues.
+const submitChart = async (chartId, submission, student) => {
+  const { result, saved, certificate, auditRequestedAt, continued } = await chartWorkService.submitWork(student, chartId, submission);
+  // continued: "Continue audit" — the corrected chart went straight back to the auditor.
+  return { result: { ...toStudentResult(result), auditRequestedAt }, saved: { ...toStudentResult(saved), auditRequestedAt }, certificate, continued };
+};
 
 // { chartId: savedResult }, the same map the frontend keeps as `results`.
 const getResults = async ({ student }, actor) => {
   const rows = await ChartResult.find({ student: targetStudent(student, actor) }).select(ChartResult.RESULT_LIST_FIELDS).lean();
-  return { results: Object.fromEntries(rows.map(({ chart, ...saved }) => [chart, saved])) };
+  const view = MANAGER_ROLES.includes(actor.role) ? (r) => r : toStudentResult;
+  return { results: Object.fromEntries(rows.map(({ chart, ...saved }) => [chart, view(saved)])) };
 };
 
 // Per-department progress, the same numbers the frontend's `stats` holds.

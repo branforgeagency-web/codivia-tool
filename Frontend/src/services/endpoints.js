@@ -37,6 +37,10 @@ export const MY_CHART_DEFER = (deptKey, chartId) => `${MY_CHART(deptKey, chartId
 export const MY_CHART_TRANSFER = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/transfer`;
 export const MY_CHART_QUERIES = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/queries`;
 export const MY_CHART_COMMENTS = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/comments`;
+export const MY_CHART_REQUEST_AUDIT = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/request-audit`; // POST: Submit to Audit
+export const MY_CHART_APPEAL = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/appeal`; // POST { items: [{ finding, reason }] }
+export const MY_CHART_PAUSE_AUDIT = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/pause-audit`; // POST: take it back from the audit to correct it
+export const MY_CHART_REDO = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/redo`; // POST: new attempt (old one kept in history)
 export const MY_CHART_QUERY_CLOSE = (deptKey, chartId, queryId) => `${MY_CHART_QUERIES(deptKey, chartId)}/${encodeURIComponent(queryId)}/close`;
 export const MY_CHART_GROUP = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/group`; // inpatient MS-DRG grouper
 export const MY_CHART_SESSION =(deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/session`; // denial: accept correction
@@ -107,3 +111,5 @@ export const AUDIT_SUMMARY = `${AUDITS}/summary`; // GET dashboard tiles
 export const AUDIT_STUDENTS = `${AUDITS}/students`; // GET ?search=&dept=&page=
 export const AUDIT_QUEUE = `${AUDITS}/queue`; // GET ?status=pending|draft|completed|all&student=&dept=&priority=&search=&page=
 export const AUDIT = (studentId, chartId) => `${AUDITS}/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}`; // GET · PUT { resultAt, verdict, finalAccuracy, findings, feedback, complete }
+export const AUDIT_APPEAL = (studentId, chartId) => `${AUDIT(studentId, chartId)}/appeal`; // PUT { decisions: [{ finding, decision, reply }], finalAccuracy }
+export const AUDIT_FINALIZE = (studentId, chartId) => `${AUDIT(studentId, chartId)}/finalize`; // POST: Verify & complete

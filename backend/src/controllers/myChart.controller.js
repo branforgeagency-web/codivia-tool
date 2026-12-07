@@ -1,4 +1,4 @@
-const { myChartService, chartWorkService } = require('../services');
+const { myChartService, chartWorkService, studentAuditService } = require('../services');
 const httpStatus = require('../utils/httpStatus');
 
 const getMyDepartments = async (req, res) => {
@@ -34,4 +34,8 @@ module.exports = {
   },
   openSession: work((user, dept, chart) => chartWorkService.openSession(user, dept, chart)),
   addComment: work(chartWorkService.addComment),
+  requestAudit: work((user, dept, chart) => studentAuditService.requestAudit(user, dept, chart)),
+  sendAppeal: work(studentAuditService.sendAppeal),
+  pauseAudit: work((user, dept, chart) => studentAuditService.pauseAudit(user, dept, chart)),
+  redoChart: work((user, dept, chart) => studentAuditService.redoChart(user, dept, chart)),
 };

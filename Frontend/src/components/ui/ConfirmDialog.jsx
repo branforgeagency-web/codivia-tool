@@ -17,7 +17,7 @@
  *
  * Styles: .cf-* and .as-* in styles/refinements.css
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Modal } from './Modal.jsx';
 
 const TONE_ICON = {
@@ -44,11 +44,13 @@ export function ConfirmDialog({
 }) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const running = useRef(false); // blocks a second click in the same frame, before `busy` re-renders
   const [error, setError] = useState('');
   const matches = !typeToConfirm || typed.trim().toUpperCase() === String(typeToConfirm).toUpperCase();
 
   const run = async (action) => {
-    if (busy) return;
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setError('');
     try {
@@ -58,6 +60,7 @@ export function ConfirmDialog({
     } catch (e) {
       setError((e && e.message) || 'Could not complete the action.');
       setBusy(false);
+      running.current = false;
     }
   };
   const confirm = () => matches && onConfirm && run(onConfirm);

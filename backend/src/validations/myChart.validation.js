@@ -6,6 +6,7 @@ const { DENIAL_DECISIONS, WORK_LIMITS: W, WORK_TYPE_LIST } = require('../config/
 const { DX_CLASS_LIST } = require('../config/encounter');
 const { CODING_SETTING_LIST, QUEUE_SORTS } = require('../config/codingSettings');
 const { QUERY_TEMPLATES } = require('../config/queries');
+const { APPEAL_RULES, AUDIT_LIMITS } = require('../config/auditors');
 
 const page = Joi.number().integer().min(1).default(1);
 const limit = Joi.number().integer().min(1).max(100).default(10);
@@ -138,4 +139,22 @@ const addComment = {
   body: Joi.object({ text: Joi.string().trim().min(1).max(W.comment).required() }),
 };
 
-module.exports = { draft, closeQuery, getMyDepartments, getMyQueue, getMyChart, groupChart, getWork, openSession, saveWork, deferChart, transferChart, sendQuery, addComment };
+// Submit to Audit: no body.
+const requestAudit = { params: chartParams };
+const pauseAudit = { params: chartParams };
+const redoChart = { params: chartParams };
+
+// Appeal of a completed audit: the disputed findings (index in audit.findings) with a reason each.
+const sendAppeal = {
+  params: chartParams,
+  body: Joi.object({
+    items: Joi.array()
+      .items(Joi.object({ finding: Joi.number().integer().min(0).required(), reason: Joi.string().trim().min(APPEAL_RULES.minReason).max(APPEAL_RULES.maxReason).required() }))
+      .min(1)
+      .max(AUDIT_LIMITS.findings)
+      .unique('finding')
+      .required(),
+  }),
+};
+
+module.exports = { requestAudit, pauseAudit, redoChart, sendAppeal, draft, closeQuery, getMyDepartments, getMyQueue, getMyChart, groupChart, getWork, openSession, saveWork, deferChart, transferChart, sendQuery, addComment };

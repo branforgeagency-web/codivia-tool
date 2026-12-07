@@ -1,10 +1,14 @@
-/* CODIVIA workspace — scored result: accuracy ring + every check with the reason. */
+/* CODIVIA workspace — scored result: accuracy ring, Validate using AI (later) and Submit to Audit. */
+import { useState } from 'react';
+import { useSingleFlight } from '../../../hooks/useSingleFlight.js';
+import { errorText } from '../../../utils/apiError.js';
 import { fmtTime } from './model.js';
 
 const rw = (w) => (w == null ? '—' : Number(w).toFixed(4));
 
+// Not shown to students since 2026-12-07 (issues come from the audit); kept for a later post-audit view.
 // Inpatient: the MS-DRG coded vs audited (relative weights and the difference) and the weighted parts.
-function InpatientScore({ ip }) {
+export function InpatientScore({ ip }) {
   const d = ip.drg || {};
   const diff = d.mineWeight != null && d.keyWeight != null ? d.mineWeight - d.keyWeight : null;
   return (
@@ -59,8 +63,24 @@ function InpatientScore({ ip }) {
   );
 }
 
-export function ResultView({ result, title, time, certificate, onReview, onBack, onNext }) {
+// Score screen after a submit: the score only. Which checks failed is not shown (the student would
+// just rework them); the auditor's findings show the issues once the chart is audited. Wording and
+// buttons come from chart.auditFlow (backend config/auditors.js RESULT_ACTIONS).
+export function ResultView({ result, title, time, certificate, flow, onRequestAudit, onReview, onBack, onNext }) {
   const cls = result.accuracy >= 90 ? 'hi' : result.accuracy >= 70 ? 'mid' : 'lo';
+  const actions = (flow && flow.actions) || null;
+  const sent = result.auditRequestedAt != null;
+  const [run, busy] = useSingleFlight();
+  const [err, setErr] = useState('');
+  const requestAudit = () =>
+    run(async () => {
+      setErr('');
+      try {
+        await onRequestAudit();
+      } catch (e) {
+        setErr(errorText(e, 'Could not send the chart to audit. Please try again.'));
+      }
+    });
   return (
     <div className="wsx-res">
       <div className="card">
@@ -70,9 +90,6 @@ export function ResultView({ result, title, time, certificate, onReview, onBack,
             <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>{title}</h1>
             <div className="muted">
               {result.correct} of {result.total} checks correct · Time on chart {fmtTime(time)}
-              {result.drgKey
-                ? ` · Audited MS-DRG ${result.drgKey.code}${result.drgOk ? ' ✓' : ''}`
-                : ''}
             </div>
             {certificate && (
               <div className="pill ok" style={{ marginTop: 8 }}>
@@ -81,16 +98,34 @@ export function ResultView({ result, title, time, certificate, onReview, onBack,
             )}
           </div>
         </div>
-        {result.ip && <InpatientScore ip={result.ip} />}
-        {(result.checks || []).map((c, i) => (
-          <div key={i} className="wsx-chk">
-            <span className={'i ' + (c.ok ? 'y' : 'n')}>{c.ok ? '✓' : '✕'}</span>
-            <div>
-              <b>{c.title}</b>
-              {c.why && <p>{c.why}</p>}
+        {actions && (
+          <div className="wsx-res-next">
+            <p className="muted">{sent ? actions.audit.sentHint : actions.note}</p>
+            <div className="btns">
+              <button type="button" className="btn" disabled={!actions.ai.enabled} title={actions.ai.hint}>
+                <i className="bi bi-stars" aria-hidden="true" /> {actions.ai.label}
+                {!actions.ai.enabled && <small className="soon">{actions.ai.hint}</small>}
+              </button>
+              {sent ? (
+                <span className="pill ok">
+                  <i className="bi bi-check2-circle" aria-hidden="true" /> {actions.audit.sent}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy || !flow.hasAuditor}
+                  title={flow.hasAuditor ? '' : actions.audit.noAuditor}
+                  onClick={requestAudit}
+                >
+                  <i className="bi bi-clipboard-check" aria-hidden="true" /> {busy ? 'Sending…' : actions.audit.label}
+                </button>
+              )}
             </div>
+            {!flow.hasAuditor && !sent && <p className="wsx-res-err">{actions.audit.noAuditor}</p>}
+            {err && <p className="wsx-res-err" role="alert">{err}</p>}
           </div>
-        ))}
+        )}
         <div className="mf">
           <button type="button" className="btn" onClick={onReview}>
             Review my work

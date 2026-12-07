@@ -30,5 +30,9 @@ router.post('/:deptKey/charts/:chartId/session', validate(v.openSession), c.open
 // Inpatient: CODIVIA Grouper (MS-DRG) for the codes on screen.
 router.post('/:deptKey/charts/:chartId/group', validate(v.groupChart), c.groupChart);
 router.post('/:deptKey/charts/:chartId/comments', validate(v.addComment), c.addComment);
+router.post('/:deptKey/charts/:chartId/request-audit', validate(v.requestAudit), c.requestAudit); // Submit to Audit
+router.post('/:deptKey/charts/:chartId/appeal', validate(v.sendAppeal), c.sendAppeal); // appeal audit findings
+router.post('/:deptKey/charts/:chartId/pause-audit', validate(v.pauseAudit), c.pauseAudit); // take it back from the audit to correct it
+router.post('/:deptKey/charts/:chartId/redo', validate(v.redoChart), c.redoChart); // new attempt (old one kept in history)
 
 module.exports = router;

@@ -1,4 +1,7 @@
-const { Allocation, Chart, ChartResult, ChartWork, Code, Department } = require('../models');
+const { Allocation, Chart, ChartAttempt, ChartAudit, ChartResult, ChartWork, Code, Department } = require('../models');
+const { AUDIT_STATUS } = require('../config/auditors');
+const { isCurrent, studentAuditActions } = require('../utils/auditState');
+const { roundOf } = require('../utils/auditHistory');
 const { CHARGE_SESSION, WORK_LIMITS, WORK_STATUS, WORK_TYPES } = require('../config/workQueue');
 const { QUERY_NUMBER } = require('../config/queries');
 const { CODE_SYSTEMS } = require('../config/codes');
@@ -259,20 +262,49 @@ const submitWork = async (student, chartId, submission) => {
   const { timeSpent, ...graded } = submission;
 
   const filter = { student: student._id, chart: chart._id };
-  const write = () => ChartResult.findOneAndReplace(filter, { ...filter, ...saved, submission: graded, checks: result.checks }, { upsert: true });
-  try {
-    await write();
-  } catch (err) {
-    if (err.code !== DUPLICATE_KEY) throw err;
-    await write();
+  // A chart with the auditor is locked (utils/auditState.js). Before Submit to Audit a resubmit just
+  // replaces the score; after "Correct my coding" it continues the audit: the finished round is kept on
+  // ChartAudit.rounds and the corrected submission goes straight back to the auditor (next round).
+  const [prev, prevAudit, attempts] = await Promise.all([
+    ChartResult.findOne(filter).select('at auditRequestedAt auditPausedAt audit round attempt').lean(),
+    ChartAudit.findOne(filter).select('-reviewed').lean(),
+    ChartAttempt.countDocuments(filter),
+  ]);
+  const gate = studentAuditActions(prev, prevAudit);
+  if (!gate.canSubmit) throw new ApiError(httpStatus.CONFLICT, gate.lockReason);
+  const continuing = gate.continueAudit;
+  const finishedRound = continuing && isCurrent(prev, prevAudit) && prevAudit.status === AUDIT_STATUS.COMPLETED;
+  const round = continuing ? (prev.round || 1) + (finishedRound ? 1 : 0) : 1;
+
+  // auditRequestedAt null: the auditor sees it only after the student presses "Submit to Audit".
+  const doc = { ...filter, ...saved, submission: graded, checks: result.checks, auditRequestedAt: continuing ? new Date() : null, round, attempt: attempts + 1 };
+  if (prev) {
+    // Only the row this check was made on: a submit from another tab meanwhile wins and this one stops.
+    const replaced = await ChartResult.findOneAndReplace({ ...filter, at: prev.at }, doc);
+    if (!replaced) throw new ApiError(httpStatus.CONFLICT, 'This chart changed meanwhile. Reload the page.');
+  } else {
+    try {
+      await ChartResult.create(doc);
+    } catch (err) {
+      if (err.code !== DUPLICATE_KEY) throw err;
+      throw new ApiError(httpStatus.CONFLICT, 'This chart was just submitted. Reload the page.');
+    }
+  }
+  if (finishedRound) {
+    // The audit row now waits for the new submission (resultAt no longer matches = "To audit").
+    await ChartAudit.updateOne(
+      { _id: prevAudit._id },
+      { $push: { rounds: roundOf(prevAudit, prev) }, $set: { appeals: [], finalizedAt: null }, $unset: { appeal: 1 } }
+    );
   }
   const set = { status: WORK_STATUS.DONE, submittedAt: new Date() };
   if (submission.draft) set.draft = submission.draft;
   if (submission.timeSpent != null) set.timeSpent = Math.min(MAX_TIME_SPENT, submission.timeSpent);
-  await upsertWork(student, chart, { $set: set, ...pushActivity(activity('submit', `Submitted — ${result.accuracy}%`)) });
+  const logText = continuing ? `Continued audit (round ${round}) — ${result.accuracy}%` : `Submitted — ${result.accuracy}%`;
+  await upsertWork(student, chart, { $set: set, ...pushActivity(activity('submit', logText)) });
 
   const certificate = await certificateService.issueIfEarned(student, chart.dept, chart.deptName);
-  return { result, saved, certificate };
+  return { result, saved, certificate, auditRequestedAt: doc.auditRequestedAt, continued: continuing };
 };
 
 module.exports = { dxChanges, answeredAtOf, hasPendingQuery, toClientWork, getWork, saveDraft, deferChart, transferChart, sendQuery, closeQuery, openSession, addComment, submitWork, findChart };

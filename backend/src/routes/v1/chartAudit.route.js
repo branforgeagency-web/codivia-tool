@@ -21,4 +21,7 @@ router
   .get(validate(v.getAudit), c.getAudit)
   .put(validate(v.saveAudit), c.saveAudit);
 
+router.put('/:studentId/:chartId/appeal', validate(v.answerAppeal), c.answerAppeal); // answer the student's appeal
+router.post('/:studentId/:chartId/finalize', validate(v.finalizeAudit), c.finalizeAudit); // Verify & complete
+
 module.exports = router;

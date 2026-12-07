@@ -11,7 +11,15 @@ const {
   AUDIT_VERDICT_OPTIONS,
   AUDIT_VERDICTS,
   FINDING_TYPES,
+  APPEAL_DECISIONS,
+  APPEAL_RULES,
+  APPEAL_STATUS,
+  APPEAL_STATUS_LIST,
+  APPEAL_TEXT,
+  AUDIT_FINALIZE,
+  STUDENT_AUDIT_ACTIONS,
 } = require('../config/auditors');
+const { historyOf } = require('./studentAudit.service');
 const { ROLES } = require('../config/roles');
 const { USER_STATUS } = require('../config/userStatus');
 const { WORK_LIMITS, WORK_TYPES } = require('../config/workQueue');
@@ -56,10 +64,12 @@ const buildRows = async (auditor) => {
   const byDept = new Map();
   assignments.forEach((a) => byDept.set(a.dept, [...(byDept.get(a.dept) || []), a.student]));
   const results = await ChartResult.find({ $or: [...byDept].map(([dept, students]) => ({ dept, student: { $in: students } })) })
-    .select('student chart dept accuracy autoAccuracy at audit')
-    .lean();
+    .select('student chart dept accuracy autoAccuracy at audit auditRequestedAt auditPausedAt round')
+    .lean()
+    // Only submissions the student sent with "Submit to Audit" (null = not sent; no field = from before that step).
+    .then((rows) => rows.filter((r) => r.auditRequestedAt !== null));
   const audits = await ChartAudit.find({ student: { $in: [...new Set(results.map((r) => String(r.student)))] } })
-    .select('student chart status resultAt verdict finalAccuracy completedAt updatedAt')
+    .select('student chart status resultAt verdict finalAccuracy completedAt updatedAt appeal.status finalizedAt rounds.round')
     .lean();
   const auditOf = new Map(audits.map((a) => [pairKey(a.student, a.chart), a]));
 
@@ -80,6 +90,10 @@ const buildRows = async (auditor) => {
       finalAccuracy: current && current.status === AUDIT_STATUS.COMPLETED ? current.finalAccuracy : null,
       completedAt: current ? current.completedAt : null,
       reaudit: Boolean(a && !current), // submitted again after an earlier audit
+      appeal: current && current.appeal ? current.appeal.status : null,
+      paused: Boolean(r.auditPausedAt), // the student took it back to correct it ("Correct my coding")
+      finalized: Boolean(current && current.finalizedAt), // "Verify & complete"
+      round: r.round || 1,
     };
   });
   return { assignments, rows };
@@ -96,12 +110,26 @@ const studentsById = async (ids) => {
 };
 const deptNames = async () => new Map((await Department.find().select('name order').lean()).map((d) => [d._id, d]));
 
+// Queue tab membership. A chart the student is correcting is not "To audit" (it waits for the
+// student); "completed" = audited, waiting on the student; "finalized" = verified & completed.
+const inQueueTab = (tab) => (r) => {
+  if (tab === 'all') return true;
+  if (tab === 'appeals') return r.appeal === APPEAL_STATUS.OPEN;
+  if (tab === 'finalized') return r.finalized;
+  if (tab === AUDIT_STATUS.PENDING) return r.status === tab && !r.paused;
+  if (tab === AUDIT_STATUS.COMPLETED) return r.status === tab && !r.finalized;
+  return r.status === tab;
+};
+
 const countBy = (rows) => ({
   submitted: rows.length,
-  pending: rows.filter((r) => r.status === AUDIT_STATUS.PENDING).length,
+  pending: rows.filter(inQueueTab(AUDIT_STATUS.PENDING)).length,
   draft: rows.filter((r) => r.status === AUDIT_STATUS.DRAFT).length,
   completed: rows.filter((r) => r.status === AUDIT_STATUS.COMPLETED).length,
-  priority: rows.filter((r) => r.priority && r.status !== AUDIT_STATUS.COMPLETED).length,
+  priority: rows.filter((r) => r.priority && r.status !== AUDIT_STATUS.COMPLETED && !r.paused).length,
+  appeals: rows.filter((r) => r.appeal === APPEAL_STATUS.OPEN).length,
+  finalized: rows.filter((r) => r.finalized).length,
+  paused: rows.filter((r) => r.paused).length,
 });
 
 // Dashboard tiles.
@@ -166,7 +194,7 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
   const term = (search || '').toLowerCase();
   if (term) scoped = scoped.filter((r) => `${r.chart} ${(students.get(r.student) || {}).name || ''} ${(students.get(r.student) || {}).id || ''}`.toLowerCase().includes(term));
 
-  const inTab = status === 'all' ? scoped : scoped.filter((r) => r.status === status);
+  const inTab = scoped.filter(inQueueTab(status));
   const sorted = [...inTab].sort((x, y) =>
     status === AUDIT_STATUS.COMPLETED
       ? new Date(y.completedAt || 0) - new Date(x.completedAt || 0)
@@ -193,7 +221,7 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
     limit,
     totalPages: Math.max(1, Math.ceil(sorted.length / limit)),
     totalResults: sorted.length,
-    filters: AUDIT_QUEUE_TABS.map((t) => ({ ...t, count: t.key === 'all' ? scoped.length : scoped.filter((r) => r.status === t.key).length })),
+    filters: AUDIT_QUEUE_TABS.map((t) => ({ ...t, count: scoped.filter(inQueueTab(t.key)).length })),
     departments: [...new Set(assignments.map((a) => a.dept))].map((k) => ({ key: k, name: (depts.get(k) || {}).name || k })),
     priorityBelow: AUDIT_PRIORITY_BELOW,
   };
@@ -262,9 +290,12 @@ const getAudit = async (auditor, studentId, chartId) => {
         }
       : null,
     audit: current
-      ? { status: current.status, verdict: current.verdict || null, finalAccuracy: current.finalAccuracy ?? null, findings: current.findings || [], reviewed: current.reviewed || [], feedback: current.feedback || '', completedAt: current.completedAt, updatedAt: current.updatedAt }
+      ? { status: current.status, verdict: current.verdict || null, finalAccuracy: current.finalAccuracy ?? null, findings: current.findings || [], reviewed: current.reviewed || [], feedback: current.feedback || '', completedAt: current.completedAt, updatedAt: current.updatedAt, appeal: current.appeal || null, appeals: current.appeals || [], finalizedAt: current.finalizedAt || null }
       : { status: AUDIT_STATUS.PENDING, verdict: null, finalAccuracy: null, findings: [], reviewed: [], feedback: '', completedAt: null, reaudit: Boolean(audit) },
     findingTypes: FINDING_TYPES,
+    paused: Boolean(result.auditPausedAt), // the student took it back to correct it
+    round: result.round || 1,
+    history: await historyOf(studentId, chartId), // earlier rounds and attempts (never deleted)
   };
 };
 
@@ -278,14 +309,21 @@ const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, final
   const chart = await Chart.findById(chartId).select('dept answerKey keyMeta workType encounterType billingType').lean();
   if (!chart) throw notFound();
   await assertAssigned(auditor, studentId, chart.dept);
-  const result = await ChartResult.findOne({ student: studentId, chart: chartId }).select('accuracy autoAccuracy at').lean();
+  const result = await ChartResult.findOne({ student: studentId, chart: chartId }).select('accuracy autoAccuracy at auditPausedAt').lean();
   if (!result) throw new ApiError(httpStatus.NOT_FOUND, 'This chart has not been submitted yet');
   if (result.at !== resultAt) throw new ApiError(httpStatus.CONFLICT, 'The student submitted this chart again. Reload to audit the new submission.');
+  if (result.auditPausedAt) throw new ApiError(httpStatus.CONFLICT, AUDIT_FINALIZE.paused);
 
   const auto = autoOf(result);
-  const existing = await ChartAudit.findOne({ student: studentId, chart: chartId }).select('status resultAt').lean();
-  const wasCompleted = existing && existing.resultAt === result.at && existing.status === AUDIT_STATUS.COMPLETED;
+  const existing = await ChartAudit.findOne({ student: studentId, chart: chartId }).select('status resultAt appeal appeals finalizedAt').lean();
+  const sameSubmission = existing && existing.resultAt === result.at;
+  if (sameSubmission && existing.finalizedAt) throw new ApiError(httpStatus.CONFLICT, AUDIT_FINALIZE.already);
+  const wasCompleted = sameSubmission && existing.status === AUDIT_STATUS.COMPLETED;
   if (wasCompleted && !complete) throw new ApiError(httpStatus.CONFLICT, 'This audit is already completed. Use "Update audit" to change it.');
+  // Appeal items point at findings by index: answer the appeal before the findings can change.
+  const appeal = sameSubmission ? existing.appeal || null : null;
+  const appeals = sameSubmission ? existing.appeals || [] : [];
+  if (appeal && appeal.status === APPEAL_STATUS.OPEN) throw new ApiError(httpStatus.CONFLICT, APPEAL_TEXT.answerFirst);
 
   if (complete) {
     if (!verdict) throw fieldError('verdict', 'Choose whether you agree with the automatic score or adjust it');
@@ -312,8 +350,12 @@ const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, final
     feedback,
     status: complete ? AUDIT_STATUS.COMPLETED : AUDIT_STATUS.DRAFT,
     completedAt: complete ? new Date() : null,
+    appeals,
+    finalizedAt: null,
   };
-  const audit = await ChartAudit.findOneAndUpdate({ student: studentId, chart: chartId }, { $set: set }, { upsert: true, returnDocument: 'after', lean: true });
+  // An appeal belongs to its submission: auditing a new submission starts without one.
+  const update = appeal ? { $set: set } : { $set: set, $unset: { appeal: 1 } };
+  const audit = await ChartAudit.findOneAndUpdate({ student: studentId, chart: chartId }, update, { upsert: true, returnDocument: 'after', lean: true });
 
   if (complete) {
     // What the student sees (with readable finding labels).
@@ -326,6 +368,8 @@ const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, final
       feedback,
       auditorName: auditor.name || auditor.email,
       at: Date.now(),
+      ...(appeal ? { appeal } : {}),
+      appeals,
     };
     // Matched on `at`, so a submission that arrived after the check above is never overwritten.
     await ChartResult.updateOne({ student: studentId, chart: chartId, at: result.at }, { $set: { accuracy: final, autoAccuracy: auto, audit: summary } });
@@ -337,8 +381,78 @@ const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, final
   return { audit, wasCompleted, autoAccuracy: auto, finalAccuracy: final ?? null };
 };
 
+// The auditor answers the student's appeal: accept (finding withdrawn) or uphold each appealed
+// finding, a reply where the decision needs one, and optionally a new score (default: unchanged).
+const answerAppeal = async (auditor, studentId, chartId, { decisions, finalAccuracy }) => {
+  const chart = await Chart.findById(chartId).select('dept').lean();
+  if (!chart) throw notFound();
+  await assertAssigned(auditor, studentId, chart.dept);
+  const [result, audit] = await Promise.all([
+    ChartResult.findOne({ student: studentId, chart: chartId }).select('at').lean(),
+    ChartAudit.findOne({ student: studentId, chart: chartId }).select('resultAt verdict autoAccuracy finalAccuracy appeal').lean(),
+  ]);
+  if (!result || !audit || audit.resultAt !== result.at || !audit.appeal || audit.appeal.status !== APPEAL_STATUS.OPEN)
+    throw new ApiError(httpStatus.CONFLICT, 'There is no open appeal on this chart. Reload the page.');
+
+  const byFinding = new Map(decisions.map((d) => [d.finding, d]));
+  const ruleOf = new Map(APPEAL_DECISIONS.map((d) => [d.key, d]));
+  const items = audit.appeal.items.map((it) => {
+    const d = byFinding.get(it.finding);
+    if (!d) throw fieldError('decisions', 'Accept or uphold every appealed finding');
+    if (ruleOf.get(d.decision).replyRequired && !d.reply) throw fieldError('decisions', APPEAL_TEXT.replyRequired);
+    return { ...it, decision: d.decision, reply: d.reply || '' };
+  });
+  const before = audit.finalAccuracy;
+  const after = finalAccuracy ?? before;
+  const verdict = after === before ? audit.verdict : after === audit.autoAccuracy ? AUDIT_VERDICTS.AGREE : AUDIT_VERDICTS.ADJUSTED;
+  const appeal = { ...audit.appeal, items, status: APPEAL_STATUS.ANSWERED, answeredAt: new Date(), accuracyBefore: before, accuracyAfter: after };
+
+  // Only while still open: of two answers at once (double click, two tabs), one writes.
+  const { modifiedCount } = await ChartAudit.updateOne({ _id: audit._id, resultAt: result.at, 'appeal.status': APPEAL_STATUS.OPEN }, { $set: { appeal, finalAccuracy: after, verdict } });
+  if (!modifiedCount) throw new ApiError(httpStatus.CONFLICT, 'This appeal was just answered. Reload the page.');
+  await ChartResult.updateOne(
+    { student: studentId, chart: chartId, at: result.at },
+    { $set: { accuracy: after, 'audit.appeal': appeal, 'audit.finalAccuracy': after, 'audit.verdict': verdict } }
+  );
+  const accepted = items.filter((i) => i.decision === 'accepted').length;
+  await ChartWork.updateOne(
+    { student: studentId, chart: chartId },
+    pushActivity(`Appeal answered — ${accepted} of ${items.length} accepted${after !== before ? `, score ${before}% → ${after}%` : ''}`)
+  );
+  return { appeal, accepted, before, after };
+};
+
+// "Verify & complete": closes the chart once the audit is complete and no appeal waits. The student
+// then sees "Completed" and can only Redo (a new attempt). Idempotent refusal: 409 when already done.
+const finalizeAudit = async (auditor, studentId, chartId) => {
+  const chart = await Chart.findById(chartId).select('dept').lean();
+  if (!chart) throw notFound();
+  await assertAssigned(auditor, studentId, chart.dept);
+  const [result, audit] = await Promise.all([
+    ChartResult.findOne({ student: studentId, chart: chartId }).select('at auditPausedAt').lean(),
+    ChartAudit.findOne({ student: studentId, chart: chartId }).select('resultAt status appeal finalizedAt finalAccuracy').lean(),
+  ]);
+  if (!result || !audit || audit.resultAt !== result.at || audit.status !== AUDIT_STATUS.COMPLETED) throw new ApiError(httpStatus.CONFLICT, AUDIT_FINALIZE.notReady);
+  if (audit.finalizedAt) throw new ApiError(httpStatus.CONFLICT, AUDIT_FINALIZE.already);
+  // Allowed while the student is correcting (else a student who stops would block the chart forever): completing ends the correction.
+  if (audit.appeal && audit.appeal.status === APPEAL_STATUS.OPEN) throw new ApiError(httpStatus.CONFLICT, AUDIT_FINALIZE.appealOpen);
+
+  const finalizedAt = new Date();
+  const { modifiedCount } = await ChartAudit.updateOne(
+    { _id: audit._id, resultAt: result.at, finalizedAt: null, 'appeal.status': { $ne: APPEAL_STATUS.OPEN } },
+    { $set: { finalizedAt } }
+  );
+  if (!modifiedCount) throw new ApiError(httpStatus.CONFLICT, 'This chart changed meanwhile. Reload the page.');
+  await ChartResult.updateOne({ student: studentId, chart: chartId, at: result.at }, { $set: { 'audit.finalizedAt': finalizedAt, auditPausedAt: null } });
+  await ChartWork.updateOne({ student: studentId, chart: chartId }, pushActivity(`Verified & completed by the auditor — ${audit.finalAccuracy}%`));
+  return { finalizedAt, finalAccuracy: audit.finalAccuracy };
+};
+
 // Everything the auditor pages show that is not data: labels, options, thresholds and limits.
 const getMeta = () => ({
+  appeal: { decisions: APPEAL_DECISIONS, statuses: APPEAL_STATUS_LIST, rules: APPEAL_RULES, text: APPEAL_TEXT },
+  finalize: AUDIT_FINALIZE,
+  history: STUDENT_AUDIT_ACTIONS.history,
   statuses: AUDIT_STATUS_LIST,
   queueTabs: AUDIT_QUEUE_TABS,
   verdicts: AUDIT_VERDICT_OPTIONS,
@@ -350,4 +464,4 @@ const getMeta = () => ({
   limits: { pageSize: AUDIT_LIMITS.defaultLimit, dashboardPageSize: AUDIT_LIMITS.dashboardLimit, findings: AUDIT_LIMITS.findings, findingComment: AUDIT_LIMITS.findingComment, feedback: AUDIT_LIMITS.feedback, code: AUDIT_LIMITS.code },
 });
 
-module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit };
+module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit };
