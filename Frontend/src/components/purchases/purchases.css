@@ -1,0 +1,22 @@
+/* Package purchases (PurchaseTable) */
+.pu-user { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pu-user b { font-weight: 600; color: var(--ink); }
+.pu-user span { font-size: 12px; color: var(--muted); }
+.pu-user .pu-plain { font-size: inherit; color: inherit; }
+.pu-state { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pu-state.ok { background: #e7f6ec; color: #1e7a3c; }
+.pu-state.muted { background: #eef0f3; color: #5b6472; }
+.pu-state.warn { background: #fff3e0; color: #a35a00; }
+.pu-table.fading { opacity: 0.55; transition: opacity 0.15s; }
+
+/* Admin Purchases toolbar: package · search on one row, 42px high (same look as the Packages page). */
+.pu-page .ad-toolbar { align-items: center; }
+.pu-tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 1 1 480px; min-width: 0; }
+.pu-select, .pu-tools .ad-search { box-sizing: border-box; height: 42px; margin: 0; }
+.pu-tools .ad-search { flex: 0 1 260px; }
+.pu-select {
+  flex: 0 1 220px; min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: #fff; font: inherit; font-size: 13px; color: var(--ink);
+}
+.pu-select:focus { outline: none; border-color: #f26722; box-shadow: 0 0 0 4px rgba(242, 103, 34, 0.12); }
+.pu-section { margin-top: 18px; }

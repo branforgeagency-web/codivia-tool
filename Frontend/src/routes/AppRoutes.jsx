@@ -23,6 +23,7 @@ const CodingGuidelines = lazy(() => import('../pages/student/CodingGuidelines.js
 const DrugReference = lazy(() => import('../pages/student/DrugReference.jsx'));
 const Certificate = lazy(() => import('../pages/student/CertificatePage.jsx'));
 const MyCertificates = lazy(() => import('../pages/student/MyCertificates.jsx'));
+const MyPurchases = lazy(() => import('../pages/student/MyPurchases.jsx'));
 const ResumeBuilder = lazy(() => import('../pages/student/resume/ResumeBuilder.jsx'));
 // admin pages
 const AdminOverview = lazy(() => import('../pages/admin/Overview.jsx'));
@@ -34,6 +35,7 @@ const AdminQueries = lazy(() => import('../pages/admin/Queries.jsx'));
 const AdminActivity = lazy(() => import('../pages/admin/Activity.jsx'));
 const AdminAudit = lazy(() => import('../pages/admin/AuditLog.jsx'));
 const AdminPackages = lazy(() => import('../pages/admin/packages/Packages.jsx'));
+const AdminPurchases = lazy(() => import('../pages/admin/Purchases.jsx'));
 
 // auditor pages (code search / guidelines / drug reference are the students' pages)
 const AuditorDashboard = lazy(() => import('../pages/auditor/AuditStation.jsx'));
@@ -70,6 +72,7 @@ function StudentRoutes() {
           <Route path={PATHS.drugReference} element={<DrugReference />} />
           <Route path={PATHS.certificate} element={<Certificate />} />
           <Route path={PATHS.myCertificates} element={<MyCertificates />} />
+          <Route path={PATHS.myPurchases} element={<MyPurchases />} />
           <Route path={PATHS.resume} element={<ResumeBuilder />} />
         </Route>
         <Route path={PATHS.charts + '/:dept/:chartId'} element={<Coder />} />
@@ -93,6 +96,7 @@ function AdminRoutes() {
         <Route path="activity" element={<AdminActivity />} />
         <Route path="audit" element={<AdminAudit />} />
         <Route path="packages" element={<AdminPackages />} />
+        <Route path="purchases" element={<AdminPurchases />} />
       </Route>
       <Route path="*" element={<Navigate to={PATHS.adminOverview} replace />} />
     </Routes>

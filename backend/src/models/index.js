@@ -29,3 +29,4 @@ module.exports.FeeLocality = require('./feeLocality.model');
 module.exports.FeeAnesthesia = require('./feeAnesthesia.model');
 module.exports.FeeOppsCap = require('./feeOppsCap.model');
 module.exports.Package = require('./package.model');
+module.exports.Payment = require('./payment.model'); // home_payments, read-only

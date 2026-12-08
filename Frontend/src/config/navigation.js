@@ -13,6 +13,7 @@ export const STUDENT_NAV = [
   { id: 'drugref', path: PATHS.drugReference, ic: '💊', lbl: 'Drug Reference', ...tiles.drugReference },
   { id: 'certificate', path: PATHS.certificate, ic: '🎓', lbl: 'Certificate', ...tiles.certificate },
   { id: 'mycerts', path: PATHS.myCertificates, ic: '📎', lbl: 'My Certificates', ...tiles.myCertificates },
+  { id: 'purchases', path: PATHS.myPurchases, ic: '🛒', lbl: 'My Purchases', ...tiles.upload },
   { id: 'resume', path: PATHS.resume, ic: '📄', lbl: 'Resume Builder', ...tiles.resume },
 ];
 
@@ -25,6 +26,7 @@ export const ADMIN_NAV = [
   { id: 'upload', path: PATHS.adminUpload, ic: '📤', lbl: 'Upload Charts', ...tiles.upload },
   { id: 'queries', path: PATHS.adminQueries, ic: '💬', lbl: 'Physician Queries', ...tiles.guidelines },
   { id: 'packages', path: PATHS.adminPackages, ic: '📦', lbl: 'Packages', ...tiles.certificate },
+  { id: 'purchases', path: PATHS.adminPurchases, ic: '🛒', lbl: 'Purchases', ...tiles.upload },
   { id: 'audit', path: PATHS.adminAudit, ic: '📜', lbl: 'Audit Log', ...tiles.codeSearch },
 ];
 

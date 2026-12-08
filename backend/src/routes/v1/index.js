@@ -26,6 +26,8 @@ const adminAuditorRoute = require('./adminAuditor.route');
 const chartAuditRoute = require('./chartAudit.route');
 const adminPackageRoute = require('./adminPackage.route');
 const packageRoute = require('./package.route');
+const adminPurchaseRoute = require('./adminPurchase.route');
+const myPurchaseRoute = require('./myPurchase.route');
 
 const router = express.Router();
 
@@ -45,6 +47,7 @@ const routes = [
   { path: '/admin/audit', route: auditRoute },
   { path: '/admin/auditors', route: adminAuditorRoute },
   { path: '/admin/packages', route: adminPackageRoute },
+  { path: '/admin/purchases', route: adminPurchaseRoute }, // read-only: home site payments
   { path: '/audits', route: chartAuditRoute },
   { path: '/packages', route: packageRoute }, // public: home-page pricing cards
   { path: '/media-upload', route: mediaRoute },
@@ -57,6 +60,7 @@ const routes = [
   { path: '/certificates', route: certificateRoute },
   { path: '/my-charts', route: myChartRoute },
   { path: '/my-progress', route: myProgressRoute },
+  { path: '/my-purchases', route: myPurchaseRoute },
 ];
 
 routes.forEach(({ path, route }) => router.use(path, route));

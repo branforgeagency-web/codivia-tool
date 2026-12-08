@@ -2,8 +2,8 @@ const express = require('express');
 const auth = require('../../middlewares/auth');
 const validate = require('../../middlewares/validate');
 const { ROLES } = require('../../config/roles');
-const { adminStudentValidation: v } = require('../../validations');
-const { adminStudentController: c } = require('../../controllers');
+const { adminStudentValidation: v, purchaseValidation } = require('../../validations');
+const { adminStudentController: c, purchaseController } = require('../../controllers');
 
 const router = express.Router();
 
@@ -34,5 +34,8 @@ router
   .route('/:userId/allocations')
   .get(validate(v.getAllocations), c.getAllocations)
   .put(validate(v.setAllocations), c.setAllocations);
+
+// Packages this user bought on the home site (read-only).
+router.get('/:userId/purchases', validate(purchaseValidation.getUserPurchases), purchaseController.getUserPurchases);
 
 module.exports = router;

@@ -1,0 +1,88 @@
+import { DataTable } from '../ui/DataTable.jsx';
+import './purchases.css';
+
+// ---- Package purchases table (admin Purchases page, admin student panel, student My Purchases).
+// Rows come from the API (state already worked out there); state labels / tones come from the API too. ----
+
+const DATE = { day: '2-digit', month: 'short', year: 'numeric' };
+
+export const formatDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', DATE) : '—');
+
+export const formatMoney = (amount, currency) => {
+  const c = currency || { code: 'INR', locale: 'en-IN' };
+  try {
+    return new Intl.NumberFormat(c.locale, { style: 'currency', currency: c.code, maximumFractionDigits: 0 }).format(amount || 0);
+  } catch {
+    return `${c.symbol || ''}${amount || 0}`;
+  }
+};
+
+export function PurchaseState({ state, states }) {
+  const s = (states || []).find((x) => x.key === state) || { label: state, tone: 'muted' };
+  return <span className={'pu-state ' + (s.tone || 'muted')}>{s.label}</span>;
+}
+
+function columns({ withUser, states, currency, text }) {
+  const cols = [];
+  if (withUser) {
+    cols.push({
+      key: 'user',
+      header: 'User',
+      sortable: true,
+      sortValue: (r) => r.user.name,
+      render: (r) => (
+        <div className="pu-user">
+          <b>{r.user.name}</b>
+          <span>{r.user.email || r.user.studentId}</span>
+        </div>
+      ),
+    });
+  }
+  cols.push(
+    {
+      key: 'package',
+      header: 'Package',
+      sortable: true,
+      sortValue: (r) => r.package.name,
+      render: (r) => (
+        <div className="pu-user">
+          <b>{r.package.name}</b>
+          <span>{[r.package.dept, r.package.chartCount != null && `${r.package.chartCount} charts`].filter(Boolean).join(' · ')}</span>
+        </div>
+      ),
+    },
+    { key: 'amount', header: 'Amount', align: 'right', sortable: true, sortValue: (r) => r.amount, render: (r) => formatMoney(r.amount, currency) },
+    { key: 'method', header: 'Method', render: (r) => r.method || '—' },
+    { key: 'paidAt', header: 'Paid on', sortable: true, sortValue: (r) => r.paidAt || '', render: (r) => formatDate(r.paidAt) },
+    {
+      key: 'accessExpiresAt',
+      header: 'Expires',
+      sortable: true,
+      sortValue: (r) => r.accessExpiresAt || '9999',
+      render: (r) => (
+        <div className="pu-user">
+          <span className="pu-plain">{r.accessExpiresAt ? formatDate(r.accessExpiresAt) : (text && text.neverExpires) || '—'}</span>
+          {r.daysLeft != null && <span>{r.daysLeft} day{r.daysLeft === 1 ? '' : 's'} left</span>}
+          {r.refundedAt && <span>Refunded {formatDate(r.refundedAt)}</span>}
+        </div>
+      ),
+    },
+    { key: 'state', header: 'Status', render: (r) => <PurchaseState state={r.state} states={states} /> },
+  );
+  return cols;
+}
+
+/** rows: API purchase rows. `pagination` false when the page pages on the server. */
+export function PurchaseTable({ rows, withUser = false, states, currency, text, pagination = true, loading = false }) {
+  return (
+    <DataTable
+      className={'pu-table' + (loading ? ' fading' : '')}
+      columns={columns({ withUser, states, currency, text })}
+      data={rows}
+      rowKey="id"
+      itemLabel="purchases"
+      pagination={pagination}
+      emptyMessage={(text && text.empty) || 'No purchases yet.'}
+    />
+  );
+}

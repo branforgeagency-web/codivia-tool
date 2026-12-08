@@ -10,6 +10,7 @@ export const PATHS = {
   drugReference: '/drug-reference',
   certificate: '/certificate',
   myCertificates: '/my-certificates',
+  myPurchases: '/my-purchases',
   resume: '/resume',
   // admin
   adminOverview: '/admin/overview',
@@ -21,6 +22,7 @@ export const PATHS = {
   adminActivity: '/admin/activity',
   adminAudit: '/admin/audit',
   adminPackages: '/admin/packages',
+  adminPurchases: '/admin/purchases',
   // auditor
   auditorDashboard: '/auditor/dashboard',
   auditorStudents: '/auditor/students',

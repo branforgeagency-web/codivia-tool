@@ -21,3 +21,4 @@ module.exports.feeValidation = require('./fee.validation');
 module.exports.adminAuditorValidation = require('./adminAuditor.validation');
 module.exports.chartAuditValidation = require('./chartAudit.validation');
 module.exports.packageValidation = require('./package.validation');
+module.exports.purchaseValidation = require('./purchase.validation');

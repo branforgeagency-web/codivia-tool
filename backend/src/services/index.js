@@ -29,3 +29,4 @@ module.exports.adminAuditorService = require('./adminAuditor.service');
 module.exports.chartAuditService = require('./chartAudit.service');
 module.exports.studentAuditService = require('./studentAudit.service');
 module.exports.packageService = require('./package.service');
+module.exports.purchaseService = require('./purchase.service');

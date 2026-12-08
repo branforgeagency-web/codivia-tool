@@ -113,3 +113,9 @@ export const AUDIT_QUEUE = `${AUDITS}/queue`; // GET ?status=pending|draft|compl
 export const AUDIT = (studentId, chartId) => `${AUDITS}/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}`; // GET · PUT { resultAt, verdict, finalAccuracy, findings, feedback, complete }
 export const AUDIT_APPEAL = (studentId, chartId) => `${AUDIT(studentId, chartId)}/appeal`; // PUT { decisions: [{ finding, decision, reply }], finalAccuracy }
 export const AUDIT_FINALIZE = (studentId, chartId) => `${AUDIT(studentId, chartId)}/finalize`; // POST: Verify & complete
+
+// Package purchases made on the home site (read-only; the home app records the Razorpay payments).
+export const ADMIN_PURCHASES = '/admin/purchases'; // GET ?search=&packageId=&state=all|active|expired|refunded&page=&limit=
+export const ADMIN_PURCHASES_META = `${ADMIN_PURCHASES}/meta`; // GET states, filters, purchased packages, wording
+export const ADMIN_STUDENT_PURCHASES = (userId) => `${ADMIN_STUDENT(userId)}/purchases`; // GET one user's purchases
+export const MY_PURCHASES = '/my-purchases'; // GET the signed-in student's purchases

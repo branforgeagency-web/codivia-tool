@@ -5,6 +5,7 @@ import { Avatar, Modal } from '../../../components/ui/Modal.jsx';
 import { ProgressRing } from '../../../components/ui/ProgressRing.jsx';
 import { PageLoader } from '../../../components/ui/PageLoader.jsx';
 import { get } from '../../../services/apiHelper.js';
+import { StudentPurchases } from './StudentPurchases.jsx';
 import { ADMIN_STUDENT } from '../../../services/endpoints.js';
 import { accTone } from '../../../utils/progress.js';
 
@@ -247,6 +248,7 @@ export function AdminPerformance({ student: card, onClose }) {
           </section>
         </>
       )}
+      {!error && <StudentPurchases userId={card.uid} />}
     </Modal>
   );
 }
