@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DeptIcon } from '../../../components/ui/DeptIcon.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { PageLoader } from '../../../components/ui/PageLoader.jsx';
 import { get, patch, post } from '../../../services/apiHelper.js';
 import { DEPARTMENT, DEPARTMENTS, DEPARTMENTS_META } from '../../../services/endpoints.js';
+import { MEDIA_FOLDERS, checkMediaFile, uploadMedia } from '../../../services/media.service.js';
 
 // ---- Admin: add or edit a department (Departments page → Add department / pencil). Styles: .md-* / .as-* / .df-*
 // Options (groups, code sets) come from GET /departments/meta.
-// Add:  POST /departments { key, name, icon, group, elements, isActive }
-// Edit: PATCH /departments/:key { name?, icon?, group?, elements?, isActive? } (the key cannot change). ----
+// Add:  POST /departments { key, name, icon, image, group, elements, isActive }
+// Edit: PATCH /departments/:key { name?, icon?, image?, group?, elements?, isActive? } (the key cannot change).
+// image (optional): the file is uploaded on Save (POST /media-upload, folder departmentImages); null removes it. ----
+
+const IMAGE_FOLDER = 'departmentImages';
 
 const KEY_PATTERN = /^[A-Z][A-Z0-9_]{1,19}$/;
 
@@ -22,6 +26,13 @@ export function DepartmentForm({ dept, onClose, onSaved }) {
   const [group, setGroup] = useState(dept ? dept.group : '');
   const [elements, setElements] = useState(dept ? dept.elements || [] : []);
   const [isActive, setIsActive] = useState(dept ? dept.isActive !== false : true);
+  const [image, setImage] = useState(dept ? dept.image || null : null); // saved picture { key, url, … } or null
+  const [file, setFile] = useState(null); // new picture chosen, uploaded on Save
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  const [broken, setBroken] = useState(false); // saved image link can't be loaded (e.g. storage not public)
+  const shown = preview || (image && image.url);
+  useEffect(() => setBroken(false), [shown]);
+  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -51,6 +62,7 @@ export function DepartmentForm({ dept, onClose, onSaved }) {
     const before = [...(dept.elements || [])].sort().join(',');
     if ([...elements].sort().join(',') !== before) c.elements = elements;
     if (isActive !== (dept.isActive !== false)) c.isActive = isActive;
+    if (file || (image ? image.key : null) !== (dept.image ? dept.image.key : null)) c.image = image;
     return c;
   };
   const dirty = !editing || Object.keys(changes()).length > 0;
@@ -68,9 +80,10 @@ export function DepartmentForm({ dept, onClose, onSaved }) {
     if (Object.keys(errs).length) return setFieldErrors(errs);
     setBusy(true);
     try {
+      const picture = file ? await uploadMedia(file, { folder: IMAGE_FOLDER }) : image;
       const saved = editing
-        ? await patch(DEPARTMENT(dept.key), changes())
-        : await post(DEPARTMENTS, { key, name: name.trim(), icon: icon.trim(), group, elements, isActive });
+        ? await patch(DEPARTMENT(dept.key), { ...changes(), ...(file ? { image: picture } : {}) })
+        : await post(DEPARTMENTS, { key, name: name.trim(), icon: icon.trim(), image: picture, group, elements, isActive });
       onSaved && onSaved(saved);
       onClose();
     } catch (e) {
@@ -132,6 +145,59 @@ export function DepartmentForm({ dept, onClose, onSaved }) {
               <small>An emoji (optional).</small>
               {fieldErrors.icon && <em>{fieldErrors.icon}</em>}
             </label>
+          </div>
+          <div className="as-field">
+            <span>Image</span>
+            <div className="df-image">
+              {shown && !broken ? (
+                <img src={shown} alt="" className="df-image-preview" onError={() => setBroken(true)} />
+              ) : (
+                <span className="df-image-empty" aria-hidden="true">
+                  <i className="bi bi-image" />
+                </span>
+              )}
+              <div className="df-image-acts">
+                <label className="sc-ghost df-image-pick">
+                  <i className="bi bi-upload" aria-hidden="true" /> {preview || image ? 'Change image' : 'Choose image'}
+                  <input
+                    type="file"
+                    accept={MEDIA_FOLDERS[IMAGE_FOLDER].extensions.join(',')}
+                    hidden
+                    onChange={(e) => {
+                      const f = e.target.files && e.target.files[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      try {
+                        checkMediaFile(f, IMAGE_FOLDER);
+                        setFieldErrors((cur) => ({ ...cur, image: undefined }));
+                        setFile(f);
+                      } catch (err) {
+                        setFieldErrors((cur) => ({ ...cur, image: err.message }));
+                      }
+                    }}
+                  />
+                </label>
+                {(preview || image) && (
+                  <button
+                    type="button"
+                    className="sc-ghost"
+                    onClick={() => {
+                      setFile(null);
+                      setImage(null);
+                    }}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+            {broken && image && (
+              <small className="df-image-warn">
+                <i className="bi bi-exclamation-triangle" aria-hidden="true" /> {image.name || 'The saved image'} is saved but can&apos;t be displayed: the storage link is not public.
+              </small>
+            )}
+            <small>Optional. PNG, JPG, WEBP or SVG, up to {Math.round(MEDIA_FOLDERS[IMAGE_FOLDER].maxBytes / 1048576)} MB.</small>
+            {fieldErrors.image && <em>{fieldErrors.image}</em>}
           </div>
           <label className="as-field">
             <span>Name</span>

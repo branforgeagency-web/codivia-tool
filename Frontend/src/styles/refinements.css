@@ -4998,6 +4998,13 @@ tbody tr:hover {
 .df-switch input{width:18px;height:18px;min-height:0;margin:2px 0 0;accent-color:var(--teal)}
 .dept-emoji{font-size:1.1em;line-height:1}
 @media (max-width:640px){.df-row{grid-template-columns:1fr}}
+/* Department form: optional image (DepartmentForm) */
+.df-image{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.df-image-preview,.df-image-empty{width:72px;height:72px;border-radius:12px;border:1px solid var(--line);object-fit:cover;background:#fff}
+.df-image-empty{display:grid;place-items:center;color:var(--muted);font-size:24px;background:var(--bg)}
+.df-image-acts{display:flex;gap:8px;flex-wrap:wrap}
+.df-image-pick{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.df-image-warn{color:#a35a00!important}
 
 /* Admin: Physician Queries (pages/admin/Queries.jsx) */
 .pq-list{display:flex;flex-direction:column;gap:14px;margin-bottom:16px}

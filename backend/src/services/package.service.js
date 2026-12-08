@@ -20,7 +20,7 @@ const httpStatus = require('../utils/httpStatus');
 const LIVE = Object.freeze({ deletedAt: null });
 const ON_SALE = Object.freeze({ ...LIVE, status: PACKAGE_STATUS.ACTIVE });
 const PUBLIC_FIELDS = 'name badge dept chartCount level price mrp description highlightNote features accessDays ctaLabel footnote featured';
-const DEPT_FIELDS = 'name icon group';
+const DEPT_FIELDS = 'name icon image group';
 const BY_PRICE = Object.freeze({ price: 1, chartCount: 1, _id: 1 });
 
 const notFound = () => new ApiError(httpStatus.NOT_FOUND, 'Package not found');
@@ -28,7 +28,8 @@ const fieldError = (field, message) => new ApiError(httpStatus.BAD_REQUEST, mess
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const withDept = (query) => query.populate({ path: 'department', select: DEPT_FIELDS });
-const deptView = (d, id) => (d ? { id: String(d._id), name: d.name, icon: d.icon || '', group: d.group } : { id, name: id, icon: '', group: '' });
+const deptView = (d, id) =>
+  d ? { id: String(d._id), name: d.name, icon: d.icon || '', image: d.image || null, group: d.group } : { id, name: id, icon: '', image: null, group: '' };
 
 // Same shape for admin and public; `discountPercent` is derived, never stored.
 const view = (p, admin = false) => {

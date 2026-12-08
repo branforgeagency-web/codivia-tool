@@ -7,6 +7,8 @@ export const MEDIA_FOLDERS = Object.freeze({
   charts: { extensions: ['.pdf', '.doc', '.docx', '.txt'], maxBytes: 10 * 1024 * 1024 },
   // Scans / photos attached to a chart's Media items (shown to students).
   chartMedia: { extensions: ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif'], maxBytes: 10 * 1024 * 1024 },
+  // Optional department picture (department form).
+  departmentImages: { extensions: ['.png', '.jpg', '.jpeg', '.webp', '.svg'], maxBytes: 2 * 1024 * 1024 },
 });
 
 const extOf = (name) => {

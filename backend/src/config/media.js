@@ -25,6 +25,18 @@ const MEDIA_FOLDERS = Object.freeze({
       '.gif': 'image/gif',
     }),
   }),
+  // Optional picture on a department (admin form; shown on the home page department cards).
+  departmentImages: Object.freeze({
+    label: 'Department images',
+    maxBytes: 2 * 1024 * 1024,
+    types: Object.freeze({
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.svg': 'image/svg+xml',
+    }),
+  }),
 });
 
 const MEDIA_FOLDER_LIST = Object.freeze(Object.keys(MEDIA_FOLDERS));

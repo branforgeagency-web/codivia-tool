@@ -1,6 +1,7 @@
 const { Allocation, Chart, ChartUpload, Department } = require('../models');
 const { MANAGER_ROLES } = require('../config/roles');
 const { CODE_ELEMENTS, DEPARTMENT_GROUP_LABELS } = require('../config/departments');
+const { deleteFile } = require('./media.service');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 
@@ -48,8 +49,8 @@ const queryDepartments = async ({ search, group, isActive, hasCharts }, actor) =
 
 // Public (no sign-in): active departments that have charts, for the sign-in / sign-up page.
 const getPublicDepartments = async () => {
-  const [docs, counts] = await Promise.all([Department.find({ isActive: true }).select('name icon group').sort({ order: 1, _id: 1 }).lean(), countCharts()]);
-  const results = docs.filter((d) => counts[d._id] > 0).map((d) => ({ key: d._id, name: d.name, icon: d.icon, group: d.group, chartCount: counts[d._id] }));
+  const [docs, counts] = await Promise.all([Department.find({ isActive: true }).select('name icon image group').sort({ order: 1, _id: 1 }).lean(), countCharts()]);
+  const results = docs.filter((d) => counts[d._id] > 0).map((d) => ({ key: d._id, name: d.name, icon: d.icon, image: d.image || null, group: d.group, chartCount: counts[d._id] }));
   return { results, totalResults: results.length };
 };
 
@@ -75,8 +76,11 @@ const createDepartment = async ({ key, ...body }, actor) => {
 const updateDepartment = async (key, updates, actor) => {
   const dept = await Department.findById(key);
   if (!dept) throw notFound();
+  const oldImage = dept.image && dept.image.key;
   Object.assign(dept, updates, { updatedBy: actor._id });
   await dept.save();
+  // Replaced or removed picture: drop the old file (best effort; deleteFile never throws on a missing key).
+  if (updates.image !== undefined && oldImage && oldImage !== (dept.image && dept.image.key)) await deleteFile(oldImage).catch(() => {});
   return withChartCount(dept, await countCharts([dept._id]));
 };
 
@@ -96,7 +100,9 @@ const deleteDepartment = async (key) => {
     throw new ApiError(httpStatus.CONFLICT, `${dept.name} has ${drafts} uploaded chart(s) on the Upload page. Delete them first, or set the department inactive.`);
   }
   await Allocation.deleteMany({ dept: dept._id }); // no charts left, so these ranges point at nothing
+  const imageKey = dept.image && dept.image.key;
   await dept.deleteOne();
+  if (imageKey) await deleteFile(imageKey).catch(() => {});
 };
 
 module.exports = {
