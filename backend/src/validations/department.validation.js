@@ -15,6 +15,7 @@ const keyParam = Joi.object({ key: key.required() });
 
 const name = Joi.string().trim().min(1).max(DEPARTMENT_LIMITS.name);
 const icon = Joi.string().trim().max(DEPARTMENT_LIMITS.icon).allow('');
+const description = Joi.string().trim().max(DEPARTMENT_LIMITS.description).allow('');
 const group = Joi.string().valid(...ALL_DEPARTMENT_GROUPS);
 // The object POST /media-upload returned (folder departmentImages), or null to remove the picture.
 const image = Joi.object({
@@ -46,6 +47,7 @@ const createDepartment = {
     key: key.required(),
     name: name.required(),
     icon,
+    description,
     image,
     group: group.required(),
     elements: elements.required(),
@@ -55,7 +57,7 @@ const createDepartment = {
 };
 
 const getDepartment = { params: keyParam };
-const updateDepartment = { params: keyParam, body: Joi.object({ name, icon, image, group, elements, order, isActive }).min(1) };
+const updateDepartment = { params: keyParam, body: Joi.object({ name, icon, description, image, group, elements, order, isActive }).min(1) };
 const deleteDepartment = { params: keyParam };
 
 module.exports = { getDepartments, createDepartment, getDepartment, updateDepartment, deleteDepartment };
