@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
-const { Payment, User } = require('../models');
+const { Payment, PurchaseGrant, User } = require('../models');
+const { expiryOf, EXPIRY_EXPR, daysLeft } = require('../utils/purchaseExpiry');
+const { syncGrants } = require('./purchaseGrant.service');
 const { PACKAGE_CURRENCY, levelLabel } = require('../config/packages');
 const {
   PAYMENT_STATUS,
@@ -23,20 +25,20 @@ const asId = (id) => new mongoose.Types.ObjectId(String(id));
 
 const stateOf = (p, now) => {
   if (p.status === PAYMENT_STATUS.REFUNDED) return PURCHASE_STATE.REFUNDED;
-  return !p.accessExpiresAt || new Date(p.accessExpiresAt) > now ? PURCHASE_STATE.ACTIVE : PURCHASE_STATE.EXPIRED;
+  const ends = expiryOf(p); // saved date, else paid date + access days
+  return !ends || ends > now ? PURCHASE_STATE.ACTIVE : PURCHASE_STATE.EXPIRED;
 };
 
 // Mongo filter for one derived state (always within PURCHASE_STATUSES).
 const stateFilter = (state, now) => {
   if (state === PURCHASE_STATE.REFUNDED) return { status: PAYMENT_STATUS.REFUNDED };
-  if (state === PURCHASE_STATE.ACTIVE) return { status: PAYMENT_STATUS.CAPTURED, $or: [{ accessExpiresAt: null }, { accessExpiresAt: { $gt: now } }] };
-  if (state === PURCHASE_STATE.EXPIRED) return { status: PAYMENT_STATUS.CAPTURED, accessExpiresAt: { $ne: null, $lte: now } };
+  if (state === PURCHASE_STATE.ACTIVE) return { status: PAYMENT_STATUS.CAPTURED, $expr: { $or: [{ $eq: [EXPIRY_EXPR, null] }, { $gt: [EXPIRY_EXPR, now] }] } };
+  if (state === PURCHASE_STATE.EXPIRED) return { status: PAYMENT_STATUS.CAPTURED, $expr: { $and: [{ $ne: [EXPIRY_EXPR, null] }, { $lte: [EXPIRY_EXPR, now] }] } };
   return { status: { $in: PURCHASE_STATUSES } };
 };
 
-const DAY = 24 * 60 * 60 * 1000;
-
-const view = (p, now, withUser) => {
+// grant = the PurchaseGrant made from this payment (which charts it unlocked), if any yet.
+const view = (p, now, withUser, grant) => {
   const snap = p.packageSnapshot || {};
   const state = stateOf(p, now);
   const out = {
@@ -48,10 +50,11 @@ const view = (p, now, withUser) => {
     orderId: p.orderId || '',
     paymentId: p.paymentId || '',
     paidAt: p.paidAt || p.createdAt || null,
-    accessExpiresAt: p.accessExpiresAt || null,
+    accessExpiresAt: expiryOf(p),
     refundedAt: p.refundedAt || null,
     state,
-    daysLeft: state === PURCHASE_STATE.ACTIVE && p.accessExpiresAt ? Math.max(0, Math.ceil((new Date(p.accessExpiresAt) - now) / DAY)) : null,
+    daysLeft: state === PURCHASE_STATE.ACTIVE ? daysLeft(expiryOf(p), now) : null,
+    charts: grant ? { start: grant.start, end: grant.end, level: grant.level, dept: grant.dept } : null, // null = not unlocked yet (student hasn't signed in since)
   };
   if (withUser) {
     const u = p.user && typeof p.user === 'object' && p.user.email !== undefined ? p.user : null;
@@ -91,6 +94,12 @@ const getMeta = async () => ({
   packages: await purchasedPackages(),
 });
 
+// PurchaseGrant per payment id, for the "Charts" column.
+const grantsFor = async (docs) => {
+  const grants = docs.length ? await PurchaseGrant.find({ payment: { $in: docs.map((d) => d._id) } }).select('payment dept level start end').lean() : [];
+  return new Map(grants.map((g) => [String(g.payment), g]));
+};
+
 // Admin list: search by user name / email, filter by package and state; tab counts follow search + package.
 const queryPurchases = async ({ search, packageId, state = 'all', page = 1, limit = PURCHASE_LIMITS.defaultLimit }) => {
   const now = new Date();
@@ -107,8 +116,9 @@ const queryPurchases = async ({ search, packageId, state = 'all', page = 1, limi
     Payment.countDocuments(filter),
     summarise(base, now),
   ]);
+  const grantOf = await grantsFor(docs);
   return {
-    results: docs.map((p) => view(p, now, true)),
+    results: docs.map((p) => view(p, now, true, grantOf.get(String(p._id)))),
     page,
     limit,
     totalPages: Math.max(1, Math.ceil(totalResults / limit)),
@@ -121,14 +131,16 @@ const queryPurchases = async ({ search, packageId, state = 'all', page = 1, limi
 // One user's purchases (admin student panel, and the student's own page). Unpaged: a user has few.
 const userPurchases = async (userId) => {
   if (!(await User.exists({ _id: userId }))) throw new ApiError(httpStatus.NOT_FOUND, 'User not found');
+  await syncGrants({ _id: asId(userId) }); // unlock anything bought since the last visit
   const now = new Date();
   const base = { user: asId(userId) };
   const [docs, summary] = await Promise.all([
     Payment.find({ ...base, status: { $in: PURCHASE_STATUSES } }).sort(NEWEST).lean(),
     summarise(base, now),
   ]);
+  const grantOf = await grantsFor(docs);
   return {
-    results: docs.map((p) => view(p, now, false)),
+    results: docs.map((p) => view(p, now, false, grantOf.get(String(p._id)))),
     statistics: { ...summary.counts, revenue: summary.revenue },
     states: PURCHASE_STATES,
     currency: PACKAGE_CURRENCY,

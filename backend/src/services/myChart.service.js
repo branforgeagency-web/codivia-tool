@@ -6,7 +6,9 @@ const chartWorkService = require('./chartWork.service');
 const studentAuditService = require('./studentAudit.service');
 const { studentAuditState, studentAuditActions } = studentAuditService;
 const { toStudentResult } = require('../utils/studentResult');
-const { allocationScope, countLevels, poolOf } = require('./allocation.service');
+const { countLevels } = require('./allocation.service');
+const { buildAccess } = require('./studentAccess.service');
+const { syncGrants, grantsOf } = require('./purchaseGrant.service');
 const { ALL_LEVELS } = require('../config/allocations');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -53,10 +55,15 @@ const scoresWithPosition = (studentId, depts) =>
     { $project: { _id: 0, chart: 1, dept: 1, accuracy: 1, position: { $arrayElemAt: ['$chart.position', 0] } } },
   ]);
 
-// Every allocated, active department with charts, as a card with progress. Ordered like the admin list.
+// Every allocated or purchased, active department the student can still work in, as a card with
+// progress. Ordered like the admin list. Charts = admin allocation + open packs (studentAccess.service);
+// a department whose packs have all ended (and no admin allocation) drops off.
 const buildCards = async (student) => {
-  const allocations = await Allocation.find({ student: student._id }).select('dept start end level').lean();
-  const keys = allocations.map((a) => a.dept);
+  const [allocations, grants] = await Promise.all([
+    Allocation.find({ student: student._id }).select('dept start end level').lean(),
+    grantsOf(student._id),
+  ]);
+  const keys = [...new Set([...allocations.map((a) => a.dept), ...grants.map((g) => g.dept)])];
   if (!keys.length) return [];
 
   const [departments, levels, scores] = await Promise.all([
@@ -64,18 +71,19 @@ const buildCards = async (student) => {
     countLevels(keys),
     scoresWithPosition(student._id, keys),
   ]);
-  const deptByKey = new Map(departments.map((d) => [d._id, d]));
-  // Each allocation's charts (by position, or the first N of a difficulty level).
-  const scoped = await Promise.all(
-    allocations.filter((a) => deptByKey.has(a.dept)).map(async (a) => ({ a, pool: poolOf(levels, a), scope: await allocationScope(a, poolOf(levels, a)) }))
+  const now = new Date();
+  const built = await Promise.all(
+    departments.map(async (d) => ({
+      d,
+      acc: await buildAccess({ dept: d._id, allocation: allocations.find((a) => a.dept === d._id), grants: grants.filter((g) => g.dept === d._id), levels, now }),
+    }))
   );
 
-  return scoped
-    .filter(({ scope }) => scope)
-    .map(({ a, pool, scope }) => {
-      const d = deptByKey.get(a.dept);
-      const { range, assigned, level } = scope;
-      const inRange = scores.filter((s) => s.dept === a.dept && scope.has({ _id: s.chart, position: s.position }));
+  return built
+    .filter(({ acc }) => acc.anyOpen && (acc.charts.length || acc.packs.length))
+    .map(({ d, acc }) => {
+      const inRange = scores.filter((s) => s.dept === d._id && acc.has({ _id: s.chart }));
+      const assigned = acc.charts.length;
       const worked = inRange.length;
       return {
         key: d._id,
@@ -84,15 +92,16 @@ const buildCards = async (student) => {
         group: d.group,
         elements: d.elements,
         order: d.order,
-        pool,
-        range,
-        level,
+        pool: acc.pool,
+        range: acc.range || { start: 1, end: 0 },
+        level: acc.level,
         assigned,
         worked,
-        remaining: assigned - worked,
+        remaining: Math.max(0, assigned - worked),
         avg: average(inRange.map((s) => s.accuracy)),
-        percent: Math.round((worked / assigned) * 100),
+        percent: assigned ? Math.round((worked / assigned) * 100) : 0,
         status: statusOf(assigned, worked),
+        packs: acc.packs, // bought packs: state, expiry, days left, charts available
       };
     })
     .sort((x, y) => x.order - y.order)
@@ -119,6 +128,7 @@ const overallStats = async (student) => {
 //                 deptAccuracy: [{ key, name, worked, assigned, avg }],
 //                 totalWorked, overallAvg, certificates: { threshold, earned, depts, anyCertified } }
 const getMyDepartments = async (student, { search, status = 'all', page = 1, limit = 10 } = {}) => {
+  await syncGrants(student); // new home-site purchases become packs here
   const [cards, overall] = await Promise.all([buildCards(student), overallStats(student)]);
   const certified = new Set(overall.certificates.depts);
   const all = cards.map((d) => ({ ...d, certified: certified.has(d.key) }));
@@ -145,22 +155,27 @@ const getMyDepartments = async (student, { search, status = 'all', page = 1, lim
   };
 };
 
-// The student's allocated range in one department, or 404.
-// scope = the charts it covers (allocationService.allocationScope); pool = charts of its level.
+// The student's charts in one department (admin allocation + bought packs), or 404.
+// scope = { match (Chart filter), has(chart), access(id) → null | lock, packs, assigned, range, level }.
 const findMyRange = async (student, deptKey) => {
-  const [allocation, department, levels] = await Promise.all([
+  const [allocation, grants, department, levels] = await Promise.all([
     Allocation.findOne({ student: student._id, dept: deptKey }).select('dept start end level').lean(),
+    grantsOf(student._id, deptKey),
     Department.findOne({ _id: deptKey, isActive: true }).select('name icon group elements').lean(),
     countLevels([deptKey]),
   ]);
-  if (!allocation || !department) throw notAllocated();
-  const pool = poolOf(levels, allocation);
-  const scope = await allocationScope(allocation, pool);
-  if (!scope) throw notAllocated();
-  return { department, pool, scope, range: scope.range };
+  if ((!allocation && !grants.length) || !department) throw notAllocated();
+  const scope = await buildAccess({ dept: deptKey, allocation, grants, levels });
+  if (!scope.charts.length && !grants.length) throw notAllocated();
+  return { department, pool: scope.pool, scope, range: scope.range };
 };
 
-// Where a chart sits in the student's queue: deferred, done (scored or transferred) or to do.
+// A chart only ended packs gave: 403 with the reason (e.g. an old bookmark), not a bare 404.
+const assertOpen = (scope, chartId) => {
+  const lock = scope.access(chartId);
+  if (lock) throw new ApiError(httpStatus.FORBIDDEN, lock.hint, [{ field: 'access', message: lock.label }]);
+};
+
 const tabOf = (work, scored) => {
   if (work && work.status === WORK_STATUS.DEFERRED) return 'deferred';
   if (scored || (work && work.status === WORK_STATUS.TRANSFERRED)) return 'done';
@@ -210,6 +225,7 @@ const pickSetting = (asked, counts) => {
 // name and record header.
 const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', setting: asked, sort = 'position', page = 1, limit = 10 } = {}) => {
   const sortBy = (QUEUE_SORTS.find((x) => x.key === sort) || QUEUE_SORTS[0]).by;
+  await syncGrants(student);
   const { department, pool, scope, range } = await findMyRange(student, deptKey);
   const inRange = scope.match;
 
@@ -275,6 +291,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
       range,
       allAssigned: scope.assigned,
       level: scope.level || ALL_LEVELS,
+      packs: scope.packs, // bought packs for this department (state, expiry, days left)
       assigned,
       worked: stats.worked,
       avg: stats.avg,
@@ -298,6 +315,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
         patient: c.patient ? c.patient.name : '',
         ...queueColumns(c),
         tab: tabOf(work, !!score),
+        access: scope.access(c._id), // null = open; else { key: expired | refunded, label, hint, at }
         accuracy: score ? score.accuracy : null,
         audited: Boolean(score && score.audit), // an auditor reviewed this submission
         auditState: studentAuditState(score, auditOf.get(c._id)), // { key, label, tone, hint } or null (not submitted)
@@ -344,6 +362,7 @@ const isInpatientDept = isInpatientElements;
 // saved work and the option lists. Never the answer key. Only charts in the student's range.
 const getMyChart = async (student, deptKey, chartId) => {
   const { department, scope } = await findMyRange(student, deptKey);
+  assertOpen(scope, chartId);
   const chart = await Chart.findOne({ $and: [scope.match, { _id: chartId }] })
     .select('-answerKey -keyMeta -cdiResponse -createdAt -updatedAt -__v')
     .lean();
@@ -407,6 +426,7 @@ const isAssessment = (chart) => !!(chart && chart.keyMeta && chart.keyMeta.ip &&
 // return { hidden } until the chart is submitted, so the DRG can't be found by trial and error.
 const groupMyChart = async (student, deptKey, chartId, body) => {
   const { department, scope } = await findMyRange(student, deptKey);
+  assertOpen(scope, chartId);
   const chart = await Chart.findOne({ $and: [scope.match, { _id: chartId }] })
     .select('patient.age encounter encounterType billingType keyMeta.ip.mode')
     .lean();

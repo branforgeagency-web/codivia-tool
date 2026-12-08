@@ -20,3 +20,17 @@
 }
 .pu-select:focus { outline: none; border-color: #f26722; box-shadow: 0 0 0 4px rgba(242, 103, 34, 0.12); }
 .pu-section { margin-top: 18px; }
+
+/* Bought packs strip (PackStrip): chart list header and My Charts card */
+.pu-packs { list-style: none; margin: 10px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pu-pack { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; }
+.pu-pack .bi { color: #f26722; }
+.pu-pack.expired, .pu-pack.refunded { background: #f7f7f8; }
+.pu-pack.expired .bi, .pu-pack.refunded .bi { color: var(--muted); }
+.pu-pack-name { font-weight: 600; color: var(--ink); }
+.pu-pack-name small { font-weight: 500; color: var(--muted); }
+.pu-pack-meta { color: var(--muted); flex: 1 1 auto; }
+.pu-packs.compact { margin: 8px 0 0; }
+.pu-packs.compact .pu-pack { padding: 6px 8px; font-size: 12px; gap: 6px; }
+/* Chart row closed because its pack ended */
+.pu-lock { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; }

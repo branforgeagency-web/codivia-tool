@@ -15,6 +15,7 @@ const base = (w, { prev, audit }) => {
   stub('Chart', { findById: () => q(chartDoc), findOne: () => q(chartDoc) });
   stub('Allocation', { find: () => q([{ dept: 'EM', start: 1, end: 10, level: 'all' }]), findOne: () => q({ dept: 'EM', start: 1, end: 10, level: 'all' }) });
   stub('Department', { findById: () => q({ _id: 'EM', elements: [] }) });
+  stub('PurchaseGrant', { find: () => q([]) }); // no bought packs
   stub('ChartWork', { findOne: () => q(null), findOneAndUpdate: async () => ({}), updateOne: async () => ({}) });
   stub('ChartAttempt', { countDocuments: async () => 0, findOne: () => q(null), find: () => q([]), create: async (d) => (w.attempt = d) });
   stub('ChartResult', {

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Allocation, Chart, ChartResult, ChartWork, Department } = require('../src/models');
+const { Allocation, Chart, ChartResult, ChartWork, Department, PurchaseGrant } = require('../src/models');
 const { getMyProgress } = require('../src/services/myProgress.service');
 
 const queryResult = (rows) => ({
@@ -11,7 +11,7 @@ const queryResult = (rows) => ({
 });
 
 test('returns only the signed-in student progress and server-filtered status counts', async (t) => {
-  const models = { Allocation, Chart, ChartResult, ChartWork, Department };
+  const models = { Allocation, Chart, ChartResult, ChartWork, Department, PurchaseGrant };
   const originals = Object.fromEntries(
     Object.entries(models).map(([name, model]) => [name, { find: model.find, aggregate: model.aggregate }])
   );
@@ -20,6 +20,7 @@ test('returns only the signed-in student progress and server-filtered status cou
   });
 
   const studentId = '0123456789abcdef01234567';
+  PurchaseGrant.find = () => queryResult([]); // no bought packs
   Allocation.find = (query) => {
     assert.deepEqual(query, { student: studentId });
     return queryResult([{ dept: 'CARDIO' }, { dept: 'GI' }, { dept: 'FP' }]);

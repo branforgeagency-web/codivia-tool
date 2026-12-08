@@ -67,6 +67,23 @@ function columns({ withUser, states, currency, text }) {
         </div>
       ),
     },
+    {
+      key: 'charts',
+      header: 'Charts unlocked',
+      render: (r) =>
+        r.charts ? (
+          <div className="pu-user">
+            <span className="pu-plain">
+              {r.charts.dept} {r.charts.start}–{r.charts.end}
+            </span>
+            {r.package.levelLabel && <span>{r.package.levelLabel} charts</span>}
+          </div>
+        ) : (
+          <span className="pu-user">
+            <span>{r.state === 'refunded' ? '—' : (text && text.notUnlocked) || 'Pending'}</span>
+          </span>
+        ),
+    },
     { key: 'state', header: 'Status', render: (r) => <PurchaseState state={r.state} states={states} /> },
   );
   return cols;

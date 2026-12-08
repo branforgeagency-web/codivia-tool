@@ -28,6 +28,7 @@ const PURCHASE_TEXT = Object.freeze({
   mySubtitle: 'Packages you bought on the Codivia website.',
   empty: 'No purchases yet.',
   neverExpires: 'No expiry',
+  notUnlocked: 'Unlocks at next sign-in', // purchase not turned into charts yet (student hasn't opened their charts since)
   searchPlaceholder: 'Search by name or email',
 });
 

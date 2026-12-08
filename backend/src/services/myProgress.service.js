@@ -1,4 +1,4 @@
-const { Allocation, Chart, ChartResult, ChartWork, Department } = require('../models');
+const { Allocation, Chart, ChartResult, ChartWork, Department, PurchaseGrant } = require('../models');
 const { PRODUCTIVITY } = require('../config/productivity');
 const { CERT_THRESHOLD } = require('../config/certificates');
 
@@ -41,7 +41,7 @@ const productivityOf = async (studentId) => {
 
 const getMyProgress = async (student, { status = 'all' } = {}) => {
   const [allocations, aggregates, productivity] = await Promise.all([
-    Allocation.find({ student: student._id }).select('dept').lean(),
+    Allocation.find({ student: student._id }).select('dept').lean().then(async (rows) => [...rows, ...(await PurchaseGrant.find({ student: student._id }).select('dept').lean())]),
     ChartResult.aggregate([
       { $match: { student: student._id } },
       {
@@ -54,7 +54,7 @@ const getMyProgress = async (student, { status = 'all' } = {}) => {
     productivityOf(student._id),
   ]);
 
-  const keys = allocations.map((allocation) => allocation.dept);
+  const keys = [...new Set(allocations.map((allocation) => allocation.dept))]; // allocated + bought departments
   const [departments, pools] = keys.length
     ? await Promise.all([
         Department.find({ _id: { $in: keys }, isActive: true })

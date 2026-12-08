@@ -14,6 +14,7 @@ import { post } from '../../services/apiHelper.js';
 import { MY_CHART_REDO, MY_DEPT_CHARTS } from '../../services/endpoints.js';
 import { errorText } from '../../utils/apiError.js';
 import { useReference, workTypeInfo } from '../../hooks/useReference.js';
+import { PackStrip } from '../../components/purchases/PackStrip.jsx';
 
 // ---- Student: one department's chart queue ----
 // Data: GET /my-charts/:dept/charts — the signed-in student's allocated charts, 10 per page.
@@ -203,8 +204,26 @@ function Cell({ col, c, t, onOpen, buttons, onRedo }) {
     case 'priority':
       return c.priority ? <span style={pill(TYPE_TONE.navy)}>{c.priority}</span> : <span style={cellText}>—</span>;
     case 'status':
-      return <Status c={c} />;
+      return (
+        <>
+          {/* Closed: the pack that gave this chart has ended (label / hint from the server). */}
+          {c.access && (
+            <div className="pu-lock">
+              <span className={'dc-badge ' + (c.access.key === 'refunded' ? 'warn' : 'muted')} title={c.access.hint}>
+                <i className="bi bi-lock" aria-hidden="true" /> {c.access.label}
+              </span>
+            </div>
+          )}
+          <Status c={c} />
+        </>
+      );
     case 'action':
+      if (c.access)
+        return (
+          <button className="btn btn-ghost" style={{ whiteSpace: 'nowrap' }} disabled title={c.access.hint}>
+            <i className="bi bi-lock" aria-hidden="true" /> {c.access.label}
+          </button>
+        );
       if (c.auditActions && buttons) return <AuditActions c={c} buttons={buttons} onOpen={onOpen} onRedo={onRedo} />;
       return (
         <button className={'btn ' + (c.accuracy !== null ? 'btn-ghost' : 'btn-teal')} style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c)}>
@@ -270,6 +289,7 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
         <h1>{d.name}</h1>
         <p>{(sum.allAssigned ?? sum.assigned) + ' charts allocated to you · ' + (d.elements || []).map((x) => ELEMENT_LABELS[x] || x).join(' · ')}</p>
       </div>
+      <PackStrip packs={sum.packs} />
       {settings.length > 0 && <SettingPicker settings={settings} value={shown} onPick={pickSetting} />}
       <div className="stat-row">
         {/* Tiles per coding setting come from the backend (config/codingSettings.js). */}

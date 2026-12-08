@@ -1,10 +1,12 @@
 /* CODIVIA platform — one allocated department on My Charts: icon, status, code sets,
    charts worked of assigned, remaining, accuracy, allocated range, and the open button.
-   Props: dept = { key, name, group, elements, assigned, worked, avg, remaining, percent, range, status }
+   Props: dept = { key, name, group, elements, assigned, worked, avg, remaining, percent, range, status,
+   packs (bought packs, see PackStrip) }
    (status: 'new' | 'active' | 'complete'), onOpen(key).
    Styles: .chart-department* in styles/app.css + refinements.css */
 import { DeptIcon } from '../ui/DeptIcon.jsx';
 import { ElementTiles } from '../ui/ElementTiles.jsx';
+import { PackStrip } from '../purchases/PackStrip.jsx';
 
 const STATUS_LABEL = { complete: 'Completed', active: 'In progress', new: 'Not started' };
 
@@ -38,6 +40,7 @@ export function DeptChartCard({ dept: d, onOpen }) {
         <span>{d.remaining} remaining</span>
         <span>{d.worked ? d.avg + '% avg accuracy' : 'Your next challenge'}</span>
       </div>
+      <PackStrip packs={d.packs} compact />
       <div className="chart-department-footer">
         <span>{d.range ? `Charts ${d.range.start}–${d.range.end}` : 'No charts assigned'}</span>
         <button
