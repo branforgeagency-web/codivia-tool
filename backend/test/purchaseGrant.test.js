@@ -68,3 +68,20 @@ test('pack state and chart lock', () => {
   assert.equal(lock.key, 'expired');
   assert.match(lock.hint, /Starter access ended on 01 Dec 2026/);
 });
+
+test('the set picked on the home page is unlocked as is; re-buying an expired set opens it again', () => {
+  const set = (id, chartStart, chartEnd, paidAt) =>
+    pay(id, { paidAt: new Date(paidAt), packageSnapshot: { name: '10 chart pack', dept: 'CARDIO', level: 'beginner', chartCount: 10, chartStart, chartEnd, accessDays: 30 } });
+  const old = { _id: 'g1', payment: 'p1', dept: 'CARDIO', level: 'beginner', start: 1, end: 10, expiresAt: new Date('2026-11-01'), revokedAt: null };
+  const { creates } = planGrants({
+    student: 's1',
+    payments: [set('p1', 1, 10, '2026-10-02'), set('p2', 1, 10, '2026-12-05'), set('p3', 11, 20, '2026-12-06')],
+    grants: [{ ...old, expiresAt: expiryOf(set('p1', 1, 10, '2026-10-02')) }],
+    allocations: [],
+    now,
+  });
+  assert.deepEqual(creates.map((g) => [String(g.payment), g.start, g.end, g.chartCount]), [
+    ['p2', 1, 10, 10], // same set again: 1–10 open again
+    ['p3', 11, 20, 10], // other set: only 11–20
+  ]);
+});

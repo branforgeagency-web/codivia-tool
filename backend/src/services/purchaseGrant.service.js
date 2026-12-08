@@ -14,9 +14,18 @@ const onlyDuplicates = (e) => e && (e.code === DUPLICATE_KEY || ((e.writeErrors 
 
 const isGrantOpen = (g, now = new Date()) => !g.revokedAt && (!g.expiresAt || new Date(g.expiresAt) > now);
 
-// Pure: the grants to create / update for this student's payments. A new pack takes the next
-// `chartCount` charts of its level after what the student already has at that level (admin
-// allocation or earlier packs), oldest payment first, so buying again gives new charts.
+// The set the student picked on the home page (packageSnapshot.chartStart..chartEnd), if valid.
+const pickedRange = (snap) => {
+  const start = Number(snap.chartStart);
+  const end = Number(snap.chartEnd);
+  return Number.isInteger(start) && Number.isInteger(end) && start >= 1 && end >= start ? { start, end } : null;
+};
+
+// Pure: the grants to create / update for this student's payments. A pack unlocks the set the
+// student picked on the home page (chartStart..chartEnd: chart numbers of that level in the
+// department, upload order). Buying a set again after it expired re-opens it (drafts and scores
+// kept); another set opens only that set. Older purchases without a set take the next
+// `chartCount` charts of the level after what the student already has.
 const planGrants = ({ student, payments, grants, allocations, now = new Date() }) => {
   const byPayment = new Map(grants.map((g) => [String(g.payment), g]));
   const lastEnd = new Map();
@@ -42,10 +51,11 @@ const planGrants = ({ student, payments, grants, allocations, now = new Date() }
     const chartCount = Number(snap.chartCount);
     if (!dept || !(chartCount >= 1)) return;
     const level = ALLOCATION_LEVEL_KEYS.includes(snap.level) ? snap.level : ALL_LEVELS;
-    const start = (lastEnd.get(keyOf(dept, level)) || 0) + 1;
-    const end = start + chartCount - 1;
+    const picked = pickedRange(snap);
+    const start = picked ? picked.start : (lastEnd.get(keyOf(dept, level)) || 0) + 1;
+    const end = picked ? picked.end : start + chartCount - 1;
     bump(keyOf(dept, level), end);
-    creates.push({ student, payment: p._id, package: p.package || null, name: snap.name || '', dept, level, chartCount, start, end, paidAt: p.paidAt || p.createdAt || null, expiresAt, revokedAt: null });
+    creates.push({ student, payment: p._id, package: p.package || null, name: snap.name || '', dept, level, chartCount: end - start + 1, start, end, paidAt: p.paidAt || p.createdAt || null, expiresAt, revokedAt: null });
   });
   return { creates, updates };
 };
