@@ -16,6 +16,7 @@ const departmentSchema = new mongoose.Schema(
     _id: { type: String, required: true, uppercase: true, trim: true, match: DEPARTMENT_KEY_PATTERN },
     name: { type: String, required: true, trim: true, maxlength: DEPARTMENT_LIMITS.name },
     icon: { type: String, trim: true, default: '', maxlength: DEPARTMENT_LIMITS.icon },
+    description: { type: String, trim: true, default: '', maxlength: DEPARTMENT_LIMITS.description }, // optional, shown on the home page
     // Optional picture (S3, folder departmentImages), as POST /media-upload returned it. null = none.
     image: {
       type: new mongoose.Schema({ key: String, url: String, name: String, size: Number, mimeType: String }, { _id: false }),

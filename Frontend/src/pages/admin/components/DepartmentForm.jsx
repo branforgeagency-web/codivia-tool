@@ -8,8 +8,8 @@ import { MEDIA_FOLDERS, checkMediaFile, uploadMedia } from '../../../services/me
 
 // ---- Admin: add or edit a department (Departments page → Add department / pencil). Styles: .md-* / .as-* / .df-*
 // Options (groups, code sets) come from GET /departments/meta.
-// Add:  POST /departments { key, name, icon, image, group, elements, isActive }
-// Edit: PATCH /departments/:key { name?, icon?, image?, group?, elements?, isActive? } (the key cannot change).
+// Add:  POST /departments { key, name, icon, description, image, group, elements, isActive }
+// Edit: PATCH /departments/:key { name?, icon?, description?, image?, group?, elements?, isActive? } (the key cannot change).
 // image (optional): the file is uploaded on Save (POST /media-upload, folder departmentImages); null removes it. ----
 
 const IMAGE_FOLDER = 'departmentImages';
@@ -23,6 +23,7 @@ export function DepartmentForm({ dept, onClose, onSaved }) {
   const [key, setKey] = useState(dept ? dept.key : '');
   const [name, setName] = useState(dept ? dept.name : '');
   const [icon, setIcon] = useState(dept ? dept.icon || '' : '');
+  const [description, setDescription] = useState(dept ? dept.description || '' : '');
   const [group, setGroup] = useState(dept ? dept.group : '');
   const [elements, setElements] = useState(dept ? dept.elements || [] : []);
   const [isActive, setIsActive] = useState(dept ? dept.isActive !== false : true);
@@ -58,6 +59,7 @@ export function DepartmentForm({ dept, onClose, onSaved }) {
     const c = {};
     if (name.trim() !== dept.name) c.name = name.trim();
     if (icon.trim() !== (dept.icon || '')) c.icon = icon.trim();
+    if (description.trim() !== (dept.description || '')) c.description = description.trim();
     if (group !== dept.group) c.group = group;
     const before = [...(dept.elements || [])].sort().join(',');
     if ([...elements].sort().join(',') !== before) c.elements = elements;
@@ -83,7 +85,7 @@ export function DepartmentForm({ dept, onClose, onSaved }) {
       const picture = file ? await uploadMedia(file, { folder: IMAGE_FOLDER }) : image;
       const saved = editing
         ? await patch(DEPARTMENT(dept.key), { ...changes(), ...(file ? { image: picture } : {}) })
-        : await post(DEPARTMENTS, { key, name: name.trim(), icon: icon.trim(), image: picture, group, elements, isActive });
+        : await post(DEPARTMENTS, { key, name: name.trim(), icon: icon.trim(), description: description.trim(), image: picture, group, elements, isActive });
       onSaved && onSaved(saved);
       onClose();
     } catch (e) {
@@ -203,6 +205,21 @@ export function DepartmentForm({ dept, onClose, onSaved }) {
             <span>Name</span>
             <input value={name} maxLength={100} autoFocus={editing} onChange={(e) => setName(e.target.value)} placeholder="e.g. Neurology" aria-invalid={!!fieldErrors.name} />
             {fieldErrors.name && <em>{fieldErrors.name}</em>}
+          </label>
+          <label className="as-field">
+            <span>Description</span>
+            <textarea
+              rows={3}
+              value={description}
+              maxLength={(meta.limits || {}).description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. Heart and blood vessel charts: cath lab, echo, EP and clinic visits."
+              aria-invalid={!!fieldErrors.description}
+            />
+            <small>
+              Optional. Shown on the home page.{(meta.limits || {}).description ? ` ${description.length}/${meta.limits.description}` : ''}
+            </small>
+            {fieldErrors.description && <em>{fieldErrors.description}</em>}
           </label>
           <fieldset className="as-field">
             <legend>Group</legend>

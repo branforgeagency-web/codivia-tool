@@ -1,6 +1,6 @@
 const { Allocation, Chart, ChartUpload, Department } = require('../models');
 const { MANAGER_ROLES } = require('../config/roles');
-const { CODE_ELEMENTS, DEPARTMENT_GROUP_LABELS } = require('../config/departments');
+const { CODE_ELEMENTS, DEPARTMENT_GROUP_LABELS, DEPARTMENT_LIMITS } = require('../config/departments');
 const { deleteFile } = require('./media.service');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -28,6 +28,7 @@ const findVisible = async (key, actor) => {
 const getMeta = () => ({
   groups: Object.entries(DEPARTMENT_GROUP_LABELS).map(([key, label]) => ({ key, label })),
   elements: Object.entries(CODE_ELEMENTS).map(([key, label]) => ({ key, label })),
+  limits: DEPARTMENT_LIMITS, // form max lengths
 });
 
 // Not paginated: there are only a few dozen departments.
@@ -49,8 +50,8 @@ const queryDepartments = async ({ search, group, isActive, hasCharts }, actor) =
 
 // Public (no sign-in): active departments that have charts, for the sign-in / sign-up page.
 const getPublicDepartments = async () => {
-  const [docs, counts] = await Promise.all([Department.find({ isActive: true }).select('name icon image group').sort({ order: 1, _id: 1 }).lean(), countCharts()]);
-  const results = docs.filter((d) => counts[d._id] > 0).map((d) => ({ key: d._id, name: d.name, icon: d.icon, image: d.image || null, group: d.group, chartCount: counts[d._id] }));
+  const [docs, counts] = await Promise.all([Department.find({ isActive: true }).select('name icon description image group').sort({ order: 1, _id: 1 }).lean(), countCharts()]);
+  const results = docs.filter((d) => counts[d._id] > 0).map((d) => ({ key: d._id, name: d.name, icon: d.icon, description: d.description || '', image: d.image || null, group: d.group, chartCount: counts[d._id] }));
   return { results, totalResults: results.length };
 };
 
