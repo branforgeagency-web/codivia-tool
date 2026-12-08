@@ -8,6 +8,8 @@ const {
   PACKAGE_BADGES,
   PACKAGE_STATUSES,
   PACKAGE_SORTS,
+  PACKAGE_LEVELS,
+  levelLabel,
 } = require('../config/packages');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -17,7 +19,7 @@ const httpStatus = require('../utils/httpStatus');
 
 const LIVE = Object.freeze({ deletedAt: null });
 const ON_SALE = Object.freeze({ ...LIVE, status: PACKAGE_STATUS.ACTIVE });
-const PUBLIC_FIELDS = 'name badge dept chartCount price mrp description highlightNote features accessDays ctaLabel footnote featured';
+const PUBLIC_FIELDS = 'name badge dept chartCount level price mrp description highlightNote features accessDays ctaLabel footnote featured';
 const DEPT_FIELDS = 'name icon group';
 const BY_PRICE = Object.freeze({ price: 1, chartCount: 1, _id: 1 });
 
@@ -37,6 +39,8 @@ const view = (p, admin = false) => {
     dept: p.dept,
     department: deptView(p.department, p.dept),
     chartCount: p.chartCount,
+    level: p.level || PACKAGE_DEFAULTS.level,
+    levelLabel: levelLabel(p.level || PACKAGE_DEFAULTS.level),
     price: p.price,
     mrp: p.mrp,
     discountPercent: p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0,
@@ -74,6 +78,7 @@ const getMeta = () => ({
   currency: PACKAGE_CURRENCY,
   defaults: PACKAGE_DEFAULTS,
   badges: PACKAGE_BADGES,
+  levels: PACKAGE_LEVELS,
 });
 
 // Admin list: filter tabs + statistics cover every package; status / dept / search / sort / page change `results`.

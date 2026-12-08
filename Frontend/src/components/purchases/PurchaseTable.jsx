@@ -47,7 +47,7 @@ function columns({ withUser, states, currency, text }) {
       render: (r) => (
         <div className="pu-user">
           <b>{r.package.name}</b>
-          <span>{[r.package.dept, r.package.chartCount != null && `${r.package.chartCount} charts`].filter(Boolean).join(' · ')}</span>
+          <span>{[r.package.dept, r.package.chartCount != null && `${r.package.chartCount} charts`, r.package.levelLabel].filter(Boolean).join(' · ')}</span>
         </div>
       ),
     },

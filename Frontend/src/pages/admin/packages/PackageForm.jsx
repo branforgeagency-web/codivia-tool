@@ -17,6 +17,7 @@ const formOf = (pkg, defaults) => ({
   badge: pkg ? pkg.badge : '',
   dept: pkg ? pkg.dept : '',
   chartCount: pkg ? String(pkg.chartCount) : '',
+  level: pkg ? pkg.level || defaults.level : defaults.level,
   price: pkg ? String(pkg.price) : '',
   mrp: pkg && pkg.mrp != null ? String(pkg.mrp) : '',
   description: pkg ? pkg.description : '',
@@ -42,7 +43,7 @@ const bodyOf = (f) => {
 
 export function PackageForm({ pkg, meta, onClose, onSaved }) {
   const editing = !!pkg;
-  const { limits: L, defaults, badges, currency, statuses } = meta;
+  const { limits: L, defaults, badges, currency, statuses, levels } = meta;
   const departments = useDepartments();
   const deptList = useMemo(() => Object.values(departments).sort((a, b) => a.name.localeCompare(b.name)), [departments]);
   const [f, setF] = useState(() => formOf(pkg, defaults));
@@ -166,6 +167,19 @@ export function PackageForm({ pkg, meta, onClose, onSaved }) {
               <Err k="chartCount" />
             </label>
           </div>
+
+          <label className="as-field">
+            <span>Difficulty level</span>
+            <select value={f.level} onChange={set('level')} aria-invalid={!!errs.level}>
+              {levels.map((l) => (
+                <option key={l.key} value={l.key}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <small>Which charts a buyer gets: only this difficulty, or any level.</small>
+            <Err k="level" />
+          </label>
 
           <div className="pk-row">
             <label className="as-field">

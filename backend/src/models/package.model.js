@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { PACKAGE_STATUS, PACKAGE_STATUSES, PACKAGE_LIMITS: L } = require('../config/packages');
+const { PACKAGE_STATUS, PACKAGE_STATUSES, PACKAGE_LIMITS: L, PACKAGE_LEVEL_KEYS, PACKAGE_DEFAULTS } = require('../config/packages');
 const { toJSON } = require('./plugins');
 
 const { ObjectId } = mongoose.Schema.Types;
@@ -12,6 +12,7 @@ const packageSchema = new mongoose.Schema(
     badge: { type: String, trim: true, default: '', maxlength: L.badge },
     dept: { type: String, ref: 'Department', required: true, uppercase: true, trim: true },
     chartCount: { type: Number, required: true, min: 1, max: L.chartCount },
+    level: { type: String, enum: PACKAGE_LEVEL_KEYS, default: PACKAGE_DEFAULTS.level }, // chart difficulty; 'all' = any level
     price: { type: Number, required: true, min: 0, max: L.price },
     mrp: { type: Number, default: null, min: 0, max: L.price },
     description: { type: String, trim: true, default: '', maxlength: L.description },

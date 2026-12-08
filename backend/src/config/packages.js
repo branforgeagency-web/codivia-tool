@@ -1,3 +1,5 @@
+const { ALL_LEVELS, ALLOCATION_LEVELS, ALLOCATION_LEVEL_KEYS } = require('./allocations');
+
 // Chart packages ("50 Charts Pack" …): sold on the public home page (separate project, same DB / API).
 // Admin creates them on /admin/packages; the home page reads active ones from GET /packages.
 // Catalog only for now: buying a package does not unlock charts in this app yet.
@@ -48,9 +50,15 @@ const PACKAGE_DEFAULTS = Object.freeze({
   ctaLabel: 'Buy pack & unlock software',
   footnote: 'Instant Access Credentials Provided',
   accessDays: 30,
+  level: ALL_LEVELS,
 });
 
 // Badge suggestions in the form (free text is allowed too).
+// Difficulty of the charts in a pack = the allocation levels, so a purchase maps straight to an allocation.
+const PACKAGE_LEVELS = ALLOCATION_LEVELS;
+const PACKAGE_LEVEL_KEYS = ALLOCATION_LEVEL_KEYS;
+const levelLabel = (key) => (PACKAGE_LEVELS.find((l) => l.key === key) || PACKAGE_LEVELS[0]).label;
+
 const PACKAGE_BADGES = Object.freeze(['Starter', 'Foundation', 'Most popular', 'Advanced', 'Pro volume', 'Mastery pack']);
 
 module.exports = {
@@ -64,4 +72,7 @@ module.exports = {
   PACKAGE_CURRENCY,
   PACKAGE_DEFAULTS,
   PACKAGE_BADGES,
+  PACKAGE_LEVELS,
+  PACKAGE_LEVEL_KEYS,
+  levelLabel,
 };

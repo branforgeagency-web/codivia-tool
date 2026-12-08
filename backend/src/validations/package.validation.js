@@ -1,6 +1,6 @@
 const Joi = require('joi');
 const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
-const { PACKAGE_FILTER_KEYS, PACKAGE_SORT_FIELDS, PACKAGE_STATUSES, PACKAGE_LIMITS: L } = require('../config/packages');
+const { PACKAGE_FILTER_KEYS, PACKAGE_SORT_FIELDS, PACKAGE_STATUSES, PACKAGE_LEVEL_KEYS, PACKAGE_LIMITS: L } = require('../config/packages');
 const { objectId } = require('./custom.validation');
 
 const packageId = Joi.string().custom(objectId).required();
@@ -18,6 +18,7 @@ const fields = {
   badge: text(L.badge),
   dept,
   chartCount: Joi.number().integer().min(1).max(L.chartCount),
+  level: Joi.string().valid(...PACKAGE_LEVEL_KEYS),
   price: money(L.price),
   mrp: money(L.price).allow(null),
   description: text(L.description),
@@ -56,6 +57,7 @@ const createPackage = {
     name: fields.name.required(),
     dept: fields.dept.required(),
     chartCount: fields.chartCount.required(),
+    level: fields.level.required(),
     price: fields.price.required(),
     accessDays: fields.accessDays.required(),
   }).custom(mrpAbovePrice),

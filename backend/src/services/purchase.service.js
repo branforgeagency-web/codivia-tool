@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { Payment, User } = require('../models');
-const { PACKAGE_CURRENCY } = require('../config/packages');
+const { PACKAGE_CURRENCY, levelLabel } = require('../config/packages');
 const {
   PAYMENT_STATUS,
   PURCHASE_STATUSES,
@@ -41,7 +41,7 @@ const view = (p, now, withUser) => {
   const state = stateOf(p, now);
   const out = {
     id: String(p._id),
-    package: { id: p.package ? String(p.package) : null, name: snap.name || '—', dept: snap.dept || '', chartCount: snap.chartCount ?? null, accessDays: snap.accessDays ?? null },
+    package: { id: p.package ? String(p.package) : null, name: snap.name || '—', dept: snap.dept || '', chartCount: snap.chartCount ?? null, level: snap.level || null, levelLabel: snap.level ? levelLabel(snap.level) : '', accessDays: snap.accessDays ?? null },
     amount: p.amount ?? 0,
     currency: p.currency || PACKAGE_CURRENCY.code,
     method: p.method ? PAYMENT_METHODS[p.method] || p.method : '',

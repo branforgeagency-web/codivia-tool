@@ -8,7 +8,7 @@ const paymentSchema = new mongoose.Schema(
   {
     user: { type: ObjectId, ref: 'User' },
     package: { type: ObjectId, ref: 'Package' },
-    packageSnapshot: { name: String, dept: String, chartCount: Number, accessDays: Number, price: Number }, // as bought
+    packageSnapshot: { name: String, dept: String, chartCount: Number, level: String, accessDays: Number, price: Number }, // as bought
     orderId: String,
     paymentId: String,
     amount: Number, // rupees

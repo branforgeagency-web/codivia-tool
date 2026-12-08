@@ -38,6 +38,12 @@ export function PackageAdminCard({ pkg, currency, onPreview, onEdit, onToggleSta
           <i className="bi bi-file-earmark-medical" aria-hidden="true" />
           {pkg.chartCount.toLocaleString()} charts
         </li>
+        {pkg.levelLabel && (
+          <li>
+            <i className="bi bi-bar-chart-steps" aria-hidden="true" />
+            {pkg.levelLabel}
+          </li>
+        )}
         <li>
           <i className="bi bi-clock" aria-hidden="true" />
           {pkg.accessDays} days access
