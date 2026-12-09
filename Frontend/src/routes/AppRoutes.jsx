@@ -35,6 +35,7 @@ const AdminQueries = lazy(() => import('../pages/admin/Queries.jsx'));
 const AdminActivity = lazy(() => import('../pages/admin/Activity.jsx'));
 const AdminAudit = lazy(() => import('../pages/admin/AuditLog.jsx'));
 const AdminPackages = lazy(() => import('../pages/admin/packages/Packages.jsx'));
+const AdminGuidelineLibrary = lazy(() => import('../pages/admin/guidelines/GuidelineLibrary.jsx'));
 const AdminPurchases = lazy(() => import('../pages/admin/Purchases.jsx'));
 
 // auditor pages (code search / guidelines / drug reference are the students' pages)
@@ -97,6 +98,7 @@ function AdminRoutes() {
         <Route path="audit" element={<AdminAudit />} />
         <Route path="packages" element={<AdminPackages />} />
         <Route path="purchases" element={<AdminPurchases />} />
+        <Route path="guideline-library" element={<AdminGuidelineLibrary />} />
       </Route>
       <Route path="*" element={<Navigate to={PATHS.adminOverview} replace />} />
     </Routes>

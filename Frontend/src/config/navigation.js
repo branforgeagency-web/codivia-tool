@@ -27,6 +27,7 @@ export const ADMIN_NAV = [
   { id: 'queries', path: PATHS.adminQueries, ic: '💬', lbl: 'Physician Queries', ...tiles.guidelines },
   { id: 'packages', path: PATHS.adminPackages, ic: '📦', lbl: 'Packages', ...tiles.certificate },
   { id: 'purchases', path: PATHS.adminPurchases, ic: '🛒', lbl: 'Purchases', ...tiles.upload },
+  { id: 'guidelib', path: PATHS.adminGuidelineLibrary, ic: '📚', lbl: 'Guideline Library', ...tiles.guidelines },
   { id: 'audit', path: PATHS.adminAudit, ic: '📜', lbl: 'Audit Log', ...tiles.codeSearch },
 ];
 

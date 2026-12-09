@@ -7,6 +7,7 @@ module.exports.accessService = require('./access.service');
 module.exports.departmentService = require('./department.service');
 module.exports.codeService = require('./code.service');
 module.exports.codingGuidelineService = require('./codingGuideline.service');
+module.exports.guidelineLibraryService = require('./guidelineLibrary.service');
 module.exports.resumeService = require('./resume.service');
 module.exports.certificateService = require('./certificate.service');
 module.exports.chartResultService = require('./chartResult.service');

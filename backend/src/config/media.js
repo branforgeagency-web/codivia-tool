@@ -37,6 +37,12 @@ const MEDIA_FOLDERS = Object.freeze({
       '.svg': 'image/svg+xml',
     }),
   }),
+  // Reference PDFs in the Coding Guidelines library (admin uploads, students view / download).
+  guidelineFiles: Object.freeze({
+    label: 'Coding guideline PDFs',
+    maxBytes: 25 * 1024 * 1024,
+    types: Object.freeze({ '.pdf': 'application/pdf' }),
+  }),
 });
 
 const MEDIA_FOLDER_LIST = Object.freeze(Object.keys(MEDIA_FOLDERS));

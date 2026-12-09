@@ -100,6 +100,46 @@ async function request(method, endpoint, data, options = {}) {
   return result;
 }
 
+// POST multipart/form-data with upload progress (fetch has none): onProgress(loaded, total) as bytes go out.
+// options: { onProgress, signal }. Same auth and one token refresh on 401 as request().
+export async function upload(endpoint, form, { onProgress, signal, retry = true } = {}) {
+  if (typeof endpoint !== 'string' || !endpoint.startsWith('/') || endpoint.startsWith('//') || /[\\?#]/.test(endpoint)) {
+    throw new Error('Pass a relative API endpoint');
+  }
+  if (retry && !getAccessToken() && getRefreshToken()) await refreshSession();
+  const send = () =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_BASE_URL}${endpoint}`);
+      const token = getAccessToken();
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      if (onProgress) xhr.upload.onprogress = (ev) => ev.lengthComputable && onProgress(ev.loaded, ev.total);
+      xhr.onload = () => {
+        let body = xhr.responseText || null;
+        try {
+          body = body ? JSON.parse(body) : null;
+        } catch {
+          /* keep text */
+        }
+        resolve({ status: xhr.status, body });
+      };
+      xhr.onerror = () => reject(new ApiError('Network error — check your connection and try again.', 0, null));
+      xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'));
+      if (signal) {
+        if (signal.aborted) return xhr.abort();
+        signal.addEventListener('abort', () => xhr.abort(), { once: true });
+      }
+      xhr.send(form);
+      return undefined;
+    });
+  const { status, body } = await send();
+  if (status === 401 && retry && getRefreshToken() && (await refreshSession())) {
+    return upload(endpoint, form, { onProgress, signal, retry: false });
+  }
+  if (status < 200 || status >= 300) throw new ApiError(body?.message || `Upload failed (${status})`, status, body);
+  return body;
+}
+
 export const get = (endpoint, options) => request('GET', endpoint, undefined, options);
 export const getById = (endpoint, id, options) => {
   if (id === undefined || id === null || id === '') throw new Error('An ID is required');

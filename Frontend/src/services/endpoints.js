@@ -12,6 +12,19 @@ export const ACCESS = '/access';
 export const ACCESS_PERMISSION = (role, module) =>
   `${ACCESS}/${encodeURIComponent(role)}/${encodeURIComponent(module)}`;
 export const CODING_GUIDELINES = '/guidelines';
+// Reference PDFs (folders per code set), every signed-in role.
+export const GUIDELINE_LIBRARY = `${CODING_GUIDELINES}/library`; // GET { counts: { [set]: { folders, files } }, text }
+export const GUIDELINE_LIBRARY_SET = (set) => `${GUIDELINE_LIBRARY}/${encodeURIComponent(set)}`; // GET folders with files
+export const GUIDELINE_FILE = (folderId, fileId) =>
+  `${CODING_GUIDELINES}/files/${encodeURIComponent(folderId)}/${encodeURIComponent(fileId)}`; // GET pdf, ?download=true
+// Admin: Guideline Library
+export const ADMIN_GUIDELINE_LIBRARY = '/admin/guideline-library';
+export const ADMIN_GUIDELINE_META = `${ADMIN_GUIDELINE_LIBRARY}/meta`; // GET sets, limits, fileTypes, text
+export const ADMIN_GUIDELINE_FOLDERS = `${ADMIN_GUIDELINE_LIBRARY}/folders`; // GET ?set= · POST { set, name }
+export const ADMIN_GUIDELINE_FOLDER = (id) => `${ADMIN_GUIDELINE_FOLDERS}/${encodeURIComponent(id)}`; // PATCH { name } · DELETE
+export const ADMIN_GUIDELINE_FILES = (id) => `${ADMIN_GUIDELINE_FOLDER(id)}/files`; // POST multipart files[]
+export const ADMIN_GUIDELINE_FILES_BULK_DELETE = (id) => `${ADMIN_GUIDELINE_FILES(id)}/bulk-delete`; // POST { fileIds: [] }
+export const ADMIN_GUIDELINE_FILE = (id, fileId) => `${ADMIN_GUIDELINE_FILES(id)}/${encodeURIComponent(fileId)}`; // DELETE
 export const DEPARTMENT_POOLS = '/department-pools';
 export const RESUMES = '/resumes';
 export const RESUME = (resumeId) => `${RESUMES}/${encodeURIComponent(resumeId)}`;

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
 const config = require('../config/config');
@@ -33,12 +34,12 @@ const safeName = (name) => {
 
 const publicUrl = (key) => `${config.s3.publicUrl}/${key.split('/').map(encodeURIComponent).join('/')}`;
 
-// Upload one multer file (memory storage) to <folder>/<yyyy>/<mm>/<random>-<name>.
+// Upload one multer file (memory storage, or disk storage: file.path is streamed) to <folder>/<yyyy>/<mm>/<random>-<name>.
 // Returns what the caller stores: { key, url, name, size, mimeType, folder }.
 const uploadFile = async (file, folder = DEFAULT_MEDIA_FOLDER) => {
   const rules = MEDIA_FOLDERS[folder];
   if (!rules) throw new ApiError(httpStatus.BAD_REQUEST, `Unknown media folder "${folder}"`);
-  if (!file || !file.buffer || !file.size) throw new ApiError(httpStatus.BAD_REQUEST, 'Choose a file to upload.');
+  if (!file || !(file.buffer || file.path) || !file.size) throw new ApiError(httpStatus.BAD_REQUEST, 'Choose a file to upload.');
 
   const ext = path.extname(file.originalname || '').toLowerCase();
   const contentType = rules.types[ext];
@@ -58,7 +59,8 @@ const uploadFile = async (file, folder = DEFAULT_MEDIA_FOLDER) => {
       new PutObjectCommand({
         Bucket: config.s3.bucket,
         Key: key,
-        Body: file.buffer,
+        Body: file.buffer || fs.createReadStream(file.path),
+        ContentLength: file.size,
         ContentType: contentType,
         ContentDisposition: `inline; filename="${safeName(file.originalname)}"`,
       })

@@ -10,6 +10,7 @@ const AUDIT_CATEGORIES = Object.freeze([
   { key: 'work', label: 'Chart work' },
   { key: 'auditors', label: 'Auditors & audits' },
   { key: 'packages', label: 'Packages' },
+  { key: 'guidelines', label: 'Guideline library' },
 ]);
 const AUDIT_CATEGORY_KEYS = Object.freeze(AUDIT_CATEGORIES.map((c) => c.key));
 
@@ -60,6 +61,13 @@ const AUDIT_ACTIONS = Object.freeze({
   'package.disable': { category: 'packages', label: 'Disabled package' },
   'package.enable': { category: 'packages', label: 'Enabled package' },
   'package.delete': { category: 'packages', label: 'Deleted package' },
+
+  'guideline.folder.create': { category: 'guidelines', label: 'Created guideline folder' },
+  'guideline.folder.rename': { category: 'guidelines', label: 'Renamed guideline folder' },
+  'guideline.folder.delete': { category: 'guidelines', label: 'Deleted guideline folder' },
+  'guideline.files.upload': { category: 'guidelines', label: 'Uploaded guideline PDFs' },
+  'guideline.file.remove': { category: 'guidelines', label: 'Removed guideline PDF' },
+  'guideline.files.remove': { category: 'guidelines', label: 'Removed guideline PDFs (bulk)' },
 });
 const AUDIT_ACTION_KEYS = Object.freeze(Object.keys(AUDIT_ACTIONS));
 
