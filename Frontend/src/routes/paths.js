@@ -23,6 +23,7 @@ export const PATHS = {
   adminAudit: '/admin/audit',
   adminPackages: '/admin/packages',
   adminPurchases: '/admin/purchases',
+  adminGuidelineLibrary: '/admin/guideline-library',
   // auditor
   auditorDashboard: '/auditor/dashboard',
   auditorStudents: '/auditor/students',

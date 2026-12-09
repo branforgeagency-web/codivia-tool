@@ -1,8 +1,12 @@
 import React from 'react';
 import { GuidelinesPanel } from '../../components/guidelines/GuidelinesPanel.jsx';
+import { ReferenceLibrary } from '../../components/guidelines/ReferenceLibrary.jsx';
+import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
+import { SectionBoundary } from '../../components/ui/SectionBoundary.jsx';
+import { errorText } from '../../utils/apiError.js';
 import { get } from '../../services/apiHelper.js';
-import { CODING_GUIDELINES } from '../../services/endpoints.js';
+import { CODING_GUIDELINES, GUIDELINE_LIBRARY } from '../../services/endpoints.js';
 
 // ---- Coding Guidelines: reference for ICD-10-CM, CPT, HCPCS and ICD-10-PCS ----
 // Content is loaded from the API. Styles: .cg-* in styles/refinements.css.
@@ -54,6 +58,24 @@ export function CodingGuide() {
   const [set, setSet] = React.useState('icd');
   const [open, setOpen] = React.useState({});
   const [q, setQ] = React.useState('');
+  const [view, setView] = React.useState('rules'); // rules | pdfs
+  // Reference PDF counts per set. counts null = not known (loading or failed): counts show "–", never a wrong 0.
+  const [library, setLibrary] = React.useState({ counts: null, text: {}, failed: false });
+  const loadLibrary = React.useCallback((signal) => {
+    get(GUIDELINE_LIBRARY, { signal })
+      .then((data) => setLibrary({ counts: (data && data.counts) || {}, text: (data && data.text) || {}, failed: false }))
+      .catch((e) => e.name !== 'AbortError' && setLibrary((l) => ({ ...l, failed: true })));
+  }, []);
+  React.useEffect(() => {
+    const ctrl = new AbortController();
+    loadLibrary(ctrl.signal);
+    return () => ctrl.abort();
+  }, [loadLibrary]);
+  // Opening Reference PDFs after the counts failed asks again.
+  React.useEffect(() => {
+    if (view === 'pdfs' && library.failed) loadLibrary();
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pdfCount = (id) => (library.counts ? (library.counts[id] ? library.counts[id].files : 0) : null);
   React.useEffect(() => {
     let active = true;
     setLoadError('');
@@ -76,7 +98,7 @@ export function CodingGuide() {
         }
       })
       .catch((error) => {
-        if (active) setLoadError(error.message || 'Could not load coding guidelines.');
+        if (active) setLoadError(errorText(error, 'Could not load coding guidelines.'));
       });
     return () => {
       active = false;
@@ -122,12 +144,11 @@ export function CodingGuide() {
     if (loadError) {
       return (
         <div className="page cg">
-          <div className="cvx-msg err" role="alert">
-            {loadError}
-          </div>
-          <button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
-            Retry
-          </button>
+          <ErrorState
+            title="Couldn’t load the coding guidelines"
+            message={loadError}
+            onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
+          />
         </div>
       );
     }
@@ -163,6 +184,10 @@ export function CodingGuide() {
             <b>{totals.rules}</b>
             <span>rules</span>
           </div>
+          <div>
+            <b>{library.counts ? Object.values(library.counts).reduce((n, c) => n + c.files, 0) : '–'}</b>
+            <span>PDFs</span>
+          </div>
         </div>
       </header>
 
@@ -189,7 +214,13 @@ export function CodingGuide() {
                 <b>{c.label}</b>
                 <small>{c.sub}</small>
               </span>
-              <span className="cg-set-count">{c.chapters.length}</span>
+              <span className="cg-set-count" title={c.chapters.length + ' chapters'}>{c.chapters.length}</span>
+              {pdfCount(id) > 0 && (
+                <span className="cg-set-pdf" title={pdfCount(id) + ' study material PDFs'}>
+                  <i className="bi bi-file-earmark-pdf" aria-hidden="true" />
+                  {pdfCount(id)}
+                </span>
+              )}
               {on && (
                 <span className="cg-set-check">
                   <Icon d={ICON.check} size={12} />
@@ -200,6 +231,30 @@ export function CodingGuide() {
         })}
       </div>
 
+      {/* ---------- view switch: guideline chapters | reference PDFs ---------- */}
+      <div className="cg-views" role="tablist" aria-label="View">
+        <button type="button" role="tab" aria-selected={view === 'rules'} className={view === 'rules' ? 'on' : ''} onClick={() => setView('rules')}>
+          <Icon d={ICON.book} size={15} />
+          Guidelines
+          <span>{g.chapters.length}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={view === 'pdfs'} className={view === 'pdfs' ? 'on' : ''} onClick={() => setView('pdfs')}>
+          <i className="bi bi-folder2-open" aria-hidden="true" />
+          {library.text.tab || 'Study Material PDFs'}
+          <span>{pdfCount(set) == null ? '–' : pdfCount(set)}</span>
+        </button>
+      </div>
+
+      {view === 'pdfs' ? (
+        <SectionBoundary
+          resetKey={set}
+          label="Study Material PDFs"
+          message="Something went wrong while showing the study material PDFs. Try again, or pick another code set."
+        >
+          <ReferenceLibrary set={set} setLabel={g.label} text={library.text} />
+        </SectionBoundary>
+      ) : (
+      <>
       {/* ---------- toolbar ---------- */}
       <div className="cg-toolbar">
         <label className="cg-search">
@@ -327,6 +382,8 @@ export function CodingGuide() {
 
       {/* E/M, ED and inpatient quick reference (moved here from the student Dashboard) */}
       <GuidelinesPanel />
+      </>
+      )}
 
       <footer className="cg-note">
         <Icon d={ICON.shield} size={16} />
