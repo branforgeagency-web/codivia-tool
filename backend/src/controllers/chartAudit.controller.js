@@ -1,4 +1,5 @@
 const { chartAuditService: s, auditService: audit } = require('../services');
+const { auditEmail } = require('../email');
 const httpStatus = require('../utils/httpStatus');
 
 const getMeta = (req, res) => {
@@ -33,6 +34,17 @@ const saveAudit = async (req, res) => {
       }`,
       details: { chart: chartId, verdict: req.body.verdict, autoAccuracy: out.autoAccuracy, finalAccuracy: out.finalAccuracy, findings: req.body.findings.length },
     });
+    // Not awaited: the email never delays or fails the save.
+    auditEmail(out.wasCompleted ? 'updated' : 'audited', {
+      studentId,
+      chartId,
+      auditorName: req.user.name,
+      verdict: req.body.verdict,
+      autoScore: out.autoAccuracy,
+      score: out.finalAccuracy,
+      findings: req.body.findings,
+      remarks: req.body.feedback,
+    });
   }
   res.status(httpStatus.OK).json(out);
 };
@@ -46,6 +58,14 @@ const answerAppeal = async (req, res) => {
     summary: `Answered appeal — ${out.accepted} of ${out.appeal.items.length} accepted${out.after !== out.before ? `, score ${out.before}% → ${out.after}%` : ''}`,
     details: { chart: chartId, accepted: out.accepted, appealed: out.appeal.items.length, before: out.before, after: out.after },
   });
+  auditEmail('appealAnswered', {
+    studentId,
+    chartId,
+    auditorName: req.user.name,
+    score: out.after,
+    scoreBefore: out.before,
+    appeal: { accepted: out.accepted, total: out.appeal.items.length, items: out.appeal.items },
+  });
   res.status(httpStatus.OK).json(out);
 };
 
@@ -58,6 +78,7 @@ const finalizeAudit = async (req, res) => {
     summary: 'Verified and completed audit',
     details: { chart: chartId },
   });
+  auditEmail('completed', { studentId, chartId, auditorName: req.user.name, score: out.finalAccuracy });
   res.status(httpStatus.OK).json(out);
 };
 
