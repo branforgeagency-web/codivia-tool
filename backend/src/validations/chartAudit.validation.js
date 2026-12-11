@@ -27,7 +27,8 @@ const getQueue = {
   }),
 };
 
-const getAudit = { params: auditParams };
+// attempt: an earlier attempt the student redid (read only).
+const getAudit = { params: auditParams, query: Joi.object({ attempt: Joi.number().integer().min(1) }) };
 
 // complete: false saves a draft; true completes (or updates) the audit and sets the official score.
 const saveAudit = {

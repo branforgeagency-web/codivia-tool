@@ -22,13 +22,28 @@ export function SidebarTile({ item, active, onClick }) {
   );
 }
 
-export function Sidebar({ items, children }) {
+export function Sidebar({ items, children, open, onToggle }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isActive = (path) => pathname === path || pathname.startsWith(path + '/');
   return (
     <nav className="sidebar" id="main-nav" aria-label="Main navigation">
-      <div className="side-heading">Workspace</div>
+      <div className="side-top">
+        <div className="side-heading">Workspace</div>
+        {onToggle && (
+          <button
+            type="button"
+            className="side-toggle"
+            onClick={onToggle}
+            aria-controls="main-nav"
+            aria-expanded={open}
+            aria-label={open ? 'Collapse menu' : 'Expand menu'}
+            title={open ? 'Collapse menu' : 'Expand menu'}
+          >
+            <i className={'bi ' + (open ? 'bi-text-indent-right' : 'bi-list')} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       {items.map((item) => (
         <SidebarTile
           key={item.id}

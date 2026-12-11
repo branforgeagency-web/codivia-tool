@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { AuditAssignment, Chart, ChartAudit, ChartResult, ChartWork, Department, User } = require('../src/models');
+const { AuditAssignment, Chart, ChartAttempt, ChartAudit, ChartResult, ChartWork, Department, User } = require('../src/models');
 const service = require('../src/services/chartAudit.service');
 const { toStudentResult } = require('../src/utils/studentResult');
 const v = require('../src/validations/myChart.validation');
@@ -21,7 +21,7 @@ const STUDENT = '0123456789abcdef01234567';
 const CHART = 'EM-0001';
 
 const stub = (t, overrides) => {
-  const models = { AuditAssignment, Chart, ChartAudit, ChartResult, ChartWork, Department, User };
+  const models = { AuditAssignment, Chart, ChartAttempt, ChartAudit, ChartResult, ChartWork, Department, User };
   const keys = ['find', 'findOne', 'findById', 'exists', 'findOneAndUpdate', 'updateOne', 'distinct'];
   const saved = Object.fromEntries(Object.entries(models).map(([n, m]) => [n, Object.fromEntries(keys.map((k) => [k, m[k]]))]));
   t.after(() => Object.entries(models).forEach(([n, m]) => Object.assign(m, saved[n])));
@@ -129,12 +129,37 @@ test('the queue lists only charts sent to audit (and older results), with an App
     ChartAudit: { find: () => q([{ student: STUDENT, chart: 'EM-0003', status: 'completed', resultAt: 3, appeal: { status: 'open' } }]) },
     Department: { find: () => q([{ _id: 'EM', name: 'E/M' }]) },
     Chart: { find: () => q([]) },
+    ChartAttempt: { find: () => q([]) },
   });
   const all = await service.getQueue(auditor, { status: 'all' });
   assert.deepEqual(all.results.map((r) => r.chart).sort(), ['EM-0002', 'EM-0003']);
   const appeals = await service.getQueue(auditor, { status: 'appeals' });
   assert.deepEqual(appeals.results.map((r) => r.chart), ['EM-0003']);
   assert.equal(all.filters.find((f) => f.key === 'appeals').count, 1);
+});
+
+test('a redone audited attempt stays in its tab (and Redone / All), tagged', async (t) => {
+  stub(t, {
+    AuditAssignment: { find: () => q([{ student: STUDENT, dept: 'EM' }]) },
+    User: { find: (filter) => (filter.role ? q([STUDENT]) : q([{ _id: STUDENT, name: 'Sam' }])) },
+    ChartResult: { find: () => q([{ student: STUDENT, chart: 'EM-0001', dept: 'EM', accuracy: 80, at: 5, auditRequestedAt: new Date(), attempt: 2 }]) }, // the new attempt
+    ChartAudit: { find: () => q([]) },
+    ChartAttempt: {
+      find: () => q([{ student: STUDENT, chart: 'EM-0001', dept: 'EM', attempt: 1, endedAt: new Date(), result: { at: 1, accuracy: 60 }, audit: { status: 'completed', verdict: 'agree', finalAccuracy: 60 } }]),
+    },
+    Department: { find: () => q([{ _id: 'EM', name: 'E/M' }]) },
+    Chart: { find: () => q([]) },
+  });
+  const redone = await service.getQueue(auditor, { status: 'redone' });
+  assert.deepEqual(redone.results.map((r) => [r.attempt, Boolean(r.redone)]).sort(), [[1, true], [2, false]], 'old attempt (read only) and the new one');
+  const pending = await service.getQueue(auditor, { status: 'pending' });
+  assert.deepEqual(pending.results.map((r) => [r.chart, Boolean(r.redone)]), [['EM-0001', false]], 'the new attempt is a normal row');
+  const count = (k) => pending.filters.find((f) => f.key === k).count;
+  assert.equal(count('completed'), 1, 'the old audit stays under Audited');
+  const audited = await service.getQueue(auditor, { status: 'completed' });
+  assert.deepEqual(audited.results.map((r) => [r.chart, r.redone, r.attempt]), [['EM-0001', true, 1]]);
+  assert.equal(count('redone'), 2);
+  assert.equal(count('all'), 2);
 });
 
 test('two answers at once: only the first one is saved', async (t) => {

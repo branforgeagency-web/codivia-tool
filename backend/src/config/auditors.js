@@ -34,6 +34,7 @@ const AUDIT_QUEUE_TABS = Object.freeze([
   { key: 'completed', label: 'Audited' },
   { key: 'appeals', label: 'Appeals' }, // completed audits with a student appeal waiting for an answer
   { key: 'finalized', label: 'Completed' }, // verified & completed by the auditor
+  { key: 'redone', label: 'Redo' }, // charts the student redid: earlier audited attempts (read only) and the new attempt
   { key: 'all', label: 'All' },
 ]);
 const AUDIT_QUEUE_TAB_KEYS = Object.freeze(AUDIT_QUEUE_TABS.map((t) => t.key));
@@ -177,7 +178,7 @@ const STUDENT_AUDIT_STATES = Object.freeze({
   notSent: { label: 'Not sent to audit', tone: 'warn', hint: 'Open the chart and press Submit to Audit' },
   sent: { label: 'Waiting for audit', tone: 'muted', hint: 'Sent to your auditor' },
   inReview: { label: 'Audit in progress', tone: 'info', hint: 'Your auditor is reviewing it' },
-  audited: { label: 'Audited', tone: 'ok', hint: 'Open the chart to see the findings, appeal or correct your coding' },
+  audited: { label: 'Audited', tone: 'ok', hint: 'Open the chart to see the findings, appeal, or Redo it to work on it again' },
   appealOpen: { label: 'Appeal pending', tone: 'warn', hint: 'Waiting for your auditor’s answer' },
   appealAnswered: { label: 'Appeal answered', tone: 'ok', hint: 'Open the chart to see the answer' },
   paused: { label: 'Correcting', tone: 'warn', hint: 'You are correcting your coding: press Continue audit when done' },
@@ -189,7 +190,10 @@ const STUDENT_AUDIT_STATES = Object.freeze({
 // Submit button becomes "Continue audit"; Redo starts a new attempt and keeps the old one in history.
 // Redo / pause are refused while the auditor is reviewing it or an appeal waits for an answer.
 const STUDENT_AUDIT_ACTIONS = Object.freeze({
-  open: { label: 'Continue on chart', hint: 'Open the chart: see the audit, appeal or correct your coding' },
+  // Buttons on the workspace status bar (2026-12-10, user's choice: off). Sending to audit is on the score
+  // screen after Submit; an audited chart is fixed with Redo (new attempt; the old audit stays with the auditor).
+  bar: { sendToAudit: false, correct: false },
+  open: { label: 'Continue on chart', hint: 'Open the chart: see the audit, appeal or Redo it' },
   view: { label: 'View chart', hint: 'Open the completed chart' },
   pause: {
     label: 'Correct my coding',
@@ -211,9 +215,9 @@ const STUDENT_AUDIT_ACTIONS = Object.freeze({
   panel: { label: 'Audit review', title: 'Audit review', close: 'Close audit review', hint: 'Findings, appeals and history' },
   history: { label: 'History', attempt: 'Attempt', round: 'Audit round', empty: 'No earlier attempts or rounds.' },
   locked: {
-    sent: 'This chart is with your auditor. You can submit again after the audit, using Correct my coding.',
+    sent: 'This chart is with your auditor. After the audit you can Redo it to work on it again.',
     inReview: 'Your auditor is reviewing this chart. Wait for the audit to finish.',
-    audited: 'This chart has been audited. Use Correct my coding to fix it, or Redo to start again.',
+    audited: 'This chart has been audited. Use Redo to work on it again.',
     appealOpen: 'Your appeal is waiting for your auditor. Wait for the answer.',
     completed: 'Your auditor completed this chart. Use Redo to start a new attempt.',
   },
@@ -227,6 +231,14 @@ const STUDENT_AUDIT_ACTIONS = Object.freeze({
 
 // Auditor: close the chart once the audit and every appeal are done. The student then sees
 // "Completed" and can only Redo.
+// Earlier attempts the student redid (ChartAttempt), shown in the queue's Redone tab and opened read only.
+const AUDIT_REDONE = Object.freeze({
+  tag: 'Redo',
+  attempt: 'Attempt {n}',
+  readOnly: 'The student pressed Redo after this audit and started the chart again. This earlier attempt is kept for the record and is read only.',
+  view: 'View',
+});
+
 const AUDIT_FINALIZE = Object.freeze({
   label: 'Verify & complete',
   confirm: 'Mark this chart as verified and completed? The student can no longer appeal or correct this attempt.',
@@ -275,6 +287,7 @@ const APPEAL_TEXT = Object.freeze({
 });
 
 module.exports = {
+  AUDIT_REDONE,
   STUDENT_HIDDEN_RESULT_FIELDS,
   RESULT_ACTIONS,
   APPEAL_STATUS,

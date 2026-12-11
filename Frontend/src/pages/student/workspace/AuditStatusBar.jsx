@@ -1,6 +1,7 @@
 /* CODIVIA workspace — where a submitted chart stands in the audit, and what the student can do:
-   Submit to Audit (not sent yet), Correct my coding (take it back from the audit; Submit then becomes
-   "Continue audit"), Redo (new attempt; the old one stays in the history). Shown above the workspace
+   Submit to Audit (not sent yet) and Correct my coding (take it back from the audit; Submit then becomes
+   "Continue audit") only when switched on in STUDENT_AUDIT_ACTIONS.bar (off now), Redo (new attempt; the
+   old one stays in the history). Shown above the workspace
    once the chart is submitted. State, rules and wording come from chart.auditFlow (backend
    utils/auditState.js, config/auditors.js STUDENT_AUDIT_STATES / STUDENT_AUDIT_ACTIONS).
    Styles: .asb in styles/auditor.css */
@@ -37,7 +38,7 @@ export function AuditStatusBar({ flow, onRequestAudit, onPause, onRedo, toast, p
             {panel.count > 0 && <span className="asb-count">{panel.count}</span>}
           </button>
         )}
-        {sendable && flow.hasAuditor && (
+        {B.bar && B.bar.sendToAudit && sendable && flow.hasAuditor && (
           <button
             type="button"
             className="btn primary"
@@ -54,7 +55,7 @@ export function AuditStatusBar({ flow, onRequestAudit, onPause, onRedo, toast, p
             {busy ? 'Sending…' : flow.actions.audit.label}
           </button>
         )}
-        {can.canPause && (
+        {B.bar && B.bar.correct && can.canPause && (
           <button
             type="button"
             className="btn"

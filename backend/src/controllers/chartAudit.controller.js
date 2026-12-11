@@ -19,7 +19,7 @@ const getQueue = async (req, res) => {
 };
 
 const getAudit = async (req, res) => {
-  res.status(httpStatus.OK).json(await s.getAudit(req.user, req.params.studentId, req.params.chartId));
+  res.status(httpStatus.OK).json(await s.getAudit(req.user, req.params.studentId, req.params.chartId, req.query));
 };
 
 const saveAudit = async (req, res) => {
