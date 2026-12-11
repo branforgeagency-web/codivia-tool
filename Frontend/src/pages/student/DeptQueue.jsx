@@ -333,9 +333,24 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
             ))}
           </div>
           <span className="charts-result-count" role="status">
-            {list.loading ? 'Loading…' : 'Showing ' + charts.length + ' of ' + list.total + ' charts'}
+            {list.loading ? (
+              <>
+                <span className="pager-spin" aria-hidden="true" />
+                Loading…
+              </>
+            ) : (
+              'Showing ' + charts.length + ' of ' + list.total + ' charts'
+            )}
           </span>
         </div>
+        {/* Filter / search / sort switch: old rows fade under a spinner until the new list arrives. */}
+        <div className="queue-results" aria-busy={list.loading}>
+        {list.loading && (
+          <div className="queue-loading" role="status">
+            <span className="pager-spin" aria-hidden="true" />
+            Loading charts…
+          </div>
+        )}
         <div className="queue-table-scroll" role="region" aria-label="Chart queue" tabIndex={0}>
           <table>
             <caption className="sr-only">Allocated charts for {d.name}</caption>
@@ -385,6 +400,7 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
             <Pagination {...list.pagerProps} itemLabel="charts" />
           </div>
         )}
+        </div>
       </div>
       {redo && list.data.auditButtons && (
         <ConfirmDialog

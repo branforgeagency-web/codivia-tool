@@ -67,7 +67,9 @@ export function DashboardLayout({
         onToggleNav={toggleNav}
       />
       <div className="shell">
-        <Sidebar items={navItems}>{sidebarFooter}</Sidebar>
+        <Sidebar items={navItems} open={navOpen} onToggle={toggleNav}>
+          {sidebarFooter}
+        </Sidebar>
         <button type="button" className="nav-backdrop" tabIndex={-1} aria-hidden={true} onClick={() => setNavOpen(false)} />
         <main className="main" id="main-content" ref={mainRef} tabIndex={-1}>
           <div className="page-content">

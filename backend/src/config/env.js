@@ -36,6 +36,14 @@ const envSchema = Joi.object({
   AWS_S3_PUBLIC_URL: Joi.string().trim().uri({ scheme: ['https', 'http'] }).default('https://codivia.s3.ap-south-1.amazonaws.com'),
   AWS_ACCESS_KEY_ID: Joi.string().trim().allow(''),
   AWS_SECRET_ACCESS_KEY: Joi.string().trim().allow(''),
+
+  // Student emails (Amazon SES). Empty SES_FROM_EMAIL = emails off. SES keys fall back to the AWS_* ones.
+  AWS_SES_REGION: Joi.string().trim().default('ap-south-1'),
+  SES_ACCESS_KEY_ID: Joi.string().trim().allow(''),
+  SES_SECRET_ACCESS_KEY: Joi.string().trim().allow(''),
+  SES_FROM_EMAIL: Joi.string().trim().allow(''),
+  SES_REPLY_TO: Joi.string().trim().email().allow(''),
+  APP_URL: Joi.string().trim().uri({ scheme: ['https', 'http'] }).allow(''),
 }).unknown();
 
 const { value: env, error } = envSchema

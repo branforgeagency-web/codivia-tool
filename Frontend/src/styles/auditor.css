@@ -148,13 +148,28 @@
 .au-doc-body mark { background: #ffe58a; }
 .au-cmp { margin-bottom: 14px; }
 .au-cmp h4 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.au-cmp table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 12.5px; }
-/* Columns keep a readable width (narrow screens scroll sideways); long code descriptions show 3 lines, full text on hover. */
-.au-cmp th:nth-child(1), .au-cmp th:nth-child(2) { width: 30%; min-width: 130px; }
-.au-cmp th:nth-child(3) { min-width: 80px; }
-.au-cmp th:nth-child(4) { min-width: 130px; }
+.au-cmp { container-type: inline-size; }
+/* Fits the panel (no sideways scroll): fixed column shares, long text wraps; long code descriptions show 3 lines, full text on hover. */
+.au-cmp table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12.5px; }
+.au-cmp th:nth-child(1), .au-cmp th:nth-child(2) { width: 30%; }
+.au-cmp th:nth-child(3) { width: 18%; }
+.au-cmp th:nth-child(4) { width: 22%; }
 .au-cmp td small.au-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.au-cmp-scroll { overflow-x: auto; } /* long codes / descriptions: scroll sideways instead of hiding the Audit column */
+.au-cmp .au-pill { white-space: normal; }
+/* Narrow panel: each row becomes a card — Student | Answer key, Status, then the Audit buttons full width. */
+@container (max-width: 560px) {
+  .au-cmp thead { display: none; }
+  .au-cmp table, .au-cmp tbody { display: block; }
+  .au-cmp tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 10px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 10px; }
+  .au-cmp td { display: block; padding: 0; border: 0; background: none !important; min-width: 0; }
+  .au-cmp td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .au-cmp td:nth-child(3), .au-cmp td.au-acts { grid-column: 1 / -1; }
+  .au-cmp td.au-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .au-cmp td.au-acts::before { flex-basis: 100%; }
+  .au-cmp td.au-acts > * { flex: 1 1 120px; }
+  .au-cmp tr.st-extra { background: #fff6f5; }
+  .au-cmp tr.st-missed { background: #fffaf0; }
+}
 .au-cmp td { overflow-wrap: break-word; }
 .au-cmp th { text-align: left; font-size: 11px; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .au-cmp td { padding: 6px; vertical-align: top; border-bottom: 1px solid var(--line); }
@@ -274,3 +289,5 @@
 .aud-panel-body .au-fb { margin: 0; }
 .aud-panel-state { margin: 0; font-size: 13px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .aud-panel { animation: none; } }
+/* Queue: an earlier attempt the student redid (Redone tab). */
+.au-redo { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #fff1e6; color: #9a3412; font-size: 10.5px; font-weight: 700; vertical-align: middle; white-space: nowrap; }

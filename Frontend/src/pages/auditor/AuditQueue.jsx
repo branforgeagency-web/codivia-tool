@@ -9,11 +9,15 @@ import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import { auditReviewPath } from '../../routes/paths.js';
 import { AUDIT_QUEUE } from '../../services/endpoints.js';
+import { useAuditMeta } from '../../hooks/useAuditMeta.js';
 import { ScorePill, StatusBadge, fmtDate, useWorkTypeLabel } from './auditUi.jsx';
 
 export default function AuditQueue() {
   const workTypeLabel = useWorkTypeLabel();
   const navigate = useNavigate();
+  const redoneText = (useAuditMeta() || {}).redone || {};
+  // Redone rows (an earlier attempt the student started again) open that attempt, read only.
+  const open = (r) => navigate(auditReviewPath(r.student.uid, r.chart, r.redone ? r.attempt : undefined));
   const [params, setParams] = useSearchParams();
   // Tab keys come from the server (filters below); the server checks the value.
   const status = params.get('status') || 'pending';
@@ -47,7 +51,14 @@ export default function AuditQueue() {
       header: 'Chart',
       render: (r) => (
         <span className="au-who">
-          <b>{r.chart}</b>
+          <b>
+            {r.chart}
+            {(r.redone || r.attempt > 1) && (
+              <span className="au-redo" title={(redoneText.attempt || '').replace('{n}', r.attempt)}>
+                <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> {redoneText.tag} · {(redoneText.attempt || '').replace('{n}', r.attempt)}
+              </span>
+            )}
+          </b>
           <small>{[r.title, workTypeLabel(r.workType)].filter(Boolean).join(' · ')}</small>
         </span>
       ),
@@ -71,8 +82,8 @@ export default function AuditQueue() {
       header: '',
       align: 'right',
       render: (r) => (
-        <button type="button" className={r.status === 'completed' ? 'sc-ghost' : 'dc-action'} onClick={() => navigate(auditReviewPath(r.student.uid, r.chart))}>
-          {r.status === 'completed' ? 'View' : r.status === 'draft' ? 'Continue' : 'Audit'}
+        <button type="button" className={r.redone || r.status === 'completed' ? 'sc-ghost' : 'dc-action'} onClick={() => open(r)}>
+          {r.redone ? redoneText.view : r.status === 'completed' ? 'View' : r.status === 'draft' ? 'Continue' : 'Audit'}
         </button>
       ),
     },
@@ -138,7 +149,7 @@ export default function AuditQueue() {
           <DataTable
             columns={columns}
             data={list.results}
-            rowKey={(r) => r.student.uid + r.chart}
+            rowKey={(r) => r.student.uid + r.chart + (r.redone ? '#' + r.attempt : '')}
             itemLabel="charts"
             loading={list.loading}
             serverSide
@@ -147,7 +158,7 @@ export default function AuditQueue() {
             pageSize={(data && data.limit) || 10}
             onPageChange={list.setPage}
             pageSizeOptions={[(data && data.limit) || 10]}
-            onRowClick={(r) => navigate(auditReviewPath(r.student.uid, r.chart))}
+            onRowClick={open}
             emptyMessage={status === 'pending' ? 'Nothing to audit here — all caught up.' : 'No charts match these filters.'}
           />
         </div>

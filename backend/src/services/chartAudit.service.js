@@ -1,4 +1,4 @@
-const { AuditAssignment, Chart, ChartAudit, ChartResult, ChartWork, Department, User } = require('../models');
+const { AuditAssignment, Chart, ChartAttempt, ChartAudit, ChartResult, ChartWork, Department, User } = require('../models');
 const {
   ANSWER_KEY_GROUPS,
   AUDIT_LIMITS,
@@ -17,6 +17,7 @@ const {
   APPEAL_STATUS_LIST,
   APPEAL_TEXT,
   AUDIT_FINALIZE,
+  AUDIT_REDONE,
   STUDENT_AUDIT_ACTIONS,
 } = require('../config/auditors');
 const { historyOf } = require('./studentAudit.service');
@@ -64,7 +65,7 @@ const buildRows = async (auditor) => {
   const byDept = new Map();
   assignments.forEach((a) => byDept.set(a.dept, [...(byDept.get(a.dept) || []), a.student]));
   const results = await ChartResult.find({ $or: [...byDept].map(([dept, students]) => ({ dept, student: { $in: students } })) })
-    .select('student chart dept accuracy autoAccuracy at audit auditRequestedAt auditPausedAt round')
+    .select('student chart dept accuracy autoAccuracy at audit auditRequestedAt auditPausedAt round attempt')
     .lean()
     // Only submissions the student sent with "Submit to Audit" (null = not sent; no field = from before that step).
     .then((rows) => rows.filter((r) => r.auditRequestedAt !== null));
@@ -94,9 +95,48 @@ const buildRows = async (auditor) => {
       paused: Boolean(r.auditPausedAt), // the student took it back to correct it ("Correct my coding")
       finalized: Boolean(current && current.finalizedAt), // "Verify & complete"
       round: r.round || 1,
+      attempt: r.attempt || 1, // 2, 3 … = the student pressed Redo before (Redo tag)
     };
   });
   return { assignments, rows };
+};
+
+// Earlier attempts with an audit that the student redid (ChartAttempt, kept by Redo). Listed in the queue
+// where they were (Audited / Completed), in All and in Redone, tagged and opened read only; never counted
+// in the dashboard or student totals.
+const redoneRows = async (assignments) => {
+  if (!assignments.length) return [];
+  const byDept = new Map();
+  assignments.forEach((a) => byDept.set(a.dept, [...(byDept.get(a.dept) || []), a.student]));
+  const attempts = await ChartAttempt.find({ $or: [...byDept].map(([dept, students]) => ({ dept, student: { $in: students } })), audit: { $ne: null } })
+    .select('student chart dept attempt endedAt result.at result.accuracy result.autoAccuracy result.round audit.status audit.verdict audit.finalAccuracy audit.completedAt audit.finalizedAt')
+    .lean();
+  return attempts.map((t) => {
+    const r = t.result || {};
+    const a = t.audit || {};
+    const done = a.status === AUDIT_STATUS.COMPLETED;
+    return {
+      student: String(t.student),
+      chart: t.chart,
+      dept: t.dept,
+      at: r.at,
+      autoAccuracy: autoOf(r),
+      accuracy: r.accuracy,
+      priority: false,
+      status: a.status || AUDIT_STATUS.PENDING,
+      verdict: done ? a.verdict : null,
+      finalAccuracy: done ? a.finalAccuracy : null,
+      completedAt: a.completedAt || null,
+      reaudit: false,
+      appeal: null,
+      paused: false,
+      finalized: Boolean(a.finalizedAt),
+      round: r.round || 1,
+      redone: true,
+      attempt: t.attempt,
+      endedAt: t.endedAt,
+    };
+  });
 };
 
 const studentsById = async (ids) => {
@@ -114,6 +154,7 @@ const deptNames = async () => new Map((await Department.find().select('name orde
 // student); "completed" = audited, waiting on the student; "finalized" = verified & completed.
 const inQueueTab = (tab) => (r) => {
   if (tab === 'all') return true;
+  if (tab === 'redone') return Boolean(r.redone) || r.attempt > 1; // old attempts + the new one; both also stay in their own tab
   if (tab === 'appeals') return r.appeal === APPEAL_STATUS.OPEN;
   if (tab === 'finalized') return r.finalized;
   if (tab === AUDIT_STATUS.PENDING) return r.status === tab && !r.paused;
@@ -186,8 +227,8 @@ const getStudents = async (auditor, { search, dept, page = 1, limit = 10 } = {})
 // "To audit" lists priority (low score) charts first, then oldest first; "Audited" newest first.
 const getQueue = async (auditor, { status = 'pending', student, dept, priority, search, page = 1, limit = 10 } = {}) => {
   const { assignments, rows } = await buildRows(auditor);
-  const [students, depts] = await Promise.all([studentsById(assignments.map((a) => a.student)), deptNames()]);
-  let scoped = rows;
+  const [students, depts, redone] = await Promise.all([studentsById(assignments.map((a) => a.student)), deptNames(), redoneRows(assignments)]);
+  let scoped = [...rows, ...redone];
   if (student) scoped = scoped.filter((r) => r.student === String(student));
   if (dept) scoped = scoped.filter((r) => r.dept === dept);
   if (priority) scoped = scoped.filter((r) => r.priority);
@@ -196,7 +237,9 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
 
   const inTab = scoped.filter(inQueueTab(status));
   const sorted = [...inTab].sort((x, y) =>
-    status === AUDIT_STATUS.COMPLETED
+    status === 'redone'
+      ? new Date(y.endedAt || 0) - new Date(x.endedAt || 0)
+      : status === AUDIT_STATUS.COMPLETED
       ? new Date(y.completedAt || 0) - new Date(x.completedAt || 0)
       : Number(y.priority) - Number(x.priority) || x.at - y.at
   );
@@ -229,10 +272,11 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
 
 // The chart, its submission and the student's work, with the worksheet built from them. Submissions
 // made before the workspace sheet was kept with them fall back to the student's last saved draft.
-const loadSubmission = async (studentId, chart) => {
+// `attempt` (a ChartAttempt): an earlier attempt the student redid; its own sheet only (the work is the new attempt's).
+const loadSubmission = async (studentId, chart, attempt) => {
   const [result, work, department] = await Promise.all([
-    ChartResult.findOne({ student: studentId, chart: chart._id }).select('-_id -student').lean(),
-    ChartWork.findOne({ student: studentId, chart: chart._id }).lean(),
+    attempt ? attempt.result : ChartResult.findOne({ student: studentId, chart: chart._id }).select('-_id -student').lean(),
+    attempt ? null : ChartWork.findOne({ student: studentId, chart: chart._id }).lean(),
     Department.findById(chart.dept).select('name elements').lean(),
   ]);
   if (!result) throw new ApiError(httpStatus.NOT_FOUND, 'This chart has not been submitted yet');
@@ -246,13 +290,16 @@ const loadSubmission = async (studentId, chart) => {
 // One submitted chart to audit: the full chart (with the answer key) shaped like the student's
 // workspace chart, the worksheet of everything the student did, the grading checklist, their saved
 // work (queries, comments, time, activity) and this auditor's audit so far.
-const getAudit = async (auditor, studentId, chartId) => {
+// `attempt`: an earlier attempt the student redid, read only (its saved result and audit).
+const getAudit = async (auditor, studentId, chartId, { attempt: attemptNo } = {}) => {
   const chart = await Chart.findById(chartId).select('-createdAt -updatedAt -__v').lean();
   if (!chart) throw notFound();
   await assertAssigned(auditor, studentId, chart.dept);
+  const attempt = attemptNo ? await ChartAttempt.findOne({ student: studentId, chart: chartId, attempt: attemptNo }).lean() : null;
+  if (attemptNo && (!attempt || !attempt.result)) throw notFound('Attempt');
   const [{ result, work, department, profile, sections }, audit, student] = await Promise.all([
-    loadSubmission(studentId, chart),
-    ChartAudit.findOne({ student: studentId, chart: chartId }).lean(),
+    loadSubmission(studentId, chart, attempt),
+    attempt ? attempt.audit || null : ChartAudit.findOne({ student: studentId, chart: chartId }).lean(),
     studentsById([studentId]),
   ]);
   const elements = (department && department.elements) || [];
@@ -293,8 +340,9 @@ const getAudit = async (auditor, studentId, chartId) => {
       ? { status: current.status, verdict: current.verdict || null, finalAccuracy: current.finalAccuracy ?? null, findings: current.findings || [], reviewed: current.reviewed || [], feedback: current.feedback || '', completedAt: current.completedAt, updatedAt: current.updatedAt, appeal: current.appeal || null, appeals: current.appeals || [], finalizedAt: current.finalizedAt || null }
       : { status: AUDIT_STATUS.PENDING, verdict: null, finalAccuracy: null, findings: [], reviewed: [], feedback: '', completedAt: null, reaudit: Boolean(audit) },
     findingTypes: FINDING_TYPES,
-    paused: Boolean(result.auditPausedAt), // the student took it back to correct it
+    paused: !attempt && Boolean(result.auditPausedAt), // the student took it back to correct it
     round: result.round || 1,
+    redone: attempt ? { attempt: attempt.attempt, endedAt: attempt.endedAt } : null, // read only: no save / appeal / finalize
     history: await historyOf(studentId, chartId), // earlier rounds and attempts (never deleted)
   };
 };
@@ -452,6 +500,7 @@ const finalizeAudit = async (auditor, studentId, chartId) => {
 const getMeta = () => ({
   appeal: { decisions: APPEAL_DECISIONS, statuses: APPEAL_STATUS_LIST, rules: APPEAL_RULES, text: APPEAL_TEXT },
   finalize: AUDIT_FINALIZE,
+  redone: AUDIT_REDONE,
   history: STUDENT_AUDIT_ACTIONS.history,
   statuses: AUDIT_STATUS_LIST,
   queueTabs: AUDIT_QUEUE_TABS,

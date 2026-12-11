@@ -25,6 +25,14 @@ const config = {
     accessKeyId: env.AWS_ACCESS_KEY_ID || '',
     secretAccessKey: env.AWS_SECRET_ACCESS_KEY || '',
   },
+  email: {
+    region: env.AWS_SES_REGION,
+    accessKeyId: env.SES_ACCESS_KEY_ID || env.AWS_ACCESS_KEY_ID || '',
+    secretAccessKey: env.SES_SECRET_ACCESS_KEY || env.AWS_SECRET_ACCESS_KEY || '',
+    from: env.SES_FROM_EMAIL || '',
+    replyTo: env.SES_REPLY_TO || '',
+    appUrl: (env.APP_URL || '').replace(/\/+$/, ''),
+  },
 };
 
 module.exports = Object.freeze(config);

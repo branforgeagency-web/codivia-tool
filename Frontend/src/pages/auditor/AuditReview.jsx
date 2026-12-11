@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSingleFlight } from '../../hooks/useSingleFlight.js';
 import { errorText, isConflict } from '../../utils/apiError.js';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { PATHS, auditReviewPath } from '../../routes/paths.js';
 import { get, post, put } from '../../services/apiHelper.js';
@@ -46,6 +46,9 @@ const itemName = (section, item) =>
     .join(' · ');
 
 // ---------- worksheet: one table per coding step ----------
+// Worksheet columns (also the card labels on a narrow panel).
+const CMP_COLS = ['Student', 'Answer key', 'Status', 'Audit'];
+
 function Cell({ v }) {
   if (!v) return <span className="muted">—</span>;
   return (
@@ -72,6 +75,7 @@ function Worksheet({
   onAgree,
   onFlag,
   onAgreeMatching,
+  readOnly, // an earlier attempt the student redid: decisions shown, no buttons
 }) {
   const flagged = new Map(findings.filter((f) => f.item).map((f) => [f.item, f]));
   return sections.map((s) => {
@@ -93,12 +97,7 @@ function Worksheet({
           <div className="au-cmp-scroll">
             <table>
               <thead>
-                <tr>
-                  <th>Student</th>
-                  <th>Answer key</th>
-                  <th>Status</th>
-                  <th>Audit</th>
-                </tr>
+                <tr>{CMP_COLS.map((c) => <th key={c}>{c}</th>)}</tr>
               </thead>
               <tbody>
                 {s.items.map((i) => {
@@ -107,13 +106,13 @@ function Worksheet({
                   const agreed = reviewed.includes(i.key);
                   return (
                     <tr key={i.key} className={'st-' + i.state + (agreed || f ? ' done' : '')}>
-                      <td>
+                      <td data-label={CMP_COLS[0]}>
                         <Cell v={i.student} />
                       </td>
-                      <td>
+                      <td data-label={CMP_COLS[1]}>
                         <Cell v={i.answer} />
                       </td>
-                      <td>
+                      <td data-label={CMP_COLS[2]}>
                         <span className={'au-pill ' + st.tone}>{st.label}</span>
                         {i.notes.map((n) => (
                           <small key={n} className="au-why">
@@ -121,12 +120,14 @@ function Worksheet({
                           </small>
                         ))}
                       </td>
-                      <td className="au-acts">
+                      <td className="au-acts" data-label={CMP_COLS[3]}>
                         {f ? (
                           <span className="au-pill bad" title={f.comment || ''}>
                             <i className="bi bi-flag-fill" aria-hidden="true" />{' '}
                             {findingLabel(f.type)}
                           </span>
+                        ) : readOnly ? (
+                          agreed && <span className="au-pill ok"><i className="bi bi-check-lg" aria-hidden="true" /> Agree</span>
                         ) : (
                           <>
                             <button
@@ -154,7 +155,7 @@ function Worksheet({
             </table>
           </div>
         )}
-        {s.items.some(
+        {!readOnly && s.items.some(
           (i) =>
             (i.state === 'ok' || i.state === 'none') &&
             !reviewed.includes(i.key) &&
@@ -788,6 +789,8 @@ function FinalizeBar({ data, F, onSaved }) {
 
 function AuditPanel({ data, meta, onSaved }) {
   const { audit, result, sections } = data;
+  const readOnly = Boolean(data.redone);
+  const R = meta.redone || {};
   const [findings, setFindings] = useState(audit.findings || []);
   const [reviewed, setReviewed] = useState(audit.reviewed || []);
   const findingLabel = (k) =>
@@ -833,8 +836,14 @@ function AuditPanel({ data, meta, onSaved }) {
 
   return (
     <>
-      <FinalizeBar data={data} F={meta.finalize} onSaved={onSaved} />
-      {audit.appeal && meta.appeal && (
+      {readOnly ? (
+        <div className="cvx-msg warn" role="status">
+          <span className="dc-badge warn">{R.tag} · {(R.attempt || '').replace('{n}', data.redone.attempt)}</span> {R.readOnly}
+        </div>
+      ) : (
+        <FinalizeBar data={data} F={meta.finalize} onSaved={onSaved} />
+      )}
+      {audit.appeal && meta.appeal && !(readOnly && audit.appeal.status === 'open') && (
         <AppealPanel key={String(audit.appeal.at)} data={data} cfg={meta.appeal} onSaved={onSaved} />
       )}
       <AuditHistory history={data.history} labels={meta.history} decisions={meta.appeal && meta.appeal.decisions} />
@@ -855,12 +864,13 @@ function AuditPanel({ data, meta, onSaved }) {
           onAgree={onAgree}
           onFlag={onFlag}
           onAgreeMatching={onAgreeMatching}
+          readOnly={readOnly}
         />
       </section>
       <Checklist checks={result.checks} />
       <WorkNotes work={data.work} />
       {/* Completed charts and charts the student is correcting cannot be changed. */}
-      {!audit.finalizedAt && !data.paused && <AuditForm
+      {!readOnly && !audit.finalizedAt && !data.paused && <AuditForm
         data={data}
         meta={meta}
         total={keys.length}
@@ -879,6 +889,7 @@ export default function AuditReview() {
   const meta = useAuditMeta();
   const workTypeLabel = useWorkTypeLabel();
   const { studentId, chartId } = useParams();
+  const attempt = useSearchParams()[0].get('attempt') || '';
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -889,13 +900,13 @@ export default function AuditReview() {
     let cancelled = false;
     setData(null);
     setError('');
-    get(AUDIT(studentId, chartId))
+    get(AUDIT(studentId, chartId), attempt ? { params: { attempt } } : undefined)
       .then((r) => !cancelled && setData(r))
       .catch((e) => !cancelled && setError(e.message || 'Could not load the chart'));
     return () => {
       cancelled = true;
     };
-  }, [studentId, chartId, tick]);
+  }, [studentId, chartId, attempt, tick]);
 
   const onSaved = async (complete) => {
     setDone(

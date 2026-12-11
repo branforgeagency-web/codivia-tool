@@ -33,6 +33,7 @@ export const PATHS = {
 export const deptQueuePath = (deptKey) => `${PATHS.charts}/${deptKey}`;
 export const coderPath = (deptKey, chartId) =>
   `${PATHS.charts}/${deptKey}/${encodeURIComponent(chartId)}`;
-// Auditor: one student's submitted chart to audit.
-export const auditReviewPath = (studentId, chartId) =>
-  `/auditor/review/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}`;
+// Auditor: one student's submitted chart to audit (attempt = an earlier attempt the student redid, read only).
+export const auditReviewPath = (studentId, chartId, attempt) =>
+  `/auditor/review/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}` +
+  (attempt ? `?attempt=${encodeURIComponent(attempt)}` : '');
