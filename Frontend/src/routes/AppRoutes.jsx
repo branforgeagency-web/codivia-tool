@@ -16,6 +16,7 @@ import { PATHS, deptQueuePath } from './paths.js';
 const Dashboard = lazy(() => import('../pages/student/Dashboard.jsx'));
 const MyCharts = lazy(() => import('../pages/student/MyCharts.jsx'));
 const DeptQueue = lazy(() => import('../pages/student/DeptQueue.jsx'));
+const StudentAuditReport = lazy(() => import('../pages/student/AuditReportPage.jsx'));
 const Coder = lazy(() => import('../pages/student/workspace/WorkspacePage.jsx'));
 const Progress = lazy(() => import('../pages/student/Progress.jsx'));
 const CodeSearch = lazy(() => import('../pages/student/CodeSearch.jsx'));
@@ -43,6 +44,7 @@ const AuditorDashboard = lazy(() => import('../pages/auditor/AuditStation.jsx'))
 const AuditQueue = lazy(() => import('../pages/auditor/AuditQueue.jsx'));
 const AuditorStudents = lazy(() => import('../pages/auditor/AuditorStudents.jsx'));
 const AuditReview = lazy(() => import('../pages/auditor/AuditReview.jsx'));
+const AuditorReportPage = lazy(() => import('../pages/auditor/AuditReportPage.jsx'));
 
 // Where a student lands on "/" (or an old /app.html link). Old query links still work:
 //   ?view=findcode -> Code Search,  ?dept=CARDIO -> that department's chart queue
@@ -67,6 +69,7 @@ function StudentRoutes() {
           <Route path={PATHS.dashboard} element={<Dashboard />} />
           <Route path={PATHS.charts} element={<MyCharts />} />
           <Route path={PATHS.charts + '/:dept'} element={<DeptQueue />} />
+          <Route path={PATHS.charts + '/:dept/:chartId/report'} element={<StudentAuditReport />} />
           <Route path={PATHS.progress} element={<Progress />} />
           <Route path={PATHS.codeSearch} element={<CodeSearch />} />
           <Route path={PATHS.guidelines} element={<CodingGuidelines />} />
@@ -113,6 +116,7 @@ function AuditorRoutes() {
         <Route path={PATHS.auditorQueue} element={<AuditQueue />} />
         <Route path={PATHS.auditorStudents} element={<AuditorStudents />} />
         <Route path="/auditor/review/:studentId/:chartId" element={<AuditReview />} />
+        <Route path="/auditor/report/:studentId/:chartId" element={<AuditorReportPage />} />
         <Route path={PATHS.codeSearch} element={<CodeSearch />} />
         <Route path={PATHS.guidelines} element={<CodingGuidelines />} />
         <Route path={PATHS.drugReference} element={<DrugReference />} />

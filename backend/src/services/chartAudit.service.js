@@ -18,8 +18,11 @@ const {
   APPEAL_TEXT,
   AUDIT_FINALIZE,
   AUDIT_REDONE,
+  AUDIT_REPORT,
   STUDENT_AUDIT_ACTIONS,
 } = require('../config/auditors');
+const email = require('../email'); // used as email.x so tests can swap the sender
+const auditReport = require('./auditReport.service');
 const { historyOf } = require('./studentAudit.service');
 const { ROLES } = require('../config/roles');
 const { USER_STATUS } = require('../config/userStatus');
@@ -70,7 +73,7 @@ const buildRows = async (auditor) => {
     // Only submissions the student sent with "Submit to Audit" (null = not sent; no field = from before that step).
     .then((rows) => rows.filter((r) => r.auditRequestedAt !== null));
   const audits = await ChartAudit.find({ student: { $in: [...new Set(results.map((r) => String(r.student)))] } })
-    .select('student chart status resultAt verdict finalAccuracy completedAt updatedAt appeal.status finalizedAt rounds.round')
+    .select('student chart status resultAt verdict finalAccuracy completedAt updatedAt appeal.status finalizedAt reportSentAt rounds.round')
     .lean();
   const auditOf = new Map(audits.map((a) => [pairKey(a.student, a.chart), a]));
 
@@ -94,6 +97,7 @@ const buildRows = async (auditor) => {
       appeal: current && current.appeal ? current.appeal.status : null,
       paused: Boolean(r.auditPausedAt), // the student took it back to correct it ("Correct my coding")
       finalized: Boolean(current && current.finalizedAt), // "Verify & complete"
+      reportSentAt: (current && current.reportSentAt) || null, // queue "Report": last emailed
       round: r.round || 1,
       attempt: r.attempt || 1, // 2, 3 … = the student pressed Redo before (Redo tag)
     };
@@ -337,7 +341,7 @@ const getAudit = async (auditor, studentId, chartId, { attempt: attemptNo } = {}
         }
       : null,
     audit: current
-      ? { status: current.status, verdict: current.verdict || null, finalAccuracy: current.finalAccuracy ?? null, findings: current.findings || [], reviewed: current.reviewed || [], feedback: current.feedback || '', completedAt: current.completedAt, updatedAt: current.updatedAt, appeal: current.appeal || null, appeals: current.appeals || [], finalizedAt: current.finalizedAt || null }
+      ? { status: current.status, verdict: current.verdict || null, finalAccuracy: current.finalAccuracy ?? null, findings: current.findings || [], reviewed: current.reviewed || [], feedback: current.feedback || '', completedAt: current.completedAt, updatedAt: current.updatedAt, appeal: current.appeal || null, appeals: current.appeals || [], finalizedAt: current.finalizedAt || null, reportSentAt: current.reportSentAt || null }
       : { status: AUDIT_STATUS.PENDING, verdict: null, finalAccuracy: null, findings: [], reviewed: [], feedback: '', completedAt: null, reaudit: Boolean(audit) },
     findingTypes: FINDING_TYPES,
     paused: !attempt && Boolean(result.auditPausedAt), // the student took it back to correct it
@@ -496,10 +500,43 @@ const finalizeAudit = async (auditor, studentId, chartId) => {
   return { finalizedAt, finalAccuracy: audit.finalAccuracy };
 };
 
+// ---------- Audit report (queue "Report", verified & completed charts only) ----------
+// Preview = the exact email the student gets (email/audit.js buildReportEmail, wording config/emails.js).
+const loadReport = async (auditor, studentId, chartId) => {
+  const chart = await Chart.findById(chartId).select('dept').lean();
+  if (!chart) throw notFound();
+  await assertAssigned(auditor, studentId, chart.dept);
+  return auditReport.loadReport(studentId, chartId, auditor.name);
+};
+
+/** GET /audits/:s/:c/report — preview: { to, subject, html, sentAt, sends, canSend, reason } */
+const getReport = async (auditor, studentId, chartId) => {
+  const { audit, student, mail, doc, labels } = await loadReport(auditor, studentId, chartId);
+  const reason = !email.emailEnabled() ? AUDIT_REPORT.emailOff : !(student && student.email) ? AUDIT_REPORT.noEmail : '';
+  return { to: (student && student.email) || '', subject: mail.subject, html: mail.html, doc, labels, sentAt: audit.reportSentAt || null, sends: audit.reportSends || 0, canSend: !reason, reason };
+};
+
+/** POST /audits/:s/:c/report — emails the report to the student now (resend allowed after a short cooldown). */
+const sendReport = async (auditor, studentId, chartId) => {
+  const { audit, student, mail } = await loadReport(auditor, studentId, chartId);
+  if (!email.emailEnabled()) throw new ApiError(httpStatus.SERVICE_UNAVAILABLE, AUDIT_REPORT.emailOff);
+  if (!student || !student.email) throw new ApiError(httpStatus.BAD_REQUEST, AUDIT_REPORT.noEmail);
+  if (audit.reportSentAt && Date.now() - new Date(audit.reportSentAt).getTime() < AUDIT_REPORT.cooldownSeconds * 1000) {
+    throw new ApiError(httpStatus.CONFLICT, AUDIT_REPORT.cooldown);
+  }
+  const out = await email.sendEmail({ to: student.email, ...mail });
+  if (!out || !out.sent) throw new ApiError(httpStatus.BAD_GATEWAY || 502, AUDIT_REPORT.failed);
+  const sentAt = new Date();
+  await ChartAudit.updateOne({ _id: audit._id }, { $set: { reportSentAt: sentAt }, $inc: { reportSends: 1 } });
+  await ChartWork.updateOne({ student: studentId, chart: chartId }, pushActivity('Audit report emailed by the auditor'));
+  return { sentAt, sends: (audit.reportSends || 0) + 1, to: student.email };
+};
+
 // Everything the auditor pages show that is not data: labels, options, thresholds and limits.
 const getMeta = () => ({
   appeal: { decisions: APPEAL_DECISIONS, statuses: APPEAL_STATUS_LIST, rules: APPEAL_RULES, text: APPEAL_TEXT },
   finalize: AUDIT_FINALIZE,
+  report: AUDIT_REPORT,
   redone: AUDIT_REDONE,
   history: STUDENT_AUDIT_ACTIONS.history,
   statuses: AUDIT_STATUS_LIST,
@@ -513,4 +550,4 @@ const getMeta = () => ({
   limits: { pageSize: AUDIT_LIMITS.defaultLimit, dashboardPageSize: AUDIT_LIMITS.dashboardLimit, findings: AUDIT_LIMITS.findings, findingComment: AUDIT_LIMITS.findingComment, feedback: AUDIT_LIMITS.feedback, code: AUDIT_LIMITS.code },
 });
 
-module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit };
+module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit, getReport, sendReport };

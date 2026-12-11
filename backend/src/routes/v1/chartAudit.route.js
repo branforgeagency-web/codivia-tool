@@ -23,6 +23,7 @@ router
 
 router.put('/:studentId/:chartId/appeal', validate(v.answerAppeal), c.answerAppeal); // answer the student's appeal
 router.post('/:studentId/:chartId/finalize', validate(v.finalizeAudit), c.finalizeAudit); // Verify & complete
+router.route('/:studentId/:chartId/report').get(validate(v.auditReport), c.getReport).post(validate(v.auditReport), c.sendReport); // audit report: preview · email to student
 router.get('/:studentId/:chartId/ai-reviews', validate(aiV.getForAuditor), aiC.getForAuditor); // the student's AI analyses (read only)
 
 module.exports = router;

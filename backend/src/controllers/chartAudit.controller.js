@@ -82,4 +82,21 @@ const finalizeAudit = async (req, res) => {
   res.status(httpStatus.OK).json(out);
 };
 
-module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit };
+// Audit report: preview (the email as the student will get it) and send it now.
+const getReport = async (req, res) => {
+  res.status(httpStatus.OK).json(await s.getReport(req.user, req.params.studentId, req.params.chartId));
+};
+
+const sendReport = async (req, res) => {
+  const { studentId, chartId } = req.params;
+  const out = await s.sendReport(req.user, studentId, chartId);
+  const label = await audit.labelOf('student', studentId);
+  await audit.record(req.user, 'audit.report', {
+    target: { type: 'student', id: studentId, label: `${chartId} · ${label}` },
+    summary: 'Sent audit report to student',
+    details: { chart: chartId, sends: out.sends },
+  });
+  res.status(httpStatus.OK).json(out);
+};
+
+module.exports = { getMeta, getSummary, getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit, getReport, sendReport };

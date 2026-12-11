@@ -291,3 +291,15 @@
 @media (prefers-reduced-motion: reduce) { .aud-panel { animation: none; } }
 /* Queue: an earlier attempt the student redid (Redone tab). */
 .au-redo { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #fff1e6; color: #9a3412; font-size: 10.5px; font-weight: 700; vertical-align: middle; white-space: nowrap; }
+
+/* Queue "Report" (verified & completed rows) + its popup — AuditQueue.jsx, AuditReportModal.jsx */
+.au-acts { display: inline-flex; align-items: flex-start; justify-content: flex-end; gap: 10px; }
+.au-report { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.au-report small { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.arp-meta { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 12px; font-size: 13px; }
+.arp-meta div { display: contents; }
+.arp-meta dt { color: var(--muted); }
+.arp-meta dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.arp-frame { display: block; width: 100%; height: min(60vh, 620px); border: 1px solid var(--line); border-radius: 10px; background: #f6f6f6; }
+.arp-sent { margin-right: auto; font-size: 12px; color: var(--muted); }
+.au-final-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

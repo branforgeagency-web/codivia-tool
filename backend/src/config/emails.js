@@ -92,6 +92,17 @@ const AUDIT_EMAILS = {
     rows: [...CHART_ROWS, 'round', 'status', 'score', 'auditor'],
     blocks: [],
   },
+  // Full audit report the auditor sends by hand from the queue (verified & completed charts only).
+  report: {
+    enabled: true,
+    status: 'Verified & completed',
+    subject: 'Codivia – Audit report: {chart}',
+    heading: 'Your audit report',
+    intro: 'Hello {student}, here is the full audit report of your chart from your auditor.',
+    next: 'This chart is closed. You can Redo it from your chart list if you want another attempt.',
+    rows: [...CHART_ROWS, 'round', 'status', 'verdict', 'autoScore', 'score', 'findingCount', 'appeal', 'auditor'],
+    blocks: ['findings', 'remarks', 'replies'],
+  },
 };
 
 const EMAIL_LIMITS = { remarks: 1500, reply: 400, replies: 10, findings: 15, comment: 300 };

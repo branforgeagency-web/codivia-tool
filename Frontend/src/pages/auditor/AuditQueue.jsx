@@ -7,15 +7,18 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../../components/ui/DataTable.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
-import { auditReviewPath } from '../../routes/paths.js';
+import { auditReportPath, auditReviewPath } from '../../routes/paths.js';
 import { AUDIT_QUEUE } from '../../services/endpoints.js';
 import { useAuditMeta } from '../../hooks/useAuditMeta.js';
 import { ScorePill, StatusBadge, fmtDate, useWorkTypeLabel } from './auditUi.jsx';
+import { sentWhen } from './AuditReportModal.jsx';
 
 export default function AuditQueue() {
   const workTypeLabel = useWorkTypeLabel();
   const navigate = useNavigate();
-  const redoneText = (useAuditMeta() || {}).redone || {};
+  const auditMeta = useAuditMeta() || {};
+  const redoneText = auditMeta.redone || {};
+  const reportText = auditMeta.report || {};
   // Redone rows (an earlier attempt the student started again) open that attempt, read only.
   const open = (r) => navigate(auditReviewPath(r.student.uid, r.chart, r.redone ? r.attempt : undefined));
   const [params, setParams] = useSearchParams();
@@ -82,9 +85,20 @@ export default function AuditQueue() {
       header: '',
       align: 'right',
       render: (r) => (
-        <button type="button" className={r.redone || r.status === 'completed' ? 'sc-ghost' : 'dc-action'} onClick={() => open(r)}>
-          {r.redone ? redoneText.view : r.status === 'completed' ? 'View' : r.status === 'draft' ? 'Continue' : 'Audit'}
-        </button>
+        <span className="au-acts">
+          {/* Report: verified & completed charts only (not the read-only redone attempts). */}
+          {r.finalized && !r.redone && reportText.label && (
+            <span className="au-report" onClick={(e) => e.stopPropagation()}>
+              <button type="button" className="sc-ghost" onClick={() => navigate(auditReportPath(r.student.uid, r.chart))}>
+                <i className="bi bi-envelope-paper" aria-hidden="true" /> {reportText.label}
+              </button>
+              <small>{r.reportSentAt ? (reportText.lastSent || '').replace('{date}', sentWhen(r.reportSentAt)) : reportText.never}</small>
+            </span>
+          )}
+          <button type="button" className={r.redone || r.status === 'completed' ? 'sc-ghost' : 'dc-action'} onClick={() => open(r)}>
+            {r.redone ? redoneText.view : r.status === 'completed' ? 'View' : r.status === 'draft' ? 'Continue' : 'Audit'}
+          </button>
+        </span>
       ),
     },
   ];
