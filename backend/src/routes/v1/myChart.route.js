@@ -2,8 +2,8 @@ const express = require('express');
 const auth = require('../../middlewares/auth');
 const validate = require('../../middlewares/validate');
 const { ROLES } = require('../../config/roles');
-const { myChartValidation: v } = require('../../validations');
-const { myChartController: c } = require('../../controllers');
+const { myChartValidation: v, aiReviewValidation: aiV } = require('../../validations');
+const { myChartController: c, aiReviewController: aiC } = require('../../controllers');
 
 const router = express.Router();
 
@@ -34,5 +34,7 @@ router.post('/:deptKey/charts/:chartId/request-audit', validate(v.requestAudit),
 router.post('/:deptKey/charts/:chartId/appeal', validate(v.sendAppeal), c.sendAppeal); // appeal audit findings
 router.post('/:deptKey/charts/:chartId/pause-audit', validate(v.pauseAudit), c.pauseAudit); // take it back from the audit to correct it
 router.post('/:deptKey/charts/:chartId/redo', validate(v.redoChart), c.redoChart); // new attempt (old one kept in history)
+// "Validate using AI": GET history + button state, POST runs one analysis (services/aiReview.service.js).
+router.route('/:deptKey/charts/:chartId/ai-reviews').get(validate(aiV.getMyReviews), aiC.getMyReviews).post(validate(aiV.runMyReview), aiC.runMyReview);
 
 module.exports = router;

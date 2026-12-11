@@ -20,6 +20,7 @@ import { get, post, put } from '../../services/apiHelper.js';
 import { AUDIT, AUDIT_APPEAL, AUDIT_FINALIZE, AUDIT_QUEUE } from '../../services/endpoints.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { AuditHistory } from '../../components/audit/AuditHistory.jsx';
+import { AiAuditorReviews } from '../../components/ai-review/AiAuditorReviews.jsx';
 import { accTone } from '../../utils/progress.js';
 import { useAuditMeta } from '../../hooks/useAuditMeta.js';
 import { StatusBadge, fmtDate, useWorkTypeLabel } from './auditUi.jsx';
@@ -789,6 +790,7 @@ function FinalizeBar({ data, F, onSaved }) {
 
 function AuditPanel({ data, meta, onSaved }) {
   const { audit, result, sections } = data;
+  const { studentId, chartId } = useParams();
   const readOnly = Boolean(data.redone);
   const R = meta.redone || {};
   const [findings, setFindings] = useState(audit.findings || []);
@@ -847,6 +849,7 @@ function AuditPanel({ data, meta, onSaved }) {
         <AppealPanel key={String(audit.appeal.at)} data={data} cfg={meta.appeal} onSaved={onSaved} />
       )}
       <AuditHistory history={data.history} labels={meta.history} decisions={meta.appeal && meta.appeal.decisions} />
+      <AiAuditorReviews studentId={studentId} chartId={chartId} />
       <section className="card">
         <h3>Student’s work vs answer key</h3>
         {!result.submission && (

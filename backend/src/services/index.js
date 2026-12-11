@@ -33,3 +33,4 @@ module.exports.packageService = require('./package.service');
 module.exports.purchaseService = require('./purchase.service');
 module.exports.purchaseGrantService = require('./purchaseGrant.service');
 module.exports.studentAccessService = require('./studentAccess.service');
+module.exports.aiReviewService = require('./aiReview.service');

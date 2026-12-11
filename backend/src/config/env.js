@@ -44,6 +44,17 @@ const envSchema = Joi.object({
   SES_FROM_EMAIL: Joi.string().trim().allow(''),
   SES_REPLY_TO: Joi.string().trim().email().allow(''),
   APP_URL: Joi.string().trim().uri({ scheme: ['https', 'http'] }).allow(''),
+
+  // AI analysis (src/ai/, Google Gemini). Optional: without keys the "Validate using AI" button is off.
+  // GOOGLE_SERVICE_ACCOUNT_JSON set → Vertex AI (VERTEX_*); else GEMINI_API_KEY → Gemini API (GEMINI_*).
+  GOOGLE_SERVICE_ACCOUNT_JSON: Joi.string().trim().allow(''), // the key file's JSON (one line), or base64 of it
+  VERTEX_PROJECT: Joi.string().trim().allow(''), // default: project_id from the key
+  VERTEX_LOCATION: Joi.string().trim().default('global'),
+  VERTEX_MODEL: Joi.string().trim().default('gemini-3.5-flash'),
+  VERTEX_FALLBACK_MODELS: Joi.string().trim().allow('').default(''), // comma separated
+  GEMINI_API_KEY: Joi.string().trim().allow(''),
+  GEMINI_MODEL: Joi.string().trim().default('gemini-3.5-flash'),
+  GEMINI_FALLBACK_MODELS: Joi.string().trim().allow('').default(''),
 }).unknown();
 
 const { value: env, error } = envSchema

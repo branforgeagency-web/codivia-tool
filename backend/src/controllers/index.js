@@ -25,3 +25,4 @@ module.exports.adminAuditorController = require('./adminAuditor.controller');
 module.exports.chartAuditController = require('./chartAudit.controller');
 module.exports.packageController = require('./package.controller');
 module.exports.purchaseController = require('./purchase.controller');
+module.exports.aiReviewController = require('./aiReview.controller');

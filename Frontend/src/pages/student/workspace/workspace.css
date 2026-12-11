@@ -451,6 +451,7 @@ tr:hover .wsx-codenote-add, .wsx-codenote-add:focus { opacity: 1; }
 /* Score screen: next steps (Validate using AI — later; Submit to Audit). */
 .wsx-res-next{padding:14px 22px;border-top:1px solid var(--w-line)}
 .wsx-res-next p{margin:0 0 10px}
-.wsx-res-next .btns{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.wsx-res-next .btns{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
+.wsx-res-next .btns>.btn{min-height:38px}
 .wsx-res-next .btn .soon{margin-left:6px;padding:1px 6px;border-radius:8px;background:var(--w-line);font-size:11px}
 .wsx-res-err{margin:8px 0 0;color:#B42318;font-size:13px}

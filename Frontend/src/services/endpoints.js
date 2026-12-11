@@ -51,6 +51,7 @@ export const MY_CHART_TRANSFER = (deptKey, chartId) => `${MY_CHART(deptKey, char
 export const MY_CHART_QUERIES = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/queries`;
 export const MY_CHART_COMMENTS = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/comments`;
 export const MY_CHART_REQUEST_AUDIT = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/request-audit`; // POST: Submit to Audit
+export const MY_CHART_AI_REVIEWS = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/ai-reviews`; // GET history + button state · POST run one AI analysis
 export const MY_CHART_APPEAL = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/appeal`; // POST { items: [{ finding, reason }] }
 export const MY_CHART_PAUSE_AUDIT = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/pause-audit`; // POST: take it back from the audit to correct it
 export const MY_CHART_REDO = (deptKey, chartId) => `${MY_CHART(deptKey, chartId)}/redo`; // POST: new attempt (old one kept in history)
@@ -126,6 +127,7 @@ export const AUDIT_QUEUE = `${AUDITS}/queue`; // GET ?status=pending|draft|compl
 export const AUDIT = (studentId, chartId) => `${AUDITS}/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}`; // GET · PUT { resultAt, verdict, finalAccuracy, findings, feedback, complete }
 export const AUDIT_APPEAL = (studentId, chartId) => `${AUDIT(studentId, chartId)}/appeal`; // PUT { decisions: [{ finding, decision, reply }], finalAccuracy }
 export const AUDIT_FINALIZE = (studentId, chartId) => `${AUDIT(studentId, chartId)}/finalize`; // POST: Verify & complete
+export const AUDIT_AI_REVIEWS = (studentId, chartId) => `${AUDIT(studentId, chartId)}/ai-reviews`; // GET the student's AI analyses (read only)
 
 // Package purchases made on the home site (read-only; the home app records the Razorpay payments).
 export const ADMIN_PURCHASES = '/admin/purchases'; // GET ?search=&packageId=&state=all|active|expired|refunded&page=&limit=
