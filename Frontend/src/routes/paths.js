@@ -33,6 +33,9 @@ export const PATHS = {
 export const deptQueuePath = (deptKey) => `${PATHS.charts}/${deptKey}`;
 export const coderPath = (deptKey, chartId) =>
   `${PATHS.charts}/${deptKey}/${encodeURIComponent(chartId)}`;
+// Audit report pages (verified & completed charts): the student's own, and the auditor's (with Send).
+export const studentReportPath = (deptKey, chartId) => `${coderPath(deptKey, chartId)}/report`;
+export const auditReportPath = (studentId, chartId) => `/auditor/report/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}`;
 // Auditor: one student's submitted chart to audit (attempt = an earlier attempt the student redid, read only).
 export const auditReviewPath = (studentId, chartId, attempt) =>
   `/auditor/review/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}` +

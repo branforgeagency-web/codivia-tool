@@ -22,6 +22,7 @@ module.exports.AuditLog = require('./auditLog.model');
 module.exports.AuditAssignment = require('./auditAssignment.model');
 module.exports.ChartAudit = require('./chartAudit.model');
 module.exports.ChartAttempt = require('./chartAttempt.model');
+module.exports.AiReview = require('./aiReview.model'); // "Validate using AI" history
 // Medicare Physician Fee Schedule (npm run seed:fees) — separate from the code DB.
 module.exports.FeeRelease = require('./feeRelease.model');
 module.exports.FeeRvu = require('./feeRvu.model');

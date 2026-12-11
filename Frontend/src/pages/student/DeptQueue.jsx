@@ -9,7 +9,7 @@ import { ELEMENT_LABELS } from '../../config/constants.js';
 import { useStudent } from '../../context/StudentContext.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
-import { PATHS, coderPath } from '../../routes/paths.js';
+import { PATHS, coderPath, studentReportPath } from '../../routes/paths.js';
 import { post } from '../../services/apiHelper.js';
 import { MY_CHART_REDO, MY_DEPT_CHARTS } from '../../services/endpoints.js';
 import { errorText } from '../../utils/apiError.js';
@@ -157,7 +157,7 @@ const cellText = { fontSize: 12.5 };
 // One queue cell by column key (columns come from the server per coding setting).
 // Submitted charts: "Continue on chart" (or "View chart" once completed) + Redo. Labels, hints and
 // whether Redo is allowed come from the server (config/auditors.js STUDENT_AUDIT_ACTIONS, utils/auditState.js).
-function AuditActions({ c, buttons, onOpen, onRedo }) {
+function AuditActions({ c, buttons, onOpen, onRedo, reportText, onReport }) {
   const a = c.auditActions;
   const open = a.state === 'completed' ? buttons.view : buttons.open;
   return (
@@ -165,6 +165,12 @@ function AuditActions({ c, buttons, onOpen, onRedo }) {
       <button className="btn btn-teal" style={{ whiteSpace: 'nowrap' }} title={open.hint} onClick={() => onOpen(c)}>
         {open.label}
       </button>
+      {/* Audit report: once the auditor has sent it (verified & completed charts). */}
+      {c.reportSentAt && reportText && (
+        <button className="btn btn-ghost" style={{ whiteSpace: 'nowrap' }} title={reportText.hint} onClick={() => onReport(c)}>
+          <i className="bi bi-envelope-paper" aria-hidden="true" /> {reportText.label}
+        </button>
+      )}
       <button
         className="btn btn-ghost"
         style={{ whiteSpace: 'nowrap' }}
@@ -178,7 +184,7 @@ function AuditActions({ c, buttons, onOpen, onRedo }) {
   );
 }
 
-function Cell({ col, c, t, onOpen, buttons, onRedo }) {
+function Cell({ col, c, t, onOpen, buttons, onRedo, reportText, onReport }) {
   switch (col) {
     case 'mrn':
       return (
@@ -224,7 +230,7 @@ function Cell({ col, c, t, onOpen, buttons, onRedo }) {
             <i className="bi bi-lock" aria-hidden="true" /> {c.access.label}
           </button>
         );
-      if (c.auditActions && buttons) return <AuditActions c={c} buttons={buttons} onOpen={onOpen} onRedo={onRedo} />;
+      if (c.auditActions && buttons) return <AuditActions c={c} buttons={buttons} onOpen={onOpen} onRedo={onRedo} reportText={reportText} onReport={onReport} />;
       return (
         <button className={'btn ' + (c.accuracy !== null ? 'btn-ghost' : 'btn-teal')} style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c)}>
           {actionLabel(c, t)}
@@ -238,6 +244,8 @@ function Cell({ col, c, t, onOpen, buttons, onRedo }) {
 export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   const [q, setQ] = useState('');
   const [redo, setRedo] = useState(null); // the chart whose Redo is being confirmed
+  const navigate = useNavigate();
+  const openReport = (c) => navigate(studentReportPath(dept, c.id)); // audit report page
   const [status, setStatus] = useState('todo');
   const [type, setType] = useState('all');
   const [sort, setSort] = useState('position');
@@ -370,7 +378,7 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
                   <tr key={c.id}>
                     {columns.map((h) => (
                       <td key={h.key}>
-                        <Cell col={h.key} c={c} t={t} onOpen={onOpen} buttons={list.data.auditButtons} onRedo={setRedo} />
+                        <Cell col={h.key} c={c} t={t} onOpen={onOpen} buttons={list.data.auditButtons} onRedo={setRedo} reportText={list.data.reportText} onReport={openReport} />
                       </td>
                     ))}
                   </tr>

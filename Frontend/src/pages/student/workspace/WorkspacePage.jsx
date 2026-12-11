@@ -62,6 +62,7 @@ import {
 import { ResultView } from './Result.jsx';
 import { AuditStatusBar } from './AuditStatusBar.jsx';
 import { AuditPanel } from './AuditPanel.jsx';
+import { AiReviewLauncher } from '../../../components/ai-review/AiReviewLauncher.jsx';
 import { GrouperPanel, WorkingDrg } from './Grouper.jsx';
 import { CodeSummary } from './CodeSummary.jsx';
 import { Suggestions } from './Suggestions.jsx';
@@ -1527,6 +1528,7 @@ export default function WorkspacePage() {
               : 'Chart scored'
       }
       flow={chart.auditFlow}
+      aiChart={{ dept, chartId: chart.id }}
       onRequestAudit={requestAudit}
       onReview={() => setResult(null)}
       onBack={() => navigate(deptQueuePath(dept))}
@@ -1754,6 +1756,7 @@ export default function WorkspacePage() {
               onRedo={redoChart}
               toast={toast}
               panel={hasAuditReview ? { open: auditOpen, onToggle: () => setAuditOpen((o) => !o), count: auditFindings } : null}
+              extra={<AiReviewLauncher dept={dept} chartId={chart.id} variant="bar" />}
             />
           )}
           {!result && hasAuditReview && (

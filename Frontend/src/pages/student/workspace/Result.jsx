@@ -1,5 +1,6 @@
-/* CODIVIA workspace — scored result: accuracy ring, Validate using AI (later) and Submit to Audit. */
+/* CODIVIA workspace — scored result: accuracy ring, Validate using AI and Submit to Audit. */
 import { useState } from 'react';
+import { AiReviewLauncher } from '../../../components/ai-review/AiReviewLauncher.jsx';
 import { useSingleFlight } from '../../../hooks/useSingleFlight.js';
 import { errorText } from '../../../utils/apiError.js';
 import { fmtTime } from './model.js';
@@ -66,7 +67,8 @@ export function InpatientScore({ ip }) {
 // Score screen after a submit: the score only. Which checks failed is not shown (the student would
 // just rework them); the auditor's findings show the issues once the chart is audited. Wording and
 // buttons come from chart.auditFlow (backend config/auditors.js RESULT_ACTIONS).
-export function ResultView({ result, title, time, certificate, flow, onRequestAudit, onReview, onBack, onNext }) {
+// aiChart { dept, chartId }: turns on "Validate using AI" (components/ai-review, runs on the server).
+export function ResultView({ result, title, time, certificate, flow, aiChart, onRequestAudit, onReview, onBack, onNext }) {
   const cls = result.accuracy >= 90 ? 'hi' : result.accuracy >= 70 ? 'mid' : 'lo';
   const actions = (flow && flow.actions) || null;
   const sent = result.auditRequestedAt != null;
@@ -102,10 +104,13 @@ export function ResultView({ result, title, time, certificate, flow, onRequestAu
           <div className="wsx-res-next">
             <p className="muted">{sent ? actions.audit.sentHint : actions.note}</p>
             <div className="btns">
-              <button type="button" className="btn" disabled={!actions.ai.enabled} title={actions.ai.hint}>
-                <i className="bi bi-stars" aria-hidden="true" /> {actions.ai.label}
-                {!actions.ai.enabled && <small className="soon">{actions.ai.hint}</small>}
-              </button>
+              {aiChart ? (
+                <AiReviewLauncher dept={aiChart.dept} chartId={aiChart.chartId} />
+              ) : (
+                <button type="button" className="btn" disabled title={actions.ai.hint}>
+                  <i className="bi bi-stars" aria-hidden="true" /> {actions.ai.label}
+                </button>
+              )}
               {sent ? (
                 <span className="pill ok">
                   <i className="bi bi-check2-circle" aria-hidden="true" /> {actions.audit.sent}

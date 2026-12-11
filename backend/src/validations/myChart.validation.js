@@ -141,6 +141,7 @@ const addComment = {
 
 // Submit to Audit: no body.
 const requestAudit = { params: chartParams };
+const getMyReport = { params: chartParams };
 const pauseAudit = { params: chartParams };
 const redoChart = { params: chartParams };
 
@@ -157,4 +158,4 @@ const sendAppeal = {
   }),
 };
 
-module.exports = { requestAudit, pauseAudit, redoChart, sendAppeal, draft, closeQuery, getMyDepartments, getMyQueue, getMyChart, groupChart, getWork, openSession, saveWork, deferChart, transferChart, sendQuery, addComment };
+module.exports = { requestAudit, getMyReport,pauseAudit, redoChart, sendAppeal, draft, closeQuery, getMyDepartments, getMyQueue, getMyChart, groupChart, getWork, openSession, saveWork, deferChart, transferChart, sendQuery, addComment };

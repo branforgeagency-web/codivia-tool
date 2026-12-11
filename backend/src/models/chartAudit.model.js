@@ -64,6 +64,8 @@ const chartAuditSchema = new mongoose.Schema(
     // completedAt, auditorName }). Never removed; Redo moves the whole audit to ChartAttempt.
     rounds: { type: [Mixed], default: [] },
     finalizedAt: { type: Date, default: null }, // "Verify & complete": the student can only Redo after this
+    reportSentAt: { type: Date, default: null }, // audit report last emailed to the student (queue "Report")
+    reportSends: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

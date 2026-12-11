@@ -38,4 +38,5 @@ module.exports = {
   sendAppeal: work(studentAuditService.sendAppeal),
   pauseAudit: work((user, dept, chart) => studentAuditService.pauseAudit(user, dept, chart)),
   redoChart: work((user, dept, chart) => studentAuditService.redoChart(user, dept, chart)),
+  getMyReport: work((user, dept, chart) => studentAuditService.getMyReport(user, dept, chart)),
 };

@@ -55,6 +55,7 @@ const AUDIT_ACTIONS = Object.freeze({
   'audit.complete': { category: 'auditors', label: 'Completed chart audit' },
   'audit.appeal': { category: 'auditors', label: 'Answered student appeal' },
   'audit.finalize': { category: 'auditors', label: 'Verified and completed an audit' },
+  'audit.report': { category: 'auditors', label: 'Sent audit report to student' },
 
   'package.create': { category: 'packages', label: 'Created package' },
   'package.update': { category: 'packages', label: 'Edited package' },

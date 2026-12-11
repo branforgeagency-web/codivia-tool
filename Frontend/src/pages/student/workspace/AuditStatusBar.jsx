@@ -10,7 +10,8 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { useSingleFlight } from '../../../hooks/useSingleFlight.js';
 import { errorText } from '../../../utils/apiError.js';
 
-export function AuditStatusBar({ flow, onRequestAudit, onPause, onRedo, toast, panel }) {
+// extra: more buttons at the front of the row (e.g. the AI analysis history).
+export function AuditStatusBar({ flow, onRequestAudit, onPause, onRedo, toast, panel, extra }) {
   const [confirm, setConfirm] = useState(null); // 'pause' | 'redo'
   const [run, busy] = useSingleFlight();
   if (!flow || !flow.state || !flow.can || !flow.buttons) return null;
@@ -26,6 +27,7 @@ export function AuditStatusBar({ flow, onRequestAudit, onPause, onRedo, toast, p
       <span className={'dc-badge ' + state.tone}>{state.label}</span>
       <span className="asb-text">{text}</span>
       <div className="asb-btns">
+        {extra}
         {panel && B.panel && (
           <button
             type="button"

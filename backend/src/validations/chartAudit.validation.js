@@ -75,5 +75,6 @@ const answerAppeal = {
 };
 
 const finalizeAudit = { params: auditParams };
+const auditReport = { params: auditParams }; // GET preview · POST send
 
-module.exports = { getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit };
+module.exports = { getStudents, getQueue, getAudit, saveAudit, answerAppeal, finalizeAudit, auditReport };

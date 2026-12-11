@@ -1,6 +1,6 @@
 const { Allocation, Certificate, Chart, ChartAudit, ChartResult, ChartWork, Department } = require('../models');
 const { CERT_THRESHOLD } = require('../config/certificates');
-const { STUDENT_AUDIT_ACTIONS } = require('../config/auditors');
+const { AUDIT_REPORT, STUDENT_AUDIT_ACTIONS } = require('../config/auditors');
 const { QUEUE_TABS, WORK_STATUS, WORK_TYPES, WORK_TYPE_LIST } = require('../config/workQueue');
 const chartWorkService = require('./chartWork.service');
 const studentAuditService = require('./studentAudit.service');
@@ -176,6 +176,10 @@ const assertOpen = (scope, chartId) => {
   if (lock) throw new ApiError(httpStatus.FORBIDDEN, lock.hint, [{ field: 'access', message: lock.label }]);
 };
 
+// When the auditor emailed the audit report of the current submission (verified & completed), else null.
+const reportSentOf = (score, audit) =>
+  score && audit && audit.resultAt === score.at && audit.finalizedAt && audit.reportSentAt ? audit.reportSentAt : null;
+
 const tabOf = (work, scored) => {
   if (work && work.status === WORK_STATUS.DEFERRED) return 'deferred';
   if (scored || (work && work.status === WORK_STATUS.TRANSFERRED)) return 'done';
@@ -233,7 +237,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
     Chart.find(inRange).select('_id workType encounterType billingType').lean(),
     ChartResult.find({ student: student._id, dept: deptKey }).select('chart accuracy at audit.verdict audit.appeal.status audit.finalizedAt auditRequestedAt auditPausedAt ip.drg').lean(),
     ChartWork.find({ student: student._id, dept: deptKey }).select('chart status defer transfer updatedAt queries.answer queries.answeredAt').lean(),
-    ChartAudit.find({ student: student._id, dept: deptKey }).select('chart status resultAt finalizedAt').lean(), // "Audit in progress"
+    ChartAudit.find({ student: student._id, dept: deptKey }).select('chart status resultAt finalizedAt reportSentAt').lean(), // "Audit in progress"
   ]);
   const scoreOf = new Map(results.map((r) => [r.chart, r]));
   const auditOf = new Map(audits.map((a) => [a.chart, a]));
@@ -300,6 +304,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
     },
     filters: QUEUE_TABS.map((f) => ({ ...f, count: byTab[f.key].length })),
     auditButtons: STUDENT_AUDIT_ACTIONS, // labels / confirm wording for Open, Pause, Redo
+    reportText: AUDIT_REPORT.student, // "Report" button + popup wording
     types: typeCounts.filter((t) => t.count > 0 || t.key === WORK_TYPES.CODE),
     results: rows.map((c) => {
       const work = workOf.get(c._id);
@@ -320,6 +325,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
         audited: Boolean(score && score.audit), // an auditor reviewed this submission
         auditState: studentAuditState(score, auditOf.get(c._id)), // { key, label, tone, hint } or null (not submitted)
         auditActions: score ? studentAuditActions(score, auditOf.get(c._id)) : null, // { state, canSubmit, continueAudit, canPause, canRedo, canAppeal, lockReason, busyReason }
+        reportSentAt: reportSentOf(score, auditOf.get(c._id)), // the auditor sent the audit report of this submission ("Report")
         inProgress: !!work && work.status === WORK_STATUS.IN_PROGRESS && !score,
         queryPending: !score && chartWorkService.hasPendingQuery(work),
         deferReason: work && work.status === WORK_STATUS.DEFERRED ? (work.defer || {}).reason || '' : '',

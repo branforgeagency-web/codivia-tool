@@ -2,8 +2,8 @@ const express = require('express');
 const auth = require('../../middlewares/auth');
 const validate = require('../../middlewares/validate');
 const { ROLES } = require('../../config/roles');
-const { chartAuditValidation: v } = require('../../validations');
-const { chartAuditController: c } = require('../../controllers');
+const { chartAuditValidation: v, aiReviewValidation: aiV } = require('../../validations');
+const { chartAuditController: c, aiReviewController: aiC } = require('../../controllers');
 
 const router = express.Router();
 
@@ -23,5 +23,7 @@ router
 
 router.put('/:studentId/:chartId/appeal', validate(v.answerAppeal), c.answerAppeal); // answer the student's appeal
 router.post('/:studentId/:chartId/finalize', validate(v.finalizeAudit), c.finalizeAudit); // Verify & complete
+router.route('/:studentId/:chartId/report').get(validate(v.auditReport), c.getReport).post(validate(v.auditReport), c.sendReport); // audit report: preview · email to student
+router.get('/:studentId/:chartId/ai-reviews', validate(aiV.getForAuditor), aiC.getForAuditor); // the student's AI analyses (read only)
 
 module.exports = router;

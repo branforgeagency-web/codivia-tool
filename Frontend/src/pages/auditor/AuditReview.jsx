@@ -15,11 +15,13 @@ import { useSingleFlight } from '../../hooks/useSingleFlight.js';
 import { errorText, isConflict } from '../../utils/apiError.js';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
-import { PATHS, auditReviewPath } from '../../routes/paths.js';
+import { PATHS, auditReportPath, auditReviewPath } from '../../routes/paths.js';
 import { get, post, put } from '../../services/apiHelper.js';
 import { AUDIT, AUDIT_APPEAL, AUDIT_FINALIZE, AUDIT_QUEUE } from '../../services/endpoints.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { AuditHistory } from '../../components/audit/AuditHistory.jsx';
+import { AiAuditorReviews } from '../../components/ai-review/AiAuditorReviews.jsx';
+import { sentWhen } from './AuditReportModal.jsx';
 import { accTone } from '../../utils/progress.js';
 import { useAuditMeta } from '../../hooks/useAuditMeta.js';
 import { StatusBadge, fmtDate, useWorkTypeLabel } from './auditUi.jsx';
@@ -738,9 +740,11 @@ function AppealPanel({ data, cfg, onSaved }) {
 
 // Where this chart stands once audited: the student is correcting it, it is completed, or the
 // auditor can close it with "Verify & complete" (refused while an appeal waits). Wording: meta.finalize.
-function FinalizeBar({ data, F, onSaved }) {
+function FinalizeBar({ data, F, R, onSaved }) {
   const [ask, setAsk] = useState(false);
   const { audit, student, chart } = data;
+  const navigate = useNavigate();
+  const sentAt = audit.reportSentAt || null;
   if (!F) return null;
   const pausedNote = data.paused && (
     <div className="cvx-msg warn" role="status">
@@ -750,8 +754,19 @@ function FinalizeBar({ data, F, onSaved }) {
   if (audit.status !== 'completed') return pausedNote || null;
   if (audit.finalizedAt)
     return (
-      <div className="cvx-msg ok" role="status">
-        <span className="dc-badge ok">{F.completedBadge}</span> {fmtDate(audit.finalizedAt)}
+      <div className="cvx-msg ok au-final-row" role="status">
+        <span>
+          <span className="dc-badge ok">{F.completedBadge}</span> {fmtDate(audit.finalizedAt)}
+        </span>
+        {/* Verified & completed: the audit report (same popup as the queue's Report). Not on redone attempts. */}
+        {!data.redone && R && R.label && (
+          <span className="au-report">
+            <button type="button" className="sc-ghost" onClick={() => navigate(auditReportPath(student.uid, chart.id))}>
+              <i className="bi bi-envelope-paper" aria-hidden="true" /> {R.label}
+            </button>
+            <small>{sentAt ? (R.lastSent || '').replace('{date}', sentWhen(sentAt)) : R.never}</small>
+          </span>
+        )}
       </div>
     );
   const appealOpen = audit.appeal && audit.appeal.status === 'open';
@@ -789,6 +804,7 @@ function FinalizeBar({ data, F, onSaved }) {
 
 function AuditPanel({ data, meta, onSaved }) {
   const { audit, result, sections } = data;
+  const { studentId, chartId } = useParams();
   const readOnly = Boolean(data.redone);
   const R = meta.redone || {};
   const [findings, setFindings] = useState(audit.findings || []);
@@ -841,12 +857,13 @@ function AuditPanel({ data, meta, onSaved }) {
           <span className="dc-badge warn">{R.tag} · {(R.attempt || '').replace('{n}', data.redone.attempt)}</span> {R.readOnly}
         </div>
       ) : (
-        <FinalizeBar data={data} F={meta.finalize} onSaved={onSaved} />
+        <FinalizeBar key={String(audit.finalizedAt)} data={data} F={meta.finalize} R={meta.report} onSaved={onSaved} />
       )}
       {audit.appeal && meta.appeal && !(readOnly && audit.appeal.status === 'open') && (
         <AppealPanel key={String(audit.appeal.at)} data={data} cfg={meta.appeal} onSaved={onSaved} />
       )}
       <AuditHistory history={data.history} labels={meta.history} decisions={meta.appeal && meta.appeal.decisions} />
+      <AiAuditorReviews studentId={studentId} chartId={chartId} />
       <section className="card">
         <h3>Student’s work vs answer key</h3>
         {!result.submission && (

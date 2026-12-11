@@ -75,4 +75,29 @@ const auditEmail = async (kind, { studentId, chartId, ...data }) => {
   });
 };
 
-module.exports = { buildAuditEmail, auditEmail };
+// Every answered appeal item of the audit (earlier appeals first, then the latest one).
+const answeredAppealItems = (audit) =>
+  [...(audit.appeals || []), audit.appeal]
+    .filter((a) => a && a.answeredAt)
+    .flatMap((a) => a.items || [])
+    .filter((i) => i.decision);
+
+// Pure. The full audit report (AUDIT_EMAILS.report) from the saved audit: { subject, html, text } or null when off.
+const buildReportEmail = ({ student, chart, result, audit, auditorName }) => {
+  const items = answeredAppealItems(audit);
+  return buildAuditEmail('report', {
+    student,
+    chart,
+    result,
+    at: audit.finalizedAt || audit.completedAt,
+    auditorName,
+    verdict: audit.verdict,
+    autoScore: audit.autoAccuracy,
+    score: audit.finalAccuracy,
+    findings: audit.findings,
+    remarks: audit.feedback,
+    appeal: items.length ? { accepted: items.filter((i) => i.decision === 'accepted').length, total: items.length, items } : null,
+  });
+};
+
+module.exports = { buildAuditEmail, buildReportEmail, auditEmail };

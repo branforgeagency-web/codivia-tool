@@ -6,10 +6,13 @@ const {
   APPEAL_DECISIONS,
   APPEAL_RULES,
   APPEAL_TEXT,
+  AUDIT_REPORT,
   RESULT_ACTIONS,
   STUDENT_AUDIT_ACTIONS,
   STUDENT_AUDIT_STATES,
 } = require('../config/auditors');
+const auditReport = require('./auditReport.service');
+const chartWorkService = require('./chartWork.service');
 const { WORK_LIMITS, WORK_STATUS } = require('../config/workQueue');
 const { findChart } = require('./chartWork.service');
 const { isCurrent, studentAuditState, studentAuditActions } = require('../utils/auditState');
@@ -160,4 +163,12 @@ const redoChart = async (student, deptKey, chartId) => {
   return { attempt, done: STUDENT_AUDIT_ACTIONS.redo.done };
 };
 
-module.exports = { auditFlowOf, requestAudit, sendAppeal, pauseAudit, redoChart, historyOf, loadState, studentAuditState, studentAuditActions, STUDENT_AUDIT_STATES };
+// The audit report of this chart, once the auditor has sent it (chart list "Report"): { subject, html, sentAt }.
+const getMyReport = async (student, deptKey, chartId) => {
+  await chartWorkService.findChart(student, deptKey, chartId); // via the module, so tests can stub access
+  const { audit, doc, labels } = await auditReport.loadReport(student._id, chartId);
+  if (!audit.reportSentAt) throw new ApiError(httpStatus.NOT_FOUND, AUDIT_REPORT.student.notSent);
+  return { doc, labels, text: AUDIT_REPORT.student, sentAt: audit.reportSentAt };
+};
+
+module.exports = { auditFlowOf, requestAudit, sendAppeal, pauseAudit, redoChart, historyOf, loadState, studentAuditState, studentAuditActions, getMyReport, STUDENT_AUDIT_STATES };
