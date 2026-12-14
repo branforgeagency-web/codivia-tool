@@ -21,7 +21,6 @@ const AI_REVIEW = Object.freeze({
 const AI_REVIEW_STATUS = Object.freeze({ RUNNING: 'running', DONE: 'done', FAILED: 'failed' });
 const AI_REVIEW_STATUS_LIST = Object.freeze(Object.values(AI_REVIEW_STATUS));
 
-// Wording for the button, the "analysing" overlay, the result panel and the errors.
 const AI_REVIEW_TEXT = Object.freeze({
   label: 'Validate using AI',
   panelTitle: 'AI analysis',
@@ -40,7 +39,6 @@ const AI_REVIEW_TEXT = Object.freeze({
   attempt: 'Attempt {n}',
   auditorTitle: 'Student’s AI analyses',
   auditorEmpty: 'The student has not used AI analysis on this chart.',
-  // The overlay cycles through these while the AI works.
   steps: ['Reading the chart documentation', 'Checking your diagnosis codes', 'Checking procedures and charge lines', 'Reviewing coding guidelines', 'Writing your analysis'],
 });
 
