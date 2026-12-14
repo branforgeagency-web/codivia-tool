@@ -8,6 +8,7 @@ const tokenService = require('./token.service');
 const { getMyProgress } = require('./myProgress.service');
 const { getStudentAllocations, setStudentAllocations } = require('./adminStudent.service');
 const { sha256 } = require('../utils/hash');
+const { verifyPassword } = require('../utils/password');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 
@@ -47,6 +48,9 @@ const linkStudent = async ({ externalId, name, email, phone }) => {
   if (user) {
     const changes = {};
     if (name && name !== user.name) changes.name = name;
+    // Keep the login email the same as the portal's (when no other Codivia account uses it).
+    const wantEmail = email ? email.trim().toLowerCase() : '';
+    if (wantEmail && wantEmail !== user.email && !(await User.isEmailTaken(wantEmail, user._id))) changes.email = wantEmail;
     if (phone && !user.phone) changes.phone = phone;
     if (Object.keys(changes).length) {
       Object.assign(user, changes);
@@ -204,4 +208,17 @@ const setPassword = async (externalId, password) => {
   return linkView(user);
 };
 
-module.exports = { setPassword, linkStudent, createSsoTicket, exchangeSsoTicket, getStudentProgress, getBatchProgress, getAllocations, setAllocations };
+// Portal login = Codivia login: the portal sends the password the student just signed in with.
+// No password policy here (the portal owns the credentials). Unchanged password = nothing to do,
+// so open Codivia sessions stay signed in.
+const syncPassword = async (externalId, password) => {
+  const user = await User.findOne(LINKED(externalId)).select('+password');
+  if (!user) throw notLinked();
+  if (await verifyPassword(password, user.password)) return { ...linkView(user), changed: false };
+  user.password = password;
+  await user.save();
+  await tokenService.revokeUserTokens(user._id);
+  return { ...linkView(user), changed: true };
+};
+
+module.exports = { syncPassword, setPassword, linkStudent, createSsoTicket, exchangeSsoTicket, getStudentProgress, getBatchProgress, getAllocations, setAllocations };
