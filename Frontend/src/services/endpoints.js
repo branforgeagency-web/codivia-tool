@@ -5,6 +5,7 @@ export const REFRESH_TOKENS = '/auth/refresh-tokens';
 export const LOGOUT = '/auth/logout';
 export const LOGOUT_ALL = '/auth/logout-all';
 export const ME = '/auth/me';
+export const SSO = '/auth/sso'; // one-click sign-in ticket from the ThoughtFlows portal
 export const HEALTH = '/health';
 export const USERS = '/users';
 export const USER_BY_ID = (id) => `${USERS}/${encodeURIComponent(id)}`;

@@ -29,6 +29,7 @@ const adminGuidelineLibraryRoute = require('./adminGuidelineLibrary.route');
 const packageRoute = require('./package.route');
 const adminPurchaseRoute = require('./adminPurchase.route');
 const myPurchaseRoute = require('./myPurchase.route');
+const integrationRoute = require('./integration.route');
 
 const router = express.Router();
 
@@ -63,6 +64,7 @@ const routes = [
   { path: '/my-charts', route: myChartRoute },
   { path: '/my-progress', route: myProgressRoute },
   { path: '/my-purchases', route: myPurchaseRoute },
+  { path: '/integration', route: integrationRoute }, // partner portal backend (x-api-key)
 ];
 
 routes.forEach(({ path, route }) => router.use(path, route));

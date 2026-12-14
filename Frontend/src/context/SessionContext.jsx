@@ -105,7 +105,9 @@ export function SessionProvider({ children }) {
   useEffect(() => {
     let cancelled = false;
     authApi
-      .getCurrentUser()
+      .signInFromSsoLink()
+      .catch((e) => console.error('sso sign-in', e)) // expired link: fall through to the sign-in page
+      .then(() => authApi.getCurrentUser())
       .then((apiUser) => (apiUser ? toSession(apiUser) : null))
       .then((s) => {
         if (!cancelled) setSession(s);

@@ -33,6 +33,7 @@ const config = {
     replyTo: env.SES_REPLY_TO || '',
     appUrl: (env.APP_URL || '').replace(/\/+$/, ''),
   },
+  integration: { apiKey: env.INTEGRATION_API_KEY || '' },
 };
 
 module.exports = Object.freeze(config);

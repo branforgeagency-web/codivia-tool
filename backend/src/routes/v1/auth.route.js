@@ -2,8 +2,8 @@ const express = require('express');
 const auth = require('../../middlewares/auth');
 const validate = require('../../middlewares/validate');
 const { loginLimiter, refreshLimiter, registerLimiter } = require('../../middlewares/rateLimiter');
-const { authValidation } = require('../../validations');
-const { authController } = require('../../controllers');
+const { authValidation, integrationValidation } = require('../../validations');
+const { authController, integrationController } = require('../../controllers');
 
 const router = express.Router();
 
@@ -13,5 +13,7 @@ router.post('/refresh-tokens', refreshLimiter, validate(authValidation.refreshTo
 router.post('/logout', refreshLimiter, validate(authValidation.logout), authController.logout);
 router.post('/logout-all', auth(), authController.logoutAll);
 router.get('/me', auth(), authController.getMe);
+// One-click sign-in from the partner portal (single-use ticket from /integration/.../sso-ticket).
+router.post('/sso', loginLimiter, validate(integrationValidation.exchangeSso), integrationController.exchangeSso);
 
 module.exports = router;

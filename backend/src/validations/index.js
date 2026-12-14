@@ -24,3 +24,4 @@ module.exports.packageValidation = require('./package.validation');
 module.exports.guidelineLibraryValidation = require('./guidelineLibrary.validation');
 module.exports.purchaseValidation = require('./purchase.validation');
 module.exports.aiReviewValidation = require('./aiReview.validation');
+module.exports.integrationValidation = require('./integration.validation');
