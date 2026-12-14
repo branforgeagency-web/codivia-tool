@@ -34,4 +34,8 @@ const setPassword = async (req, res) => {
   res.status(httpStatus.OK).json(await integrationService.setPassword(req.params.externalId, req.body.password));
 };
 
-module.exports = { setPassword, linkStudent, createSsoTicket, exchangeSso, getStudentProgress, getBatchProgress, getAllocations, setAllocations };
+const syncPassword = async (req, res) => {
+  res.status(httpStatus.OK).json(await integrationService.syncPassword(req.params.externalId, req.body.password));
+};
+
+module.exports = { syncPassword, setPassword, linkStudent, createSsoTicket, exchangeSso, getStudentProgress, getBatchProgress, getAllocations, setAllocations };

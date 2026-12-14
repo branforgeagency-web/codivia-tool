@@ -37,4 +37,9 @@ const exchangeSso = { body: Joi.object({ ticket: Joi.string().trim().min(20).max
 
 const setPassword = { params: externalParam, body: Joi.object({ password: Joi.string().required().custom(strongPassword) }) };
 
-module.exports = { setPassword, linkStudent, byExternalId, batchProgress, setAllocations, exchangeSso };
+const syncPassword = {
+  params: externalParam,
+  body: Joi.object({ password: Joi.string().min(1).max(72).required().custom((v, h) => (Buffer.byteLength(v, 'utf8') <= 72 ? v : h.message('Password is too long'))) }),
+};
+
+module.exports = { syncPassword, setPassword, linkStudent, byExternalId, batchProgress, setAllocations, exchangeSso };

@@ -15,6 +15,7 @@ router.get('/students/:externalId/progress', validate(v.byExternalId), c.getStud
 router.get('/students/:externalId/allocations', validate(v.byExternalId), c.getAllocations);
 router.put('/students/:externalId/allocations', validate(v.setAllocations), c.setAllocations);
 
+router.post('/students/:externalId/sync-password', validate(v.syncPassword), c.syncPassword); // portal login = Codivia login
 router.put('/students/:externalId/password', validate(v.setPassword), c.setPassword);
 
 module.exports = router;
