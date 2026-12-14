@@ -17,6 +17,9 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, select: false, private: true },
     role: { type: String, enum: ALL_ROLES, default: ROLES.STUDENT },
     studentId: { type: String, default: null }, // STU-00001, set for students only
+    // Linked partner-portal student (config/integration.js): e.g. source 'thoughtflows', id = their student ID.
+    externalSource: { type: String, default: null },
+    externalId: { type: String, default: null },
     status: { type: String, enum: ALL_USER_STATUSES, default: USER_STATUS.ACTIVE },
     passwordChangedAt: { type: Date, default: null, private: true },
     lastLoginAt: { type: Date, default: null },
@@ -30,6 +33,10 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { deletedAt: null } });
 userSchema.index({ studentId: 1 }, { unique: true, partialFilterExpression: { studentId: { $type: 'string' } } });
+userSchema.index(
+  { externalSource: 1, externalId: 1 },
+  { unique: true, partialFilterExpression: { externalId: { $type: 'string' } } }
+);
 userSchema.plugin(toJSON);
 
 userSchema.pre('save', async function hashPasswordOnChange() {

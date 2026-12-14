@@ -1,6 +1,6 @@
 /* Backend authentication: sign in, sign up, current user, sign out. */
 import { get, post } from './apiHelper';
-import { LOGIN, LOGOUT, ME, REGISTER } from './endpoints';
+import { LOGIN, LOGOUT, ME, REGISTER, SSO } from './endpoints';
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from './tokenCookies';
 
 // Returns { user, tokens }; the tokens are stored, so later API calls are signed in.
@@ -8,6 +8,20 @@ export async function login(email, password) {
   const result = await post(LOGIN, { email, password }, { auth: false });
   saveTokens(result.tokens);
   return result;
+}
+
+// One-click sign-in from the ThoughtFlows portal: the page opens with ?sso=<ticket> (single use,
+// 60 s). The ticket is removed from the address bar first, then traded for a normal session.
+export async function signInFromSsoLink() {
+  const url = new URL(window.location.href);
+  const ticket = url.searchParams.get('sso');
+  if (!ticket) return false;
+  url.searchParams.delete('sso');
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  clearTokens(); // a different student may have been signed in on this device
+  const result = await post(SSO, { ticket }, { auth: false });
+  saveTokens(result.tokens);
+  return true;
 }
 
 // Sign-up only creates the student account ({ user }); they sign in afterwards.

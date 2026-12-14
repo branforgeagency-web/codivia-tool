@@ -55,6 +55,8 @@ const envSchema = Joi.object({
   GEMINI_API_KEY: Joi.string().trim().allow(''),
   GEMINI_MODEL: Joi.string().trim().default('gemini-3.5-flash'),
   GEMINI_FALLBACK_MODELS: Joi.string().trim().allow('').default(''),
+  // Partner portal (ThoughtFlows) server-to-server key. Empty = /integration routes off.
+  INTEGRATION_API_KEY: Joi.string().trim().min(32).allow(''),
 }).unknown();
 
 const { value: env, error } = envSchema
