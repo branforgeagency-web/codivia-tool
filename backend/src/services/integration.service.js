@@ -108,7 +108,6 @@ const resultView = (r, chart) => ({
   difficulty: chart?.difficulty || null,
   dept: r.dept,
   accuracy: r.accuracy,
-  autoAccuracy: r.autoAccuracy ?? null,
   correct: r.correct,
   total: r.total,
   at: r.at,
@@ -118,8 +117,8 @@ const resultView = (r, chart) => ({
   auditFeedback: r.audit?.feedback || null,
   auditorName: r.audit?.auditorName || null,
   auditRequested: Boolean(r.auditRequestedAt),
-  missed: r.miss || [],
-  wrong: r.wrong || [],
+  // No missed / wrong codes: students never see their errors before the audit (CLAUDE.md §6);
+  // the issues reach them only as the auditor's findings.
 });
 
 const getStudentProgress = async (externalId) => {
@@ -127,7 +126,7 @@ const getStudentProgress = async (externalId) => {
   const [progress, rows, audited] = await Promise.all([
     getMyProgress(user),
     ChartResult.find({ student: user._id })
-      .select('chart dept accuracy autoAccuracy correct total at attempt audit auditRequestedAt miss wrong')
+      .select('chart dept accuracy correct total at attempt audit auditRequestedAt')
       .sort({ at: -1 })
       .limit(INTEGRATION.recentResults)
       .lean(),

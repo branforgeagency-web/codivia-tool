@@ -13,7 +13,8 @@ router.post('/students/progress', validate(v.batchProgress), c.getBatchProgress)
 router.post('/students/:externalId/sso-ticket', validate(v.byExternalId), c.createSsoTicket);
 router.get('/students/:externalId/progress', validate(v.byExternalId), c.getStudentProgress);
 router.get('/students/:externalId/allocations', validate(v.byExternalId), c.getAllocations);
-router.put('/students/:externalId/allocations', validate(v.setAllocations), c.setAllocations);
+// No PUT allocations: only the Codivia admin allocates charts. The shared save replaces the
+// student's whole department list, so a partner call naming one dept would drop the others.
 
 router.post('/students/:externalId/sync-password', validate(v.syncPassword), c.syncPassword); // portal login = Codivia login
 router.put('/students/:externalId/password', validate(v.setPassword), c.setPassword);

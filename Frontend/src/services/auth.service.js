@@ -2,6 +2,7 @@
 import { get, post } from './apiHelper';
 import { LOGIN, LOGOUT, ME, REGISTER, SSO } from './endpoints';
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from './tokenCookies';
+import { clearLocalDrafts } from '../offline/draftStore.js';
 
 // Returns { user, tokens }; the tokens are stored, so later API calls are signed in.
 export async function login(email, password) {
@@ -18,9 +19,13 @@ export async function signInFromSsoLink() {
   if (!ticket) return false;
   url.searchParams.delete('sso');
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-  clearTokens(); // a different student may have been signed in on this device
+  // A different student may have been signed in on this device (shared lab PC): end that session.
+  const previous = await getCurrentUser().catch(() => null);
+  await logout();
   const result = await post(SSO, { ticket }, { auth: false });
   saveTokens(result.tokens);
+  // Same as sign-out: the previous student's unsynced drafts must not stay on the device.
+  if (previous && previous.id && previous.id !== result.user?.id) clearLocalDrafts(previous.id);
   return true;
 }
 
