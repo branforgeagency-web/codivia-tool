@@ -39,7 +39,7 @@ export function AiReviewPanel({ ai, selectedId, onSelect, onRun, running, error,
           </p>
         )}
         <div className="aix-panel-body">
-          <AiRuns runs={ai.runs} text={T} selectedId={selectedId} onSelect={onSelect} />
+          <AiRuns runs={ai.runs} text={T} view={ai.view} selectedId={selectedId} onSelect={onSelect} />
         </div>
         <footer className="aix-panel-f">
           <span className="aix-muted">{st.enabled ? '' : st.reason}</span>

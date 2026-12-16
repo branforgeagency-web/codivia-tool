@@ -36,7 +36,7 @@ const CHART = {
 };
 const SUBMISSION = { dx: [{ code: 'R079' }, { code: 'I10' }], lines: [{ code: '99284', mods: ['25'] }], pcs: [], drg: '', draft: { noneSteps: ['hcpcs'], ui: { tab: 2 } } };
 
-// In-memory AiReview with the unique (student, chart, resultAt, slot) rule of the real index.
+// In-memory AiReview with the unique slot rules of the real indexes: (chart, resultAt, slot) and (chart, limitKey, slot).
 const fakeStore = () => {
   const rows = [];
   let n = 0;
@@ -45,7 +45,8 @@ const fakeStore = () => {
     rows,
     model: {
       create: async (doc) => {
-        if (doc.slot != null && rows.some((r) => r.slot === doc.slot && r.resultAt === doc.resultAt && String(r.chart) === String(doc.chart))) {
+        const clash = (r) => r.slot === doc.slot && String(r.chart) === String(doc.chart) && (r.resultAt === doc.resultAt || (doc.limitKey && r.limitKey === doc.limitKey));
+        if (doc.slot != null && rows.some(clash)) {
           throw Object.assign(new Error('dup'), { code: 11000 });
         }
         const row = { status: 'running', ...doc, _id: 'r' + ++n, createdAt: new Date(Date.now() + n) };
@@ -173,31 +174,41 @@ test('a run sends the prompt + chart to the AI and saves it in the history', asy
   assert.equal(out.run.status, 'done');
   assert.deepEqual(out.run.data, { summary: 'Good work', issues: [{ code: 'I10', note: 'supported' }] });
   assert.equal(out.status.used, 1);
-  assert.equal(out.status.left, AI_REVIEW.maxRunsPerSubmission - 1);
+  assert.equal(out.status.left, AI_REVIEW.maxRuns - 1);
   assert.equal(store.rows.length, 1);
 });
 
-test('runs are limited per submission; history keeps every run; a new submission gets fresh runs', async (t) => {
+test('runs are limited per chart: a new submit or Redo gets no extra runs; history keeps every run', async (t) => {
   const result = { at: 1000, attempt: 1, submission: SUBMISSION };
   const { store } = setup(t, { result });
-  for (let i = 0; i < AI_REVIEW.maxRunsPerSubmission; i += 1) await service.runMyReview(STUDENT, 'EM', 'EM-0001');
+  for (let i = 0; i < AI_REVIEW.maxRuns; i += 1) await service.runMyReview(STUDENT, 'EM', 'EM-0001');
   await assert.rejects(() => service.runMyReview(STUDENT, 'EM', 'EM-0001'), (e) => e.statusCode === 409 || e.status === 409 || /used all/.test(e.message));
   const list = await service.getMyReviews(STUDENT, 'EM', 'EM-0001');
-  assert.equal(list.results.length, AI_REVIEW.maxRunsPerSubmission);
+  assert.equal(list.results.length, AI_REVIEW.maxRuns);
   assert.equal(list.status.enabled, false);
-  // Redo + submit again = new ChartResult.at
+  // Submit again (new ChartResult.at), then Redo (new attempt): still no runs left.
   result.at = 2000;
+  await assert.rejects(() => service.runMyReview(STUDENT, 'EM', 'EM-0001'), /used all/);
+  result.at = 3000;
   result.attempt = 2;
-  const again = await service.runMyReview(STUDENT, 'EM', 'EM-0001');
-  assert.equal(again.run.attempt, 2);
-  assert.equal(store.rows.length, AI_REVIEW.maxRunsPerSubmission + 1);
+  await assert.rejects(() => service.runMyReview(STUDENT, 'EM', 'EM-0001'), /used all/);
+  assert.equal((await service.getMyReviews(STUDENT, 'EM', 'EM-0001')).status.left, 0);
+  assert.equal(store.rows.length, AI_REVIEW.maxRuns);
+});
+
+test('older runs without a limit key still count (no extra run after the change)', async (t) => {
+  const { store } = setup(t);
+  store.rows.push({ _id: 'old1', chart: 'EM-0001', student: STUDENT._id, status: 'done', slot: 1, resultAt: 1000, attempt: 1, createdAt: new Date(1) });
+  await service.runMyReview(STUDENT, 'EM', 'EM-0001');
+  assert.equal(store.rows.find((r) => r._id !== 'old1').slot, 2);
+  await assert.rejects(() => service.runMyReview(STUDENT, 'EM', 'EM-0001'), /used all/);
 });
 
 test('two clicks at once cannot go past the limit', async (t) => {
   setup(t, { ai: async () => ({ text: 'ok', model: 'm', usage: {} }) });
-  const tries = Array.from({ length: AI_REVIEW.maxRunsPerSubmission + 2 }, () => service.runMyReview(STUDENT, 'EM', 'EM-0001').then(() => 'ok', () => 'refused'));
+  const tries = Array.from({ length: AI_REVIEW.maxRuns + 2 }, () => service.runMyReview(STUDENT, 'EM', 'EM-0001').then(() => 'ok', () => 'refused'));
   const outcome = await Promise.all(tries);
-  assert.ok(outcome.filter((x) => x === 'ok').length <= AI_REVIEW.maxRunsPerSubmission);
+  assert.ok(outcome.filter((x) => x === 'ok').length <= AI_REVIEW.maxRuns);
 });
 
 test('a failed AI call is not counted and is kept in history as failed', async (t) => {
@@ -210,7 +221,7 @@ test('a failed AI call is not counted and is kept in history as failed', async (
   assert.equal(store.rows[0].status, 'failed');
   assert.equal(store.rows[0].slot, undefined);
   const list = await service.getMyReviews(STUDENT, 'EM', 'EM-0001');
-  assert.equal(list.status.left, AI_REVIEW.maxRunsPerSubmission);
+  assert.equal(list.status.left, AI_REVIEW.maxRuns);
   assert.equal(list.results[0].text, '');
 });
 
@@ -223,6 +234,21 @@ test('button is off without a prompt, without keys, or before a submit', async (
   Object.assign(service.deps, { configured: () => true, prompt: () => 'p' });
   ChartResult.findOne = () => q(null);
   assert.equal((await service.getMyReviews(STUDENT, 'EM', 'EM-0001')).status.reason, AI_REVIEW_TEXT.notSubmitted);
+});
+
+test('the chart setting picks the prompt: OP charts use OP, IP facility charts use IP (empty = off)', async (t) => {
+  const { calls } = setup(t);
+  Object.assign(service.deps, { prompt: (setting) => ({ OP: 'OP prompt', IP: '' })[setting] });
+  const done = await service.runMyReview(STUDENT, 'EM', 'EM-0001');
+  assert.equal(calls[0].system, 'OP prompt');
+  assert.equal(done.status.enabled, true); // status after a finished run still sees the prompt
+  assert.notEqual(done.status.reason, AI_REVIEW_TEXT.noPrompt);
+  // IP professional fee is coded like OP, so it gets the OP prompt too.
+  Object.assign(service.deps, { findChart: async () => ({ ...CHART, encounterType: 'IP', billingType: 'professional' }) });
+  assert.equal((await service.getMyReviews(STUDENT, 'EM', 'EM-0001')).status.enabled, true);
+  Object.assign(service.deps, { findChart: async () => ({ ...CHART, encounterType: 'IP', billingType: 'facility' }) });
+  assert.equal((await service.getMyReviews(STUDENT, 'EM', 'EM-0001')).status.reason, AI_REVIEW_TEXT.noPrompt);
+  await assert.rejects(() => service.runMyReview(STUDENT, 'EM', 'EM-0001'), (e) => e.message === AI_REVIEW_TEXT.noPrompt);
 });
 
 test('auditor sees finished runs only for assigned students', async (t) => {
