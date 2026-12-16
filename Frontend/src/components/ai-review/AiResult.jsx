@@ -264,6 +264,15 @@ function Summary({ data, view, ctx }) {
       <div className="aix-sum-main">
         <div className="aix-chips">
           {result != null && result !== '' && <Chip tone={tone}>{plainText(result)}</Chip>}
+          {(s.chips || []).map((p) => {
+            const v = getPath(data, p);
+            if (isEmpty(v)) return null;
+            return (
+              <Chip key={p} tone={ctx.tone(keyOf(p), v) || 'neutral'}>
+                {ctx.label(keyOf(p))} {chipText(v)}
+              </Chip>
+            );
+          })}
           {pass != null && <span className="aix-sum-pass">{String(s.passMarkLabel || '{n}').replace('{n}', pass)}</span>}
           {counts &&
             typeof counts === 'object' &&
