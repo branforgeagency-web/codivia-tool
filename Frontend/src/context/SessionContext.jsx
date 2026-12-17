@@ -76,7 +76,7 @@ async function toSession(apiUser) {
     loadIssues: issues,
     // Real accounts always have a server-issued studentId (STU-00001…). Fallback for an account
     // without one: STU- + the last 5 characters of its database id.
-    user: { ...base, id: apiUser.studentId || 'STU-' + String(apiUser.id || '').slice(-5).toUpperCase(), depts, deptCards: cards, initialResults },
+    user: { ...base, billingAccess: Boolean(apiUser.billingAccess), id: apiUser.studentId || 'STU-' + String(apiUser.id || '').slice(-5).toUpperCase(), depts, deptCards: cards, initialResults },
   };
 }
 

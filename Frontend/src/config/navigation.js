@@ -39,3 +39,6 @@ export const AUDITOR_NAV = [
   { id: 'guide', path: PATHS.guidelines, ic: '📘', lbl: 'Coding Guidelines', ...tiles.guidelines },
   { id: 'drugref', path: PATHS.drugReference, ic: '💊', lbl: 'Drug Reference', ...tiles.drugReference },
 ];
+
+// Added at the end of the student menu when the admin turned on billing access.
+export const BILLING_NAV_ITEM = { id: 'claims', path: PATHS.billingClaims, ic: '🧾', lbl: 'Claims', ...tiles.charts };

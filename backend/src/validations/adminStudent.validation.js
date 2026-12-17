@@ -39,6 +39,7 @@ const updateStudent = {
     name: Joi.string().trim().min(1).max(USER_LIMITS.name),
     email: Joi.string().trim().lowercase().email().max(USER_LIMITS.email),
     password: Joi.string().custom(strongPassword),
+    billingAccess: Joi.boolean(),
   }).min(1),
 };
 const deleteStudent = { params: userIdParam };

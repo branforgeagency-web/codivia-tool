@@ -27,3 +27,4 @@ module.exports.packageController = require('./package.controller');
 module.exports.purchaseController = require('./purchase.controller');
 module.exports.aiReviewController = require('./aiReview.controller');
 module.exports.integrationController = require('./integration.controller');
+module.exports.billingController = require('./billing.controller');

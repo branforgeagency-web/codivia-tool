@@ -137,3 +137,8 @@ export const ADMIN_PURCHASES = '/admin/purchases'; // GET ?search=&packageId=&st
 export const ADMIN_PURCHASES_META = `${ADMIN_PURCHASES}/meta`; // GET states, filters, purchased packages, wording
 export const ADMIN_STUDENT_PURCHASES = (userId) => `${ADMIN_STUDENT(userId)}/purchases`; // GET one user's purchases
 export const MY_PURCHASES = '/my-purchases'; // GET the signed-in student's purchases
+
+// ---- Medical billing (biller role) ----
+export const BILLING_META = '/billing/meta'; // GET tabs, toolbar, bucket kinds/columns/statuses, wording
+export const BILLING_ACCOUNTS = '/billing/accounts'; // GET ?search=&page=&limit= (Claims list)
+export const BILLING_ACCOUNT = (accountId) => `${BILLING_ACCOUNTS}/${encodeURIComponent(accountId)}`; // GET { account, position }

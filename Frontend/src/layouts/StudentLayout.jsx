@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../components/layout/DashboardLayout.jsx';
 import { CERT_THRESHOLD } from '../config/constants.js';
-import { STUDENT_NAV } from '../config/navigation.js';
+import { BILLING_NAV_ITEM, STUDENT_NAV } from '../config/navigation.js';
 import { useSession } from '../context/SessionContext.jsx';
 import { useStudent } from '../context/StudentContext.jsx';
 import { PATHS } from '../routes/paths.js';
@@ -34,6 +34,7 @@ export function StudentLayout() {
     }
     return item;
   });
+  if (session.user.billingAccess) navItems.push(BILLING_NAV_ITEM); // medical billing: Claims
 
   // const headerExtra = (
   //   <span className="who">

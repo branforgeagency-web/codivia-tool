@@ -30,6 +30,7 @@ const packageRoute = require('./package.route');
 const adminPurchaseRoute = require('./adminPurchase.route');
 const myPurchaseRoute = require('./myPurchase.route');
 const integrationRoute = require('./integration.route');
+const billingRoute = require('./billing.route');
 
 const router = express.Router();
 
@@ -65,6 +66,7 @@ const routes = [
   { path: '/my-progress', route: myProgressRoute },
   { path: '/my-purchases', route: myPurchaseRoute },
   { path: '/integration', route: integrationRoute }, // partner portal backend (x-api-key)
+  { path: '/billing', route: billingRoute }, // medical billing workarea (biller role)
 ];
 
 routes.forEach(({ path, route }) => router.use(path, route));

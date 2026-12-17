@@ -46,6 +46,10 @@ const AuditorStudents = lazy(() => import('../pages/auditor/AuditorStudents.jsx'
 const AuditReview = lazy(() => import('../pages/auditor/AuditReview.jsx'));
 const AuditorReportPage = lazy(() => import('../pages/auditor/AuditReportPage.jsx'));
 
+// medical billing pages (own folder: pages/billing), for students with billing access
+const BillingClaims = lazy(() => import('../pages/billing/claims/ClaimsList.jsx'));
+const BillingWorkarea = lazy(() => import('../pages/billing/workarea/BillingWorkarea.jsx'));
+
 // Where a student lands on "/" (or an old /app.html link). Old query links still work:
 //   ?view=findcode -> Code Search,  ?dept=CARDIO -> that department's chart queue
 function StudentHome() {
@@ -62,6 +66,8 @@ function StudentHome() {
 }
 
 function StudentRoutes() {
+  const { session } = useSession();
+  const billing = Boolean(session.user.billingAccess);
   return (
     <Routes>
       <Route element={<StudentProvider />}>
@@ -78,8 +84,10 @@ function StudentRoutes() {
           <Route path={PATHS.myCertificates} element={<MyCertificates />} />
           <Route path={PATHS.myPurchases} element={<MyPurchases />} />
           <Route path={PATHS.resume} element={<ResumeBuilder />} />
+          {billing && <Route path={PATHS.billingClaims} element={<BillingClaims />} />}
         </Route>
         <Route path={PATHS.charts + '/:dept/:chartId'} element={<Coder />} />
+        {billing && <Route path={PATHS.billingClaims + '/:accountId'} element={<BillingWorkarea />} />}
         <Route path="*" element={<StudentHome />} />
       </Route>
     </Routes>

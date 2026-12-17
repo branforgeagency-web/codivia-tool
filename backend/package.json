@@ -11,6 +11,7 @@
     "dev": "nodemon src/index.js",
     "email:test": "node src/scripts/sendTestEmail.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
+    "seed:billing": "node src/scripts/seedBilling.js",
     "seed:charts": "node src/scripts/seedCharts.js",
     "seed:departments": "node src/scripts/seedDepartments.js",
     "seed:codes": "node src/scripts/seedCodes.js",

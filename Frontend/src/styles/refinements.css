@@ -5377,3 +5377,6 @@ tbody tr:hover {
 
 /* My Progress › Productivity heading */
 .pg-sub { margin: 18px 0 8px; font-size: 15px; color: var(--navy); }
+
+/* admin Edit student: medical billing access switch */
+.as-switch > span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
