@@ -100,6 +100,7 @@ export const ADMIN_UPLOADS_EXTRACT = `${ADMIN_UPLOADS}/extract`;
 export const ADMIN_UPLOAD = (uploadId) => `${ADMIN_UPLOADS}/${encodeURIComponent(uploadId)}`;
 export const ADMIN_UPLOAD_STATUS = (uploadId) => `${ADMIN_UPLOAD(uploadId)}/status`;
 export const ADMIN_UPLOAD_DIFFICULTY = (uploadId) => `${ADMIN_UPLOAD(uploadId)}/difficulty`;
+export const ADMIN_UPLOAD_DEPARTMENT = (uploadId) => `${ADMIN_UPLOAD(uploadId)}/department`;
 // The upload's original file as a download (Blob): get(..., { responseType: 'blob' }).
 export const ADMIN_UPLOAD_FILE = (uploadId) => `${ADMIN_UPLOAD(uploadId)}/file`;
 

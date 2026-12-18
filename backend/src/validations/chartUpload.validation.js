@@ -91,4 +91,7 @@ const getSourceFile = { params: uploadId };
 // Uploaded charts list: change only the difficulty (the live chart follows).
 const setDifficulty = { params: uploadId, body: Joi.object({ difficulty: Joi.string().valid(...DIFFICULTIES).required() }) };
 
-module.exports = { getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, getSourceFile, deleteUpload, chartEditFields };
+// Uploaded charts list: move the chart to another department.
+const setDepartment = { params: uploadId, body: Joi.object({ dept: Joi.string().trim().uppercase().pattern(DEPARTMENT_KEY_PATTERN).required() }) };
+
+module.exports = { getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload, chartEditFields };
