@@ -7,7 +7,8 @@
 // corner = what sits in the tick-box header cell. rowClass(row) adds row classes.
 // expand = { ids: Set, onToggle(id), render(row), label } adds a chevron per row that opens a detail row.
 // footer = a totals row drawn with renderCell (e.g. "Posted Total").
-export function DataTable({ columns, groups, rows, rowKey = (r) => r._id || r.id, renderCell, onRowClick, selection, expand, rowClass, footer, empty, sort, corner, className = '' }) {
+// groupOf(row) = a heading row (e.g. the day) wherever its value changes from the row before.
+export function DataTable({ columns, groups, rows, rowKey = (r) => r._id || r.id, renderCell, onRowClick, selection, expand, rowClass, footer, empty, sort, corner, groupOf, className = '' }) {
   const cols = columns || groups.flatMap((g) => g.columns);
   const span = cols.length + (selection ? 1 : 0) + (expand ? 1 : 0);
   return (
@@ -44,11 +45,18 @@ export function DataTable({ columns, groups, rows, rowKey = (r) => r._id || r.id
         </tr>
       </thead>
       <tbody>
-        {rows.map((r) => {
+        {rows.map((r, i) => {
           const id = rowKey(r);
+          const group = groupOf && groupOf(r);
+          const heading = groupOf && (i === 0 || groupOf(rows[i - 1]) !== group);
           const picked = selection?.ids.has(id);
           const opened = expand?.ids.has(id);
           return [
+            heading && (
+              <tr key={`${id}-g`} className="bl-dt-group">
+                <td colSpan={span}>{group}</td>
+              </tr>
+            ),
             <tr
               key={id}
               className={[onRowClick && 'clickable', picked && 'picked', opened && 'opened', r.pair && `pair-${r.pair}`, rowClass && rowClass(r)].filter(Boolean).join(' ')}
@@ -72,7 +80,7 @@ export function DataTable({ columns, groups, rows, rowKey = (r) => r._id || r.id
               ))}
               {expand && (
                 <td className="bl-dt-exp">
-                  <button type="button" className="bl-icon-btn" onClick={() => expand.onToggle(id)} aria-expanded={opened} aria-label={expand.label}>
+                  <button type="button" className="bl-icon-btn" onClick={(e) => (e.stopPropagation(), expand.onToggle(id))} aria-expanded={opened} aria-label={expand.label}>
                     <i className={`bi ${opened ? 'bi-chevron-double-up' : 'bi-chevron-double-down'}`} aria-hidden />
                   </button>
                 </td>

@@ -13,5 +13,6 @@ router.use(auth(ROLES.STUDENT), billingAccess);
 router.get('/meta', c.getMeta);
 router.get('/accounts', validate(v.getAccounts), c.getAccounts);
 router.get('/accounts/:accountId', validate(v.getAccount), c.getAccount);
+router.get('/accounts/:accountId/claims/:invoice', validate(v.getClaim), c.getClaim);
 
 module.exports = router;

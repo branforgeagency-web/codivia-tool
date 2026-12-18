@@ -45,3 +45,5 @@ export const auditReviewPath = (studentId, chartId, attempt) =>
 
 // Medical billing workarea for one hospital account.
 export const billingAccountPath = (accountId) => `/billing/claims/${encodeURIComponent(accountId)}`;
+// Claim Edit of one claim (invoice) of a hospital account.
+export const billingClaimPath = (accountId, invoice) => `${billingAccountPath(accountId)}/claim/${encodeURIComponent(invoice)}`;

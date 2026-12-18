@@ -30,6 +30,16 @@ export const dayLabel = (v) => {
   return d ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : '';
 };
 
+// Real moments (notes, history entries) in the user's own time: "05/26/2026 11:42 AM".
+export const localDate = (v) => {
+  const d = asDate(v);
+  return d && !Number.isNaN(d.getTime()) ? `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}` : '';
+};
+export const dateTime = (v) => {
+  const day = localDate(v);
+  return day ? `${day} ${time(v)}` : '';
+};
+
 // "{n} of {total}" → filled from vars.
 export const fill = (text, vars = {}) => String(text || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
 

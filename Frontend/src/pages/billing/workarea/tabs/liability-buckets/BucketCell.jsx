@@ -1,5 +1,6 @@
 import { LinkText, Money, date } from '../../../components/index.js';
 import { FollowUpFlag } from './FollowUpFlag.jsx';
+import { InvoiceLink } from './InvoiceLink.jsx';
 
 // One cell of a claim row, drawn by the column type from meta.bucketColumns.
 export function BucketCell({ col, row, status, flagged, meta, onOpen }) {
@@ -19,7 +20,8 @@ export function BucketCell({ col, row, status, flagged, meta, onOpen }) {
     case 'date':
       return date(v);
     case 'link':
-      return v ? <LinkText>{v}</LinkText> : '';
+      if (!v) return '';
+      return col.key === 'invoice' ? <InvoiceLink invoice={v} meta={meta} /> : <LinkText>{v}</LinkText>;
     default:
       return v || '';
   }

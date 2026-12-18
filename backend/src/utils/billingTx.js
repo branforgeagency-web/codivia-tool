@@ -59,7 +59,9 @@ const paymentDetail = (tx, account, bucket, coverage) => {
     actions.push({ code: 1, result: newAdjustment > 0 ? fill(R.adjustmentPosted, { amount: money(newAdjustment) }) : R.noNewAdjustment });
   if (patResp > 0) actions.push({ code: 2, result: fill(R.nextParty, { amount: money(patResp) }) });
   if ((a.denied || 0) > 0) actions.push({ code: 3, result: fill(R.denied, { amount: money(a.denied) }) });
-  if (isNum(variance) && Math.abs(variance) >= 0.01)
+  // A full denial (nothing allowed) is worked as a denial, not as an underpayment variance.
+  const fullDenial = allowed === 0 && (a.denied || 0) > 0;
+  if (!fullDenial && isNum(variance) && Math.abs(variance) >= 0.01)
     actions.push({ code: 7, result: fill(R.variance, { kind: varianceKind(variance, B.VARIANCE_KINDS), amount: money(Math.abs(variance)) }) });
   actions.sort((x, y) => x.code - y.code).forEach((x) => (x.label = B.PAYMENT_ACTIONS[x.code] || ''));
 
@@ -134,14 +136,20 @@ const bucketTransactions = (bucket, account) => {
 const txDetail = (tx, account) => {
   if (tx.type === 'charge') return undefined;
   const bucket = liveBucket(account, tx.bucketKind) || {};
-  const coverage = (account.coverages || []).find((c) => c.payer === tx.payer);
   const row = bucket.rows?.[0] || {};
+  // No payer on the transaction: an insurance bucket's own payer; self-pay = the guarantor.
+  const payer = tx.payer || (tx.bucketKind === 'insurance' ? row.payer || '' : '');
+  const coverage = (account.coverages || []).find((c) => c.payer === payer);
   const d = tx.detail || {};
   const T = B.BILLING_TEXT;
   const rank = coverage && (T.primaryRank[coverage.rank] || String(coverage.rank));
+  const g = account.guarantor || {};
+  const bucketLabel = B.BUCKET_KINDS.find((k) => k.key === tx.bucketKind)?.label || '';
   const summary = {
-    payerOnPayment: withId(tx.payer, coverage?.payerId),
-    postedTo: coverage ? fill(T.postedToInsurance, { rank, payer: withId(coverage.payer, coverage.payerId) }) : '',
+    payerOnPayment: payer ? withId(payer, coverage?.payerId) : g.name && tx.bucketKind === 'selfPay' ? fill(T.guarantorOnPayment, { name: g.name, id: g.id }) : '',
+    postedTo: coverage
+      ? fill(T.postedToInsurance, { rank, payer: withId(coverage.payer, coverage.payerId) })
+      : bucketLabel && fill(T.postedToBucket, { bucket: bucketLabel, name: tx.bucketKind === 'selfPay' ? g.name || '' : account.accountNo || '' }),
     paymentInvoice: d.paymentInvoice || row.invoice || '',
     bucketInvoice: row.invoice || '',
     checkAmount: d.checkAmount ?? null,

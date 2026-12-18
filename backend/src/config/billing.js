@@ -15,7 +15,7 @@ const BILLING_TABS = Object.freeze([
   { key: 'coding', label: 'Coding', ready: false },
   { key: 'abstracting', label: 'Abstracting', ready: false },
   { key: 'codeIntegration', label: 'Code Integration', ready: false },
-  { key: 'history', label: 'History', ready: false },
+  { key: 'history', label: 'History', title: 'Account History', ready: true },
   { key: 'systemActions', label: 'System Actions', ready: false },
   { key: 'correspondence', label: 'Correspondence List', ready: false },
 ]);
@@ -136,6 +136,271 @@ const HISTORY_FACTS = Object.freeze([
 const BUCKET_HISTORY = Object.freeze({
   filters: { label: 'Filters', icon: 'bi-funnel-fill', tone: 'teal' },
   events: { label: 'Bucket History', icon: 'bi-clock-history', tone: 'blue' },
+});
+
+// ---- Account History tab (whole hospital account: notes, activities, system actions) ----
+// Levels shown in the Level column.
+const ACCT_HISTORY_LEVELS = Object.freeze({ acct: 'Acct', guar: 'Guar', authCert: 'Auth/Cert', bucket: 'Bucket' });
+// Activity types, in the order of the "Show Activity Types" grid (row by row) and of the sections.
+// kind: note (has the P column and the note filters) | activity | system; on: ticked as the tab opens;
+// source: stored = account.history rows with this type; transactions / bucketUser / bucketFollowUp /
+// bucketSystem = worked out by the server from the account (utils/billingAccountHistory.js).
+const ACCT_HISTORY_TYPES = Object.freeze([
+  { key: 'accountNotes', label: 'Account Notes', kind: 'note', level: 'acct', icon: 'bi-journal-text', tone: 'violet', on: true, source: 'stored' },
+  { key: 'guarantorNotes', label: 'Guarantor Notes', kind: 'note', level: 'guar', icon: 'bi-journal-text', tone: 'green', on: true, source: 'stored' },
+  { key: 'authCertNotes', label: 'Auth/Cert and Referral Notes', kind: 'note', level: 'authCert', icon: 'bi-journal-text', tone: 'blue', on: true, source: 'stored' },
+  { key: 'crm', label: 'CRM', title: 'CRMs', kind: 'note', level: 'acct', icon: 'bi-journal-text', tone: 'teal', on: true, source: 'stored' },
+  { key: 'finAssistNotes', label: 'Financial Assistance Notes', kind: 'note', level: 'guar', icon: 'bi-journal-text', tone: 'amber', source: 'stored' },
+  { key: 'accountActivities', label: 'Account Activities', kind: 'activity', level: 'acct', icon: 'bi-lightning-charge-fill', tone: 'teal', on: true, source: 'stored' },
+  { key: 'bucketActivities', label: 'Bucket Activities', kind: 'activity', level: 'bucket', icon: 'bi-lightning-charge-fill', tone: 'purple', on: true, source: 'bucketUser' },
+  { key: 'followUpActivities', label: 'Follow-up Activities', kind: 'activity', level: 'bucket', icon: 'bi-lightning-charge-fill', tone: 'blue', on: true, source: 'bucketFollowUp' },
+  { key: 'guarantorActivities', label: 'Guarantor Activities', kind: 'activity', level: 'guar', icon: 'bi-lightning-charge-fill', tone: 'green', on: true, source: 'stored' },
+  { key: 'pmtAdj', label: 'Pmt and Adjs', title: 'Payments and Adjustments', kind: 'system', level: 'acct', icon: 'bi-cash-stack', tone: 'green', source: 'transactions' },
+  { key: 'accountWq', label: 'Account WQ', title: 'Account Workqueues', kind: 'system', level: 'acct', icon: 'bi-inboxes', tone: 'slate', source: 'stored' },
+  { key: 'chargeReviewWq', label: 'Charge Review WQ', title: 'Charge Review Workqueues', kind: 'system', level: 'acct', icon: 'bi-inboxes', tone: 'slate', source: 'stored' },
+  { key: 'claimEditWq', label: 'Claim Edit WQ', title: 'Claim Edit Workqueues', kind: 'system', level: 'bucket', icon: 'bi-inboxes', tone: 'slate', source: 'stored' },
+  { key: 'adjustmentReviewWq', label: 'Adjustment Review WQ', title: 'Adjustment Review Workqueues', kind: 'system', level: 'acct', icon: 'bi-inboxes', tone: 'slate', source: 'stored' },
+  { key: 'bucketSysActs', label: 'Bucket Sys Acts', title: 'Bucket System Actions', kind: 'system', level: 'bucket', icon: 'bi-gear', tone: 'slate', source: 'bucketSystem' },
+  { key: 'accountSysActs', label: 'Account Sys Acts', title: 'Account System Actions', kind: 'system', level: 'acct', icon: 'bi-gear', tone: 'slate', source: 'stored' },
+  { key: 'guarantorSysActs', label: 'Guarantor Sys Acts', title: 'Guarantor System Actions', kind: 'system', level: 'guar', icon: 'bi-gear', tone: 'slate', source: 'stored' },
+  { key: 'auditTrail', label: 'Audit Trail', kind: 'system', level: 'acct', icon: 'bi-shield-check', tone: 'slate', source: 'stored' },
+  { key: 'userAccesses', label: 'User Accesses', kind: 'system', level: 'acct', icon: 'bi-person-lock', tone: 'slate', source: 'stored' },
+]);
+const ACCT_HISTORY_TYPE_KEYS = ACCT_HISTORY_TYPES.map((t) => t.key);
+// Users whose entries count as "system generated" (Exclude system generated notes).
+const ACCT_HISTORY_SYSTEM_USERS = Object.freeze(['Background', 'Interface']);
+// List columns. notesOnly = only in note sections (P = priority note); sortable = header sorts.
+const ACCT_HISTORY_COLUMNS = Object.freeze([
+  { key: 'priority', label: 'P', notesOnly: true, type: 'icon' },
+  { key: 'at', label: 'Date and Time', type: 'datetime', sortable: true },
+  { key: 'noteType', label: 'Type' },
+  { key: 'summary', label: 'Summary', type: 'wide' },
+  { key: 'user', label: 'User' },
+  { key: 'level', label: 'Level' },
+]);
+const ACCT_NOTE_STATUSES = Object.freeze([
+  { key: 'active', label: 'Active' },
+  { key: 'inactive', label: 'Inactive' },
+  { key: 'both', label: 'Both', default: true, all: true }, // all = no status limit
+]);
+// Note Exclusions box; on = ticked as the tab opens.
+const ACCT_NOTE_EXCLUSIONS = Object.freeze([
+  { key: 'guarBeforeOpen', label: 'Exclude Guarantor notes created before account creation', on: true },
+  { key: 'system', label: 'Exclude system generated notes' },
+  { key: 'guarAfterClose', label: 'Exclude Guarantor notes created after account closing', on: true },
+  { key: 'expired', label: 'Exclude expired notes', on: true },
+  { key: 'nonPriority', label: 'Exclude non-priority notes' },
+]);
+// Note Filter lookups: field = what is matched; types = the sections it narrows (empty = every note).
+const ACCT_NOTE_LOOKUPS = Object.freeze([
+  { key: 'accountNoteType', label: 'Account Note Type', field: 'noteType', types: ['accountNotes'] },
+  { key: 'guarantorNoteType', label: 'Guarantor Note Type', field: 'noteType', types: ['guarantorNotes'] },
+  { key: 'users', label: 'Users', field: 'user', types: [] },
+]);
+// Facts under an opened row's text (optional = hidden when empty). context: true = shown in an
+// opened row but never a reason to open it (every note has a status).
+const ACCT_HISTORY_DETAIL = Object.freeze([
+  { key: 'statusLabel', label: 'Status', optional: true, context: true },
+  { key: 'expiresAt', label: 'Expires', type: 'date', optional: true },
+  { key: 'bucket', label: 'Bucket', optional: true },
+  { key: 'amount', label: 'Amount', type: 'money', optional: true },
+]);
+// Icons on the right of an opened row. enabled: false = shown, not working yet.
+const ACCT_HISTORY_ROW_ACTIONS = Object.freeze([
+  { key: 'goTo', icon: 'bi-arrow-90deg-right', title: 'Go to the source of this entry (not built yet)', enabled: false },
+  { key: 'view', icon: 'bi-journal-text', title: 'Open this entry in a window', enabled: true },
+]);
+// The entry window: header facts, then the full text.
+const ACCT_HISTORY_WINDOW = Object.freeze([
+  { key: 'when', label: 'Date and Time' },
+  { key: 'noteType', label: 'Type' },
+  { key: 'user', label: 'User' },
+  { key: 'level', label: 'Level' },
+  { key: 'statusLabel', label: 'Status', optional: true },
+  { key: 'expiresAt', label: 'Expires', optional: true },
+  { key: 'bucket', label: 'Bucket', optional: true },
+  { key: 'amount', label: 'Amount', type: 'money', optional: true },
+  { key: 'summary', label: 'Summary', wide: true },
+]);
+const ACCT_HISTORY = Object.freeze({
+  title: 'Account History',
+  pageSize: 50, // rows per section before "Load More"
+  // Who a posted payment / adjustment shows as (Pmt and Adjs), by how it was posted.
+  txUsers: { era: 'Interface, Remittance', manual: 'Cashier, Front Desk', system: 'Background, User' },
+  filters: { label: 'Filters', icon: 'bi-funnel-fill', tone: 'teal' },
+  combined: { label: 'History', icon: 'bi-clock-history', tone: 'blue' },
+  text: {
+    pendingNote: 'Changes will be applied automatically when the section is collapsed',
+    typesShown: 'Showing {n} of {total} types',
+    noteFiltersApplied: 'Note filters applied',
+    datesApplied: 'Entry dates {from} to {to}',
+    datesFrom: 'Show entry dates from:',
+    datesTo: 'to:',
+    anyDate: 'any',
+    badRange: 'The start date is after the end date.',
+    showTypes: 'Show Activity Types',
+    selectAll: 'Select All Types',
+    deselectAll: 'Deselect All Types',
+    notesOnly: 'Select Notes Only',
+    noteFilter: 'Note Filter',
+    noteStatus: 'Note Status',
+    noteExclusions: 'Note Exclusions',
+    combine: 'Combine All Activity Types',
+    separate: 'Separate By Activity Type',
+    apply: 'Apply',
+    restore: 'Restore',
+    restoreTitle: 'Back to the starting filters (applied with Apply or when the section is collapsed)',
+    loaded: '{n} of {total} loaded',
+    loadMore: 'Load More',
+    showDetails: 'Show Details',
+    hideDetails: 'Hide Details',
+    rowDetails: 'Show details of this entry',
+    noHistory: 'No history for this activity type',
+    noTypes: 'No activity types are ticked. Tick one in Filters.',
+    nothingCombined: 'No history matches these filters.',
+    priority: 'Priority note',
+    lookupSearch: 'Choose a value',
+    lookupRemove: 'Remove',
+    sortDate: 'Sort by date',
+    sectionError: 'This section could not be shown.',
+    windowTitle: '{section} - {type}',
+    fullText: 'Text',
+    noDetail: 'No more details for this entry.',
+    close: 'Close',
+  },
+});
+
+// ---- Claim Edit (opened from a bucket's Invoice #: "View Claim") ----
+// The hospital (billing provider) printed on claims: invented demo values.
+const BILLING_FACILITY = Object.freeze({
+  name: 'CODIVIA TEACHING HOSPITAL',
+  street: '1200 HARBOR AVE',
+  cityLine: 'SPRINGFIELD IL 627011200',
+  payTo: { name: 'CODIVIA TEACHING HOSPITAL', street: 'PO BOX 900150', cityLine: 'SPRINGFIELD IL 627090150' },
+  taxId: '841234567',
+  npi: '1234567893',
+});
+// Invoice # menu in the bucket list. copy = copies the invoice number.
+const INVOICE_MENU = Object.freeze([
+  { key: 'copy', label: 'Copy Invoice {invoice}', icon: 'bi-files', enabled: true },
+  { key: 'viewClaim', label: 'View Claim', icon: 'bi-file-earmark-medical', enabled: true },
+]);
+// Where the claim stands; first match wins (bucket status, then claim events).
+const CLAIM_STATES = Object.freeze({
+  rejected: { label: 'Rejected Claim', icon: 'bi-x-circle-fill', tone: 'red', errorsNote: 'The payer rejected this claim. It no longer carries the balance.' },
+  replaced: { label: 'Replaced Claim', icon: 'bi-files', tone: 'slate', errorsNote: 'A corrected claim replaced this one.' },
+  accepted: { label: 'On Accepted Claim', icon: 'bi-check-circle-fill', tone: 'green', errorsNote: 'No active errors. Claim is accepted.' },
+  open: { label: 'Claim Not Yet Accepted', icon: 'bi-hourglass-split', tone: 'amber', errorsNote: 'No active errors. Waiting for the payer to accept the claim.' },
+});
+// Claim events (Recent History / History tab). recent: false = only in the History tab.
+const CLAIM_EVENT_TYPES = Object.freeze({
+  created: { label: 'Created', icon: 'bi-file-earmark-plus' },
+  processed: { label: 'Processed', icon: 'bi-gear' },
+  commentAdded: { label: 'Comment Added', icon: 'bi-chat-left-text' },
+  errorFound: { label: 'Error Found', icon: 'bi-exclamation-triangle' },
+  errorResolved: { label: 'Error Resolved', icon: 'bi-check2-square' },
+  filedElectronically: { label: 'Filed Electronically', icon: 'bi-send' },
+  accepted: { label: 'Accepted', icon: 'bi-check-circle' },
+  rejected: { label: 'Rejected', icon: 'bi-x-circle' },
+  replaced: { label: 'Replaced', icon: 'bi-files' },
+});
+const CLAIM_EVENT_KEYS = Object.keys(CLAIM_EVENT_TYPES);
+// Claim Edit screen: tabs, toolbar, cards and wording.
+const CLAIM_EDIT = Object.freeze({
+  tabs: [
+    { key: 'summary', label: 'Summary', ready: true },
+    { key: 'paperImage', label: 'Paper Image', ready: true },
+    { key: 'electronicImage', label: 'Electronic Image', ready: false },
+    { key: 'history', label: 'History', ready: true },
+  ],
+  toolbar: [
+    { key: 'refresh', icon: 'bi-arrow-clockwise', label: 'Refresh Claim', enabled: false, title: 'Nothing to refresh: the claim is read only here' },
+    { key: 'editLines', icon: 'bi-pencil', label: 'Edit Claim Lines', enabled: false, title: 'Not built yet' },
+    { key: 'claimActions', icon: 'bi-lightning-charge', label: 'Claim Actions', menu: true, enabled: true },
+    { key: 'claimErrors', icon: 'bi-exclamation-octagon', label: 'Claim Errors', enabled: true, title: 'Show or hide the Claim Errors panel' },
+  ],
+  // Claim Actions menu (none built yet: shown so students see what a biller can do here).
+  actions: [
+    { key: 'resubmit', label: 'Resubmit Claim', enabled: false },
+    { key: 'correct', label: 'Send Corrected Claim (TOB xx7)', enabled: false },
+    { key: 'void', label: 'Void Claim (TOB xx8)', enabled: false },
+    { key: 'hold', label: 'Hold Claim', enabled: false },
+    { key: 'print', label: 'Print Claim', enabled: false },
+  ],
+  cards: {
+    summary: { label: 'Claim Summary', icon: 'bi-receipt', tone: 'blue' },
+    recent: { label: 'Recent History', icon: 'bi-clock-history', tone: 'amber' },
+    system: { label: 'System', icon: 'bi-gear-wide-connected', tone: 'slate' },
+    history: { label: 'Claim History', icon: 'bi-clock-history', tone: 'amber' },
+  },
+  // System card groups: label + fields (keys of the claim view's `system`).
+  systemGroups: [
+    { key: 'context', label: 'Context', fields: [{ key: 'form', label: 'Form', icon: 'bi-lightning-charge-fill' }, { key: 'payer', label: 'Payer' }, { key: 'plan', label: 'Plan' }, { key: 'pos', label: 'Place of Service' }, { key: 'location', label: 'Location' }, { key: 'department', label: 'Department' }] },
+    { key: 'processing', label: 'Claim Processing', fields: [{ key: 'clpId', label: 'CLP ID' }, { key: 'cevId', label: 'CEV ID' }, { key: 'definition', label: 'Claim Definition' }, { key: 'submittedLines', label: 'Submitted Lines' }, { key: 'demand', label: 'Demand Claim?' }, { key: 'queue', label: 'Current Queue' }] },
+    { key: 'account', label: 'Account', fields: [{ key: 'accountNo', label: 'Hospital Account ID' }, { key: 'bucketId', label: 'Bucket ID' }, { key: 'bucketType', label: 'Bucket Type' }] },
+  ],
+  historyColumns: [
+    { key: 'at', label: 'Date and Time', type: 'datetime' },
+    { key: 'event', label: 'Event' },
+    { key: 'comment', label: 'Comment' },
+    { key: 'user', label: 'User' },
+  ],
+  zoom: { start: 90, min: 50, max: 150, step: 10 },
+  text: {
+    tab: 'Claim Edit',
+    bucketType: '{rank} Claim',
+    account: 'Account:',
+    invoice: 'Invoice:',
+    payer: 'Payer:',
+    form: 'Form:',
+    help: 'Help (not built yet)',
+    maximize: 'Maximize',
+    restore: 'Restore size',
+    close: 'Close Claim Edit',
+    back: 'Back',
+    forward: 'Forward',
+    openClaims: 'Open claims',
+    search: 'Search Claim Values',
+    searchNone: 'No claim value matches.',
+    claimClass: 'Claim class: {value}',
+    totalCharges: 'Total Charges',
+    mailingAddress: 'Claim Mailing Address',
+    invoiceLine: 'Invoice {invoice}',
+    yes: 'Yes',
+    no: 'No',
+    errorsTitle: 'Claim Errors',
+    errorsCrumb: 'Claim Edit',
+    errorsToggle: 'Show or hide the Claim Errors panel',
+    noHistory: 'No claim events.',
+    page: 'Page',
+    of: 'of {n}',
+    prevPage: 'Previous page',
+    nextPage: 'Next page',
+    notForSubmission: 'This paper image of an electronic claim is not for submission.',
+    paperNote: 'This paper image of a paper claim shows what was printed.',
+    zoom: 'Zoom:',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fitWidth: 'Fit to width',
+    imageTitle: 'UB-04 Claim Image',
+    notBuilt: 'This screen is not built yet.',
+    notFound: 'This claim was not found on the account.',
+    copied: 'Invoice number copied',
+  },
+});
+// UB-04 (CMS-1450) form locators drawn on the Paper Image, with their printed captions.
+const UB04 = Object.freeze({
+  lines: 22, // service line rows on one page
+  fl: {
+    1: '1', 2: '2', 3: '3a PAT. CNTL #', '3b': 'b. MED. REC. #', 4: '4 TYPE OF BILL', 5: '5 FED. TAX NO.', 6: '6 STATEMENT COVERS PERIOD', from: 'FROM', through: 'THROUGH', 7: '7',
+    8: '8 PATIENT NAME', 9: '9 PATIENT ADDRESS', 10: '10 BIRTHDATE', 11: '11 SEX', 12: '12 DATE', admission: 'ADMISSION', 13: '13 HR', 14: '14 TYPE', 15: '15 SRC', 16: '16 DHR', 17: '17 STAT',
+    38: '38', 39: '39 VALUE CODES', code: 'CODE', amount: 'AMOUNT',
+    42: '42 REV. CD.', 43: '43 DESCRIPTION', 44: '44 HCPCS / RATE / HIPPS CODE', 45: '45 SERV. DATE', 46: '46 SERV. UNITS', 47: '47 TOTAL CHARGES', 48: '48 NON-COVERED CHARGES', 49: '49',
+    page: 'PAGE', of: 'OF', creation: 'CREATION DATE', totals: 'TOTALS',
+    50: '50 PAYER NAME', 51: '51 HEALTH PLAN ID', 52: '52 REL. INFO', 53: '53 ASG. BEN.', 54: '54 PRIOR PAYMENTS', 55: '55 EST. AMOUNT DUE', 56: '56 NPI',
+    58: "58 INSURED'S NAME", 59: '59 P. REL', 60: "60 INSURED'S UNIQUE ID", 61: '61 GROUP NAME', 62: '62 INSURANCE GROUP NO.',
+    63: '63 TREATMENT AUTHORIZATION CODES', 66: '66 DX', 67: '67 PRINCIPAL / OTHER DIAGNOSIS CODES', 76: '76 ATTENDING', npi: 'NPI', last: 'LAST', first: 'FIRST',
+  },
 });
 
 // Cards of the bucket Overview, per column, in order.
@@ -406,7 +671,7 @@ const TX_DETAIL_TONES = Object.freeze({ payment: 'green', refund: 'red', adjustm
 
 // How a payment arrived (detail.method / detail.origin) → subtitle words.
 const PAYMENT_METHODS = Object.freeze({ check: 'Check Payment', eft: 'EFT Payment', card: 'Card Payment', cash: 'Cash Payment' });
-const PAYMENT_ORIGINS = Object.freeze({ era: 'posted from Electronic Remittance', manual: 'posted manually', lockbox: 'posted from lockbox' });
+const PAYMENT_ORIGINS = Object.freeze({ era: 'posted from Electronic Remittance', manual: 'posted manually', lockbox: 'posted from lockbox', portal: 'posted from the patient portal' });
 
 // Summary fields per type (keys of the server-built detail.summary). blank = empty cell to keep the grid;
 // optional = left out when empty (reversal link).
@@ -420,7 +685,7 @@ const TX_SUMMARY_FIELDS = Object.freeze({
     { key: 'checkAmount', label: 'Total Check Amount', type: 'money' },
     { key: 'blank1', blank: true },
     { key: 'reference', label: 'Reference #' },
-    { key: 'icn', label: 'ICN #' },
+    { key: 'icn', label: 'ICN #', optional: true }, // payer remittances only
     { key: 'account', label: 'Account' },
     { key: 'blank2', blank: true },
     { key: 'comment', label: 'Comment', wide: true },
@@ -471,6 +736,14 @@ const CARC = Object.freeze({
   96: 'Non-covered charge(s)',
   97: 'Benefit included in the payment/allowance for another service/procedure already adjudicated',
   204: 'Service/equipment/drug not covered under the patient\'s current benefit plan',
+});
+
+// Remittance Advice Remark Codes (RARC, X12) the demo remittances use, with their meaning.
+const RARC = Object.freeze({
+  M15: 'Separately billed services/tests have been bundled as they are considered components of the same procedure.',
+  N130: 'Consult plan benefit documents/guidelines for information about restrictions for this service.',
+  MA130: 'Your claim contains incomplete and/or invalid information, and no appeal rights are afforded because the claim is unprocessable. Submit a new claim with the complete/correct information.',
+  N290: 'Missing/incomplete/invalid rendering provider primary identifier.',
 });
 
 // Payment posting action codes (stored on the payment in the real system) and which remit group drives which.
@@ -687,6 +960,8 @@ const BILLING_TEXT = Object.freeze({
   close: 'Close',
   primaryRank: { 1: 'Primary', 2: 'Secondary', 3: 'Tertiary' },
   postedToInsurance: '{rank} Insurance - {payer}',
+  postedToBucket: '{bucket} - {name}',
+  guarantorOnPayment: '{name} [{id}] (Guarantor)',
   // Reimbursement tab
   expectedAllowedBig: 'Expected Allowed',
   // Follow-up tab
@@ -757,6 +1032,26 @@ module.exports = {
   HISTORY_PERIODS,
   HISTORY_FACTS,
   BUCKET_HISTORY,
+  ACCT_HISTORY_LEVELS,
+  ACCT_HISTORY_TYPES,
+  ACCT_HISTORY_TYPE_KEYS,
+  ACCT_HISTORY_SYSTEM_USERS,
+  ACCT_HISTORY_COLUMNS,
+  ACCT_NOTE_STATUSES,
+  ACCT_NOTE_EXCLUSIONS,
+  ACCT_NOTE_LOOKUPS,
+  ACCT_HISTORY_DETAIL,
+  BILLING_FACILITY,
+  INVOICE_MENU,
+  CLAIM_STATES,
+  CLAIM_EVENT_TYPES,
+  CLAIM_EVENT_KEYS,
+  CLAIM_EDIT,
+  UB04,
+  RARC,
+  ACCT_HISTORY_ROW_ACTIONS,
+  ACCT_HISTORY_WINDOW,
+  ACCT_HISTORY,
   PRICING_METHODS,
   PRICING_EXTENSIONS,
   RATE_LEGEND,

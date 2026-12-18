@@ -13,4 +13,8 @@ const getAccount = async (req, res) => {
   res.status(httpStatus.OK).json(await billingService.getAccount(req.params.accountId));
 };
 
-module.exports = { getMeta, getAccounts, getAccount };
+const getClaim = async (req, res) => {
+  res.status(httpStatus.OK).json(await billingService.getClaim(req.params.accountId, req.params.invoice));
+};
+
+module.exports = { getMeta, getAccounts, getAccount, getClaim };

@@ -12,4 +12,8 @@ const getAccounts = {
 
 const getAccount = { params: Joi.object({ accountId: Joi.string().custom(objectId).required() }) };
 
-module.exports = { getAccounts, getAccount };
+const getClaim = {
+  params: Joi.object({ accountId: Joi.string().custom(objectId).required(), invoice: Joi.string().trim().max(L.search).required() }),
+};
+
+module.exports = { getAccounts, getAccount, getClaim };

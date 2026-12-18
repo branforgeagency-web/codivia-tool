@@ -7,6 +7,8 @@ const B = require('../config/billing');
 const { linesAllowed, varianceOf, varianceKind, daysLeft, reimbursementOf } = require('../utils/billingMath');
 const { txDetail, bucketTransactions } = require('../utils/billingTx');
 const { historyOf } = require('../utils/billingHistory');
+const { accountHistoryOf } = require('../utils/billingAccountHistory');
+const { claimOf } = require('../utils/billingClaim');
 
 const ACTIVE = Object.freeze({ status: 'active' });
 const ORDER = Object.freeze({ createdAt: -1, _id: -1 });
@@ -30,6 +32,21 @@ const getMeta = () => ({
   historyPeriods: B.HISTORY_PERIODS,
   historyFacts: B.HISTORY_FACTS,
   bucketHistory: B.BUCKET_HISTORY,
+  acctHistoryTypes: B.ACCT_HISTORY_TYPES,
+  acctHistoryColumns: B.ACCT_HISTORY_COLUMNS,
+  acctNoteStatuses: B.ACCT_NOTE_STATUSES,
+  acctNoteExclusions: B.ACCT_NOTE_EXCLUSIONS,
+  acctNoteLookups: B.ACCT_NOTE_LOOKUPS,
+  acctHistoryDetail: B.ACCT_HISTORY_DETAIL,
+  invoiceMenu: B.INVOICE_MENU,
+  claimStates: B.CLAIM_STATES,
+  claimEdit: B.CLAIM_EDIT,
+  ub04: B.UB04,
+  carc: B.CARC,
+  rarc: B.RARC,
+  acctHistoryRowActions: B.ACCT_HISTORY_ROW_ACTIONS,
+  acctHistoryWindow: B.ACCT_HISTORY_WINDOW,
+  acctHistory: B.ACCT_HISTORY,
   pricingMethods: B.PRICING_METHODS,
   pricingExtensions: B.PRICING_EXTENSIONS,
   rateLegend: B.RATE_LEGEND,
@@ -130,9 +147,21 @@ const getAccount = async (accountId) => {
     account: {
       ...rest,
       buckets: (rest.buckets || []).map((b) => ({ ...withFigures(b, new Date()), txIds: bucketTransactions(b, account).map((t) => String(t._id)) })),
-      transactions: (rest.transactions || []).map((t) => ({ ...t, detail: txDetail(t, account) })), id: String(account._id), totalBalance: totalBalance(account) },
+      transactions: (rest.transactions || []).map((t) => ({ ...t, detail: txDetail(t, account) })),
+      history: accountHistoryOf(account),
+      id: String(account._id), totalBalance: totalBalance(account) },
     position: { index: at + 1, total: ids.length, prev: ids[at - 1] || null, next: ids[at + 1] || null },
   };
 };
 
-module.exports = { getMeta, queryAccounts, getAccount };
+// One claim of an account for the Claim Edit screen, found by its invoice number.
+const getClaim = async (accountId, invoice) => {
+  if (!mongoose.isValidObjectId(accountId)) throw new ApiError(httpStatus.NOT_FOUND, 'Account not found');
+  const account = await BillingAccount.findOne({ _id: accountId, ...ACTIVE }).lean();
+  if (!account) throw new ApiError(httpStatus.NOT_FOUND, 'Account not found');
+  const claim = claimOf(account, invoice);
+  if (!claim) throw new ApiError(httpStatus.NOT_FOUND, B.CLAIM_EDIT.text.notFound);
+  return { claim };
+};
+
+module.exports = { getMeta, queryAccounts, getAccount, getClaim };

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-// Small menu at a screen point (x, y). items: [{ key, label, disabled, title }] and '|' for a
+// Small menu at a screen point (x, y). items: [{ key, label, icon, disabled, title }] and '|' for a
 // separator. Picking an item, Esc, scrolling or a click outside closes it.
 export function ContextMenu({ x, y, items, onPick, onClose }) {
   const ref = useRef(null);
@@ -27,6 +27,7 @@ export function ContextMenu({ x, y, items, onPick, onClose }) {
           <div key={`sep${i}`} className="bl-menu-sep" role="separator" />
         ) : (
           <button key={it.key} type="button" role="menuitem" className="bl-menu-item" disabled={it.disabled} title={it.title} onClick={() => onPick(it.key)}>
+            {it.icon && <i className={`bi ${it.icon}`} aria-hidden />}
             {it.label}
           </button>
         )

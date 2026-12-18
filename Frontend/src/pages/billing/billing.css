@@ -506,3 +506,56 @@
 .bl-calc-line.total { border-top: 1px solid var(--bl-ink); font-weight: 600; margin-bottom: 6px; }
 .bl-calc-op { color: var(--bl-muted); text-align: center; }
 .bl-calc-note { margin: 8px 0 0; color: var(--bl-muted); font-size: 12px; }
+
+/* ---- Account History tab (workarea/tabs/history) ---- */
+.bl-ah { display: flex; flex-direction: column; gap: 12px; }
+.bl-ah .bl-card + .bl-card { margin-top: 0; }
+.bl-pill-note { font-weight: 400; color: var(--bl-muted); }
+.bl-ah-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.bl-ah-top .bl-btn.on { border-color: var(--bl-brand); background: var(--bl-brand-lt); }
+.bl-ah-dates { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bl-ah-dates label { display: inline-flex; align-items: center; gap: 6px; color: var(--bl-muted); }
+.bl-error.small { font-size: 12px; }
+.bl-ah-heading { margin: 10px 0 6px; padding-bottom: 2px; font-size: 13px; font-weight: 600; color: var(--bl-brand); border-bottom: 2px solid var(--bl-brand); }
+.bl-ah-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.bl-ah-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; }
+.bl-ah-lookups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.bl-lookup { border: 1px solid var(--bl-line); border-radius: 3px; background: #fff; min-height: 110px; }
+.bl-lookup-head { padding: 4px 8px; color: var(--bl-muted); border-bottom: 1px solid var(--bl-line2); font-size: 12px; }
+.bl-lookup-rows { list-style: none; margin: 0; padding: 0; counter-reset: lk; }
+.bl-lookup-rows li { counter-increment: lk; display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 0; border-bottom: 1px solid var(--bl-line2); }
+.bl-lookup-rows li::before { content: counter(lk); width: 28px; text-align: center; color: var(--bl-muted); font-size: 12px; border-right: 1px solid var(--bl-line2); }
+.bl-lookup-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
+.bl-root input.bl-lookup-input { flex: 1; min-width: 0; min-height: 26px; border: 0; padding: 2px 4px; font-size: 13px; background: transparent; }
+.bl-root input.bl-lookup-input:focus { outline: 1px solid var(--bl-brand); }
+.bl-ah-noteopts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.bl-box { border: 1px solid var(--bl-line); border-radius: 3px; padding: 4px 10px 8px; margin: 0; min-width: 0; }
+.bl-box legend { font-size: 12px; color: var(--bl-muted); padding: 0 4px; width: auto; margin: 0; float: none; }
+.bl-radios { display: flex; flex-direction: column; gap: 4px; }
+.bl-ah-excl { display: grid; grid-template-columns: repeat(2, auto); gap: 4px 18px; }
+.bl-ah-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.bl-root input[type='radio'] { width: 14px; height: 14px; min-height: 0; margin: 0; padding: 0; border: 0; accent-color: var(--bl-brand); cursor: pointer; }
+.bl-empty-box { border: 1px dashed var(--bl-line); border-radius: 6px; background: #fff; color: var(--bl-muted); padding: 16px; margin: 0; }
+.bl-ah-table th, .bl-ah-table td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--bl-line2); vertical-align: top; }
+.bl-ah-table th { font-weight: 400; color: var(--bl-muted); font-size: 12px; }
+.bl-ah-table td.icon, .bl-ah-table th.icon { width: 22px; text-align: center; }
+.bl-ah-table td.datetime { width: 150px; }
+.bl-ah-summary { display: block; max-width: 640px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-ah-prio { color: var(--tone-red); }
+.bl-nowrap { white-space: nowrap; }
+.bl-dt-group > td { padding: 8px 4px 2px; color: var(--bl-brand); font-weight: 600; border-bottom: 1px solid var(--bl-brand) !important; }
+.bl-ah-detail { padding: 2px 0; }
+.bl-ah-more { margin-top: 8px; }
+@media (max-width: 900px) { .bl-ah-lookups { grid-template-columns: 1fr; } .bl-ah-excl { grid-template-columns: 1fr; } }
+
+.bl-ah-detail { display: flex; align-items: flex-start; gap: 12px; padding: 2px 0 6px 22px; }
+.bl-ah-detail-body { flex: 1; min-width: 0; }
+.bl-ah-note { white-space: pre-line; margin: 0 0 6px; line-height: 1.45; overflow-wrap: anywhere; }
+.bl-ah-row-actions { display: flex; gap: 2px; }
+.bl-ah-row-actions .bl-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.bl-ah-table tr.opened td { background: #fff; }
+.bl-ah-table .bl-dt-more > td { background: #fff; }
+
+/* context menu item icons; copied mark on the Invoice # link */
+.bl-menu-item .bi { width: 18px; margin-right: 6px; color: var(--bl-muted); }
+.bl-copied { margin-left: 4px; color: var(--tone-green); }

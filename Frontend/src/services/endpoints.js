@@ -141,4 +141,5 @@ export const MY_PURCHASES = '/my-purchases'; // GET the signed-in student's purc
 // ---- Medical billing (biller role) ----
 export const BILLING_META = '/billing/meta'; // GET tabs, toolbar, bucket kinds/columns/statuses, wording
 export const BILLING_ACCOUNTS = '/billing/accounts'; // GET ?search=&page=&limit= (Claims list)
+export const BILLING_CLAIM = (accountId, invoice) => `/billing/accounts/${encodeURIComponent(accountId)}/claims/${encodeURIComponent(invoice)}`; // GET Claim Edit view
 export const BILLING_ACCOUNT = (accountId) => `${BILLING_ACCOUNTS}/${encodeURIComponent(accountId)}`; // GET { account, position }

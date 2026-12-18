@@ -28,4 +28,8 @@ export { HoverCard } from './HoverCard.jsx';
 export { MiniTable } from './MiniTable.jsx';
 export { ColumnsHandle } from './ColumnsHandle.jsx';
 export { useBillingMeta } from './useBillingMeta.js';
+export { LookupList } from './LookupList.jsx';
+export { RadioGroup } from './RadioGroup.jsx';
+// The app's error guard for one part of a screen (inline message + Try again).
+export { SectionBoundary } from '../../../components/ui/SectionBoundary.jsx';
 export * from './format.js';

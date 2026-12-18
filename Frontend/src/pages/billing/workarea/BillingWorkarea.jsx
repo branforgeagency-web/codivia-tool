@@ -76,7 +76,7 @@ export default function BillingWorkarea() {
           <TabStrip items={meta.tabs} value={tabInfo.key} onChange={setTab} label={t.aria.accountTabs} />
           <div className="bl-stage">
             <h2 className="bl-title">
-              {tabInfo.label} - {fill(t.accountsOf, { n: position.index, total: position.total })}
+              {tabInfo.title || tabInfo.label} - {fill(t.accountsOf, { n: position.index, total: position.total })}
             </h2>
             <Toolbar items={meta.toolbar} handlers={handlers} />
             <SectionBoundary resetKey={tabInfo.key} label={tabInfo.label}>

@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { BUCKET_KIND_KEYS, BUCKET_STATUS_KEYS, FOLLOWUP_STATUS_KEYS, TX_TYPES } = require('../config/billing');
+const { BUCKET_KIND_KEYS, BUCKET_STATUS_KEYS, FOLLOWUP_STATUS_KEYS, TX_TYPES, CLAIM_EVENT_KEYS, ACCT_HISTORY_TYPE_KEYS, ACCT_HISTORY_LEVELS, ACCT_NOTE_STATUSES } = require('../config/billing');
 
 // One hospital account (HAR) worked by a biller. The account carries its patient banner,
 // coverages and liability buckets (prebilled / insurance / self-pay), each with its claims and
@@ -173,6 +173,37 @@ const transactionSchema = new mongoose.Schema(
   { _id: true }
 );
 
+// The claim behind an insurance bucket as the claim system keeps it (Claim Edit screen).
+const claimSchema = new mongoose.Schema(
+  {
+    formName: { type: String, default: '' }, // claim form (837I / UB) definition
+    formId: { type: String, default: '' },
+    pos: { type: String, default: '' }, // place of service
+    location: { type: String, default: '' },
+    department: { type: String, default: '' },
+    clpId: { type: String, default: '' }, // claim processing record
+    cevId: { type: String, default: '' }, // claim edit (scrubber) record
+    definition: { type: String, default: '' }, // payer's claim definition (CDF)
+    submittedLines: { type: String, default: '' },
+    demand: { type: Boolean, default: false }, // sent on demand instead of in the nightly run
+    queue: { type: String, default: '' },
+    bucketId: { type: String, default: '' },
+    authNo: { type: String, default: '' }, // UB-04 FL 63
+    dx: { type: [String], default: [] }, // ICD-10-CM, principal first (FL 67)
+    admitHour: { type: String, default: '' },
+    admitType: { type: String, default: '' }, // FL 14
+    admitSrc: { type: String, default: '' }, // FL 15
+    dischargeStatus: { type: String, default: '' }, // FL 17
+    attending: { npi: { type: String, default: '' }, last: { type: String, default: '' }, first: { type: String, default: '' } },
+    claimErrors: { type: [{ code: String, message: String, at: Date }], default: [] }, // open claim errors
+    events: {
+      type: [{ at: { type: Date, required: true }, type: { type: String, enum: CLAIM_EVENT_KEYS, required: true }, comment: { type: String, default: '' }, user: { type: String, default: '' } }],
+      default: [],
+    },
+  },
+  { _id: false }
+);
+
 const bucketSchema = new mongoose.Schema(
   {
     kind: { type: String, enum: BUCKET_KIND_KEYS, required: true },
@@ -219,6 +250,7 @@ const bucketSchema = new mongoose.Schema(
       writeOffFrom: { type: String, enum: ['expected', 'payer', 'manual', ''], default: '' },
     },
     history: { type: [historySchema], default: [] },
+    claim: { type: claimSchema, default: undefined },
   },
   { _id: true }
 );
@@ -228,6 +260,9 @@ const coverageSchema = new mongoose.Schema(
     rank: { type: Number, default: 1 },
     payer: { type: String, required: true },
     payerId: { type: String, default: '' }, // payer number shown as [335]
+    planId: { type: String, default: '' }, // health plan id (UB-04 FL 51)
+    address: { type: [String], default: [] }, // claim mailing address lines
+    phone: { type: String, default: '' },
     finClass: { type: String, default: '' }, // Commercial, Medicare, Medicaid …
     plan: { type: String, default: '' },
     subscriberId: { type: String, default: '' },
@@ -237,6 +272,24 @@ const coverageSchema = new mongoose.Schema(
     effectiveTo: { type: Date, default: null },
     verifyStatus: { type: String, default: '' }, // E-Verified
     verifiedAt: { type: Date, default: null },
+  },
+  { _id: true }
+);
+
+// One Account History entry kept on the account (notes, account / guarantor activities, workqueue
+// and system actions). Payments, adjustments and bucket events are worked out from the account.
+const accountHistorySchema = new mongoose.Schema(
+  {
+    at: { type: Date, required: true },
+    type: { type: String, enum: ACCT_HISTORY_TYPE_KEYS, required: true },
+    noteType: { type: String, default: '' }, // General, Letter, Collection, Claim …
+    summary: { type: String, default: '' },
+    detail: { type: String, default: '' }, // full note text, shown when the row is opened
+    user: { type: String, default: '' },
+    level: { type: String, enum: [...Object.keys(ACCT_HISTORY_LEVELS), ''], default: '' }, // empty = the type's level
+    priority: { type: Boolean, default: false },
+    status: { type: String, enum: ACCT_NOTE_STATUSES.filter((x) => x.key !== 'both').map((x) => x.key), default: 'active' },
+    expiresAt: { type: Date, default: null },
   },
   { _id: true }
 );
@@ -263,9 +316,12 @@ const billingAccountSchema = new mongoose.Schema(
     coverages: { type: [coverageSchema], default: [] },
     guarantor: { name: { type: String, default: '' }, id: { type: String, default: '' } },
     notifDate: { type: Date, default: null },
+    openedAt: { type: Date, default: null }, // hospital account created (guarantor note filters)
+    closedAt: { type: Date, default: null }, // hospital account closed; null = still open
     flags: { type: [{ label: String, value: String, tone: String }], default: [] },
     buckets: { type: [bucketSchema], default: [] },
     transactions: { type: [transactionSchema], default: [] },
+    history: { type: [accountHistorySchema], default: [] },
     status: { type: String, enum: ['active', 'archived'], default: 'active', index: true },
   },
   { timestamps: true }
