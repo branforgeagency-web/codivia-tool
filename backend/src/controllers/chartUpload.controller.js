@@ -68,6 +68,15 @@ const setDifficulty = async (req, res) => {
   res.status(httpStatus.OK).json(out);
 };
 
+const setDepartment = async (req, res) => {
+  const before = await chartUploadService.getUpload(req.params.uploadId);
+  const out = await chartUploadService.setDepartment(req.params.uploadId, req.body.dept);
+  if (before.dept !== out.dept) {
+    await audit.record(req.user, 'upload.update', { target: uploadTarget(out), summary: `Department ${before.deptName} → ${out.deptName}` });
+  }
+  res.status(httpStatus.OK).json(out);
+};
+
 // Sends the original file as a download (attachment), under the name it was uploaded with.
 const getSourceFile = async (req, res) => {
   const file = await chartUploadService.getSourceFile(req.params.uploadId);
@@ -87,4 +96,4 @@ const deleteUpload = async (req, res) => {
   res.status(httpStatus.NO_CONTENT).send();
 };
 
-module.exports = { extractText, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, getSourceFile, deleteUpload };
+module.exports = { extractText, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload };

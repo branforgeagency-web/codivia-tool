@@ -217,17 +217,18 @@ const lengthOfStay = (e) => {
   return e.los ? String(e.los) : '';
 };
 
-// The asked coding setting when it has charts, else the first one that has charts (outpatient first).
-const pickSetting = (asked, counts) => {
-  if (asked && counts[asked]) return asked;
-  return CODING_SETTING_LIST.find((k) => counts[k]) || asked || CODING_SETTINGS.OP;
+// The department's coding setting (columns + tiles only): inpatient when every chart is inpatient
+// facility, else outpatient. The queue lists every chart; each opens in its own setting.
+const pickSetting = (counts) => {
+  const total = CODING_SETTING_LIST.reduce((n, k) => n + counts[k], 0);
+  return total && counts[CODING_SETTINGS.IP] === total ? CODING_SETTINGS.IP : CODING_SETTINGS.OP;
 };
 
-// Chart queue for one department: the student's allocated charts, 10 per page. The coding setting
-// (outpatient / inpatient) picks which charts, counts and columns; tabs follow the student's own work
+// Chart queue for one department: all of the student's allocated charts, 10 per page (no OP / IP
+// picker since 2026-12-18). Tabs follow the student's own work
 // (to do / deferred / completed), chips filter by work type, search covers the chart ID, patient
 // name and record header.
-const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', setting: asked, sort = 'position', page = 1, limit = 10 } = {}) => {
+const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', sort = 'position', page = 1, limit = 10 } = {}) => {
   const sortBy = (QUEUE_SORTS.find((x) => x.key === sort) || QUEUE_SORTS[0]).by;
   await syncGrants(student);
   const { department, pool, scope, range } = await findMyRange(student, deptKey);
@@ -245,8 +246,8 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
   const settingCounts = Object.fromEntries(CODING_SETTING_LIST.map((k) => [k, 0]));
   const settingById = new Map(allCharts.map((c) => [c._id, settingOf(c, department.elements)]));
   settingById.forEach((k) => settingCounts[k]++);
-  const setting = pickSetting(asked, settingCounts);
-  const rangeCharts = allCharts.filter((c) => settingById.get(c._id) === setting);
+  const setting = pickSetting(settingCounts);
+  const rangeCharts = allCharts;
   const byTab = { todo: [], deferred: [], done: [] };
   rangeCharts.forEach((c) => byTab[tabOf(workOf.get(c._id), scoreOf.has(c._id))].push(c));
   const inTab = status === 'all' ? rangeCharts : byTab[status];
@@ -275,7 +276,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
     Chart.countDocuments(match),
   ]);
   const scored = rangeCharts.filter((c) => scoreOf.has(c._id));
-  const assigned = rangeCharts.length; // in this setting
+  const assigned = rangeCharts.length;
   const stats = {
     assigned,
     worked: scored.length,

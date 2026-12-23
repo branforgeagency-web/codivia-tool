@@ -466,6 +466,37 @@ const setDifficulty = async (id, difficulty) => {
   return toView(upload.toObject(), dept && dept.name);
 };
 
+// Move an upload to another department, from the Uploaded charts list. A published chart keeps its ID
+// and goes to the end of the new department's pool; later charts in the old one move up a place (as
+// on delete). Refused once a student has submitted it, so no score is left in the wrong department.
+// Unsubmitted work moves with the chart.
+const setDepartment = async (id, deptKey) => {
+  const upload = await findUpload(id);
+  const dept = await findDepartment(deptKey);
+  if (upload.dept === dept._id) return toView(upload.toObject(), dept.name);
+  const chart = upload.chart && (await Chart.findById(upload.chart).select('dept position').lean());
+  if (chart) {
+    if (await ChartResult.exists({ chart: chart._id })) {
+      throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay in its department');
+    }
+    for (let attempt = 0; ; attempt += 1) {
+      const last = await Chart.findOne({ dept: dept._id }).sort({ position: -1 }).select('position').lean();
+      try {
+        await Chart.updateOne({ _id: chart._id }, { $set: { dept: dept._id, deptName: dept.name, position: (last?.position || 0) + 1 } });
+        break;
+      } catch (err) {
+        if (err.code !== DUPLICATE_KEY || attempt === 2) throw err; // position taken at the same moment
+      }
+    }
+    const later = await Chart.find({ dept: chart.dept, position: { $gt: chart.position } }).sort({ position: 1 }).select('_id position').lean();
+    for (const c of later) await Chart.updateOne({ _id: c._id }, { $set: { position: c.position - 1 } });
+    await ChartWork.updateMany({ chart: chart._id }, { $set: { dept: dept._id } });
+  }
+  upload.dept = dept._id;
+  await upload.save();
+  return toView(upload.toObject(), dept.name);
+};
+
 // The upload's original file, for "Original file" (download). name = the file name it was uploaded with.
 const getSourceFile = async (id) => {
   const upload = await findUpload(id);
@@ -482,4 +513,4 @@ const deleteUpload = async (id) => {
   if (upload.sourceFile && upload.sourceFile.key) await deleteFile(upload.sourceFile.key);
 };
 
-module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, getSourceFile, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };
+module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };

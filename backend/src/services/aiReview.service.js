@@ -1,6 +1,7 @@
 const crypto = require('crypto');
-const { AiReview, AuditAssignment, Chart, ChartResult, ChartWork } = require('../models');
-const { AI_REVIEW, AI_REVIEW_PROMPT, AI_REVIEW_STATUS, AI_REVIEW_TEXT } = require('../config/aiReview');
+const { AiReview, AuditAssignment, Chart, ChartResult, ChartWork, Department } = require('../models');
+const { AI_REVIEW, AI_REVIEW_PROMPTS, AI_REVIEW_STATUS, AI_REVIEW_TEXT, AI_REVIEW_VIEW } = require('../config/aiReview');
+const { settingOf } = require('../config/codingSettings');
 const { WORK_LIMITS } = require('../config/workQueue');
 const ai = require('../ai');
 const { findChart } = require('./chartWork.service');
@@ -13,13 +14,24 @@ const httpStatus = require('../utils/httpStatus');
 // kept (AiReview) so the student and the auditor see the whole history.
 
 const DUPLICATE_KEY = 11000;
+// position + difficulty are needed by findChart's access check (allocation / pack ranges).
+const CHART_SETTING_FIELDS = '_id dept deptName position difficulty workType encounterType billingType';
 const CHART_FIELDS = '_id dept deptName position difficulty workType encounterType billingType patient.age patient.sex record documents original denial';
-const RUN_FIELDS = 'status model text data attempt round slot resultAt createdAt finishedAt durationMs';
+const RUN_FIELDS = 'status model text data attempt round slot limitKey resultAt createdAt finishedAt durationMs';
 const fill = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
 const promptVersion = (prompt) => (prompt ? crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 10) : '');
 
 // Tests swap these (no Google calls, no real prompt needed).
-const deps = { generate: ai.generate, configured: ai.aiConfigured, prompt: () => AI_REVIEW_PROMPT, findChart };
+// The chart's coding setting (OP / IP) picks the prompt. Legacy charts without encounterType need the dept's elements.
+const chartSetting = async (chart) => {
+  if (chart.encounterType) return settingOf(chart);
+  const dept = await Department.findById(chart.dept).select('elements').lean();
+  return settingOf(chart, dept?.elements || []);
+};
+
+const deps = { generate: ai.generate, configured: ai.aiConfigured, prompt: (setting) => AI_REVIEW_PROMPTS[setting] || '', chartSetting, findChart };
+
+const promptFor = async (chart) => String(deps.prompt(await deps.chartSetting(chart)) || '').trim();
 
 const view = (r) => ({
   id: String(r._id),
@@ -44,37 +56,46 @@ const expireStale = (studentId, chartId) =>
   );
 
 // Can the button be used now, and why not: { enabled, reason, used, max, left, running }.
-const statusOf = (result, runs) => {
-  const max = AI_REVIEW.maxRunsPerSubmission;
-  const forThis = result ? runs.filter((r) => r.resultAt === result.at) : [];
+// Which runs count towards the limit (config limitPer). Older runs have no limitKey, so match by fields.
+const limitKeyOf = (result) =>
+  AI_REVIEW.limitPer === 'submission' ? 's:' + result.at : AI_REVIEW.limitPer === 'attempt' ? 'a:' + (result.attempt || 1) : 'chart';
+const inLimit = (r, result) =>
+  AI_REVIEW.limitPer === 'submission' ? r.resultAt === result.at : AI_REVIEW.limitPer === 'attempt' ? (r.attempt || 1) === (result.attempt || 1) : true;
+
+const statusOf = (result, runs, prompt) => {
+  const max = AI_REVIEW.maxRuns;
+  const forThis = result ? runs.filter((r) => inLimit(r, result)) : [];
   const used = forThis.filter((r) => r.slot != null).length;
-  const running = forThis.some((r) => r.status === AI_REVIEW_STATUS.RUNNING);
+  const legacy = forThis.filter((r) => r.slot != null && !r.limitKey).length;
+  // Any run still going on this chart blocks a new one (no parallel runs, whatever the limit counts over).
+  const running = runs.some((r) => r.status === AI_REVIEW_STATUS.RUNNING);
   const left = Math.max(0, max - used);
   let reason = '';
   if (!deps.configured()) reason = AI_REVIEW_TEXT.notConfigured;
-  else if (!String(deps.prompt() || '').trim()) reason = AI_REVIEW_TEXT.noPrompt;
+  else if (!prompt) reason = AI_REVIEW_TEXT.noPrompt;
   else if (!result) reason = AI_REVIEW_TEXT.notSubmitted;
   else if (running) reason = AI_REVIEW_TEXT.running;
   else if (!left) reason = fill(AI_REVIEW_TEXT.noRunsLeft, { max });
-  return { enabled: !reason, reason, used, max, left, running, hint: result && left ? fill(AI_REVIEW_TEXT.runsLeft, { left, max }) : '' };
+  return { enabled: !reason, reason, used, legacy, max, left, running, hint: result && left ? fill(AI_REVIEW_TEXT.runsLeft, { left, max }) : '' };
 };
 
-const meta = () => ({ text: AI_REVIEW_TEXT, statuses: AI_REVIEW_STATUS });
+const meta = () => ({ text: AI_REVIEW_TEXT, statuses: AI_REVIEW_STATUS, view: AI_REVIEW_VIEW });
 
 const historyOf = (studentId, chartId) =>
   AiReview.find({ student: studentId, chart: chartId }).select(RUN_FIELDS).sort({ createdAt: -1 }).limit(AI_REVIEW.historyLimit).lean();
 
 /** GET …/ai-reviews: wording, whether the button works now, and every run of this chart (newest first). */
 const getMyReviews = async (student, deptKey, chartId) => {
-  await deps.findChart(student, deptKey, chartId);
+  const chart = await deps.findChart(student, deptKey, chartId, CHART_SETTING_FIELDS);
   await expireStale(student._id, chartId);
-  const [result, runs] = await Promise.all([ChartResult.findOne({ student: student._id, chart: chartId }).select('at').lean(), historyOf(student._id, chartId)]);
-  return { ...meta(), status: statusOf(result, runs), results: runs.map(view) };
+  const [result, runs] = await Promise.all([ChartResult.findOne({ student: student._id, chart: chartId }).select('at attempt').lean(), historyOf(student._id, chartId)]);
+  return { ...meta(), status: statusOf(result, runs, await promptFor(chart)), results: runs.map(view) };
 };
 
-// Takes a free slot (1..max) of this submission, or null when all are used.
-const takeSlot = async (base) => {
-  for (let slot = 1; slot <= AI_REVIEW.maxRunsPerSubmission; slot += 1) {
+// Takes a free slot (first..max) under this limitKey, or null when all are used. first = 1 + the older counted
+// runs that have no limitKey (they hold the low slot numbers), so those stay inside the limit too.
+const takeSlot = async (base, first = 1) => {
+  for (let slot = first; slot <= AI_REVIEW.maxRuns; slot += 1) {
     try {
       return await AiReview.create({ ...base, slot });
     } catch (e) {
@@ -89,10 +110,10 @@ const runMyReview = async (student, deptKey, chartId) => {
   const chart = await deps.findChart(student, deptKey, chartId, CHART_FIELDS);
   await expireStale(student._id, chartId);
   const result = await ChartResult.findOne({ student: student._id, chart: chartId }).select('at attempt round submission').lean();
-  const before = statusOf(result, await historyOf(student._id, chartId));
+  const prompt = await promptFor(chart);
+  const before = statusOf(result, await historyOf(student._id, chartId), prompt);
   if (!before.enabled) throw new ApiError(before.running || !before.left ? httpStatus.CONFLICT : httpStatus.BAD_REQUEST, before.reason);
 
-  const prompt = String(deps.prompt()).trim();
   const run = await takeSlot({
     student: student._id,
     chart: chartId,
@@ -101,8 +122,9 @@ const runMyReview = async (student, deptKey, chartId) => {
     attempt: result.attempt || 1,
     round: result.round,
     promptVersion: promptVersion(prompt),
-  });
-  if (!run) throw new ApiError(httpStatus.CONFLICT, fill(AI_REVIEW_TEXT.noRunsLeft, { max: AI_REVIEW.maxRunsPerSubmission }));
+    limitKey: limitKeyOf(result),
+  }, before.legacy + 1);
+  if (!run) throw new ApiError(httpStatus.CONFLICT, fill(AI_REVIEW_TEXT.noRunsLeft, { max: AI_REVIEW.maxRuns }));
 
   const started = Date.now();
   try {
@@ -135,7 +157,7 @@ const runMyReview = async (student, deptKey, chartId) => {
       { $push: { activity: { $each: [{ at: new Date(), kind: 'ai', text: 'AI analysis run ' + run.slot }], $slice: -WORK_LIMITS.activity } } }
     );
     const runs = await historyOf(student._id, chartId);
-    return { run: view(done), status: statusOf(result, runs) };
+    return { run: view(done), status: statusOf(result, runs, prompt) };
   } catch (e) {
     // Not counted: the slot is given back; the failure stays in the history.
     await AiReview.updateOne({ _id: run._id }, { $set: { status: AI_REVIEW_STATUS.FAILED, error: String(e.message).slice(0, 500), durationMs: Date.now() - started, finishedAt: new Date() }, $unset: { slot: 1 } });

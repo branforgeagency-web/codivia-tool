@@ -10,7 +10,7 @@ export function useAiReview(dept, chartId) {
   const load = useCallback(
     () =>
       get(MY_CHART_AI_REVIEWS(dept, chartId))
-        .then((r) => setS({ loading: false, error: '', text: r.text, status: r.status, runs: r.results || [] }))
+        .then((r) => setS({ loading: false, error: '', text: r.text, view: r.view || null, status: r.status, runs: r.results || [] }))
         .catch((e) => setS((p) => ({ ...p, loading: false, error: errorText(e, 'Could not load the AI analyses.') }))),
     [dept, chartId],
   );
@@ -41,7 +41,7 @@ export function useAuditorAiReviews(studentId, chartId) {
   useEffect(() => {
     let live = true;
     get(AUDIT_AI_REVIEWS(studentId, chartId))
-      .then((r) => live && setS({ loading: false, error: '', text: r.text, runs: r.results || [] }))
+      .then((r) => live && setS({ loading: false, error: '', text: r.text, view: r.view || null, runs: r.results || [] }))
       .catch((e) => live && setS({ loading: false, error: errorText(e, 'Could not load the AI analyses.'), text: null, runs: [] }));
     return () => {
       live = false;

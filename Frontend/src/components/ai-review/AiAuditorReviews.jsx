@@ -23,7 +23,7 @@ export function AiAuditorReviews({ studentId, chartId }) {
       {open && (
         <div className="aix-audit-b">
           <p className="aix-disclaimer">{T.disclaimer}</p>
-          <AiRuns runs={ai.runs} text={T} selectedId={selected} onSelect={setSelected} emptyText={T.auditorEmpty} />
+          <AiRuns runs={ai.runs} text={T} view={ai.view} selectedId={selected} onSelect={setSelected} emptyText={T.auditorEmpty} />
         </div>
       )}
     </section>

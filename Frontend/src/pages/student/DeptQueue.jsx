@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
@@ -103,55 +103,6 @@ function Status({ c }) {
 
 const actionLabel = (c, info) => (c.accuracy !== null ? 'Redo' : c.deferReason || c.transferredTo ? 'Resume' : c.inProgress ? 'Continue' : info.act);
 
-// The last coding setting picked per department (outpatient / inpatient), kept on this device.
-const settingKey = (dept) => 'cv.setting.' + dept;
-const savedSetting = (dept) => {
-  try {
-    return localStorage.getItem(settingKey(dept)) || undefined;
-  } catch {
-    return undefined;
-  }
-};
-const saveSetting = (dept, k) => {
-  try {
-    localStorage.setItem(settingKey(dept), k);
-  } catch {
-    /* private mode: the URL still holds it */
-  }
-};
-
-const withSetting = (k) => (p) => {
-  const next = new URLSearchParams(p);
-  next.set('setting', k);
-  return next;
-};
-
-// Coding setting cards above the queue (?setting=OP|IP). A setting without charts is disabled.
-function SettingPicker({ settings, value, onPick }) {
-  return (
-    <div className="setting-pick">
-      <div className="setting-pick-h">
-        <strong>Coding setting</strong> — choose before you open a chart
-      </div>
-      <div className="setting-pick-row" role="group" aria-label="Coding setting">
-        {settings.map((s) => (
-          <button
-            type="button"
-            key={s.key}
-            aria-pressed={value === s.key}
-            disabled={!s.count}
-            title={s.count ? undefined : s.empty}
-            onClick={() => onPick(s.key)}
-          >
-            <span className="setting-pick-t">{s.label}</span>
-            <span className="setting-pick-s">{[...s.codeSets, s.count + ' chart' + (s.count === 1 ? '' : 's')].join(' · ')}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 const cellText = { fontSize: 12.5 };
 
 // One queue cell by column key (columns come from the server per coding setting).
@@ -249,27 +200,10 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   const [status, setStatus] = useState('todo');
   const [type, setType] = useState('all');
   const [sort, setSort] = useState('position');
-  const [params, setParams] = useSearchParams();
-  const asked = params.get('setting') || savedSetting(dept);
   const search = useDebounced(q.trim());
   const { ref } = useReference(); // work-type labels from the database
   // Reload when a chart is submitted (results change), so scores and counts stay current.
-  const list = useApiList(MY_DEPT_CHARTS(dept), { params: { setting: asked, status, type, search, sort }, reloadKey: Object.keys(results).length });
-  const shown = list.data && list.data.setting;
-  // The server picks the setting when none is in the URL or the URL's one has no charts: show it there.
-  // (Counts are per department, so they stay right while a newly picked setting is still loading.)
-  const inUrl = params.get('setting');
-  const settings = (list.data && list.data.settings) || [];
-  const urlUsable = settings.some((s) => s.key === inUrl && s.count > 0);
-  useEffect(() => {
-    if (!shown || urlUsable) return;
-    saveSetting(dept, shown);
-    setParams(withSetting(shown), { replace: true });
-  }, [shown, urlUsable, dept, setParams]);
-  const pickSetting = (k) => {
-    saveSetting(dept, k);
-    setParams(withSetting(k));
-  };
+  const list = useApiList(MY_DEPT_CHARTS(dept), { params: { status, type, search, sort }, reloadKey: Object.keys(results).length });
 
   if (list.error && !list.data) {
     return (
@@ -298,7 +232,6 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
         <p>{(sum.allAssigned ?? sum.assigned) + ' charts allocated to you · ' + (d.elements || []).map((x) => ELEMENT_LABELS[x] || x).join(' · ')}</p>
       </div>
       <PackStrip packs={sum.packs} />
-      {settings.length > 0 && <SettingPicker settings={settings} value={shown} onPick={pickSetting} />}
       <div className="stat-row">
         {/* Tiles per coding setting come from the backend (config/codingSettings.js). */}
         {(sum.tiles || []).map((t, i) => (
