@@ -39,6 +39,27 @@ function Status({ state, text, children }) {
   return children(state.data);
 }
 
+// search box with a clear button
+function Search({ value, onChange, placeholder, text }) {
+  return (
+    <div className="pr-searchwrap">
+      <input className="pr-search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+      {value && (
+        <button type="button" className="ib-btn pr-clear" onClick={() => onChange('')}>
+          ✕ {text.clear}
+        </button>
+      )}
+    </div>
+  );
+}
+// tell FindACode where this screen is, so "Back" can return to it
+function usePlace(onPlace, place) {
+  const key = JSON.stringify(place);
+  React.useEffect(() => {
+    if (onPlace) onPlace(place);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 function useDebounced(v, ms = 250) {
   const [d, setD] = React.useState(v);
   React.useEffect(() => {
@@ -107,11 +128,12 @@ function IndexNode({ n, depth, text, go }) {
   );
 }
 
-export function PcsIndex({ text, go }) {
+export function PcsIndex({ text, go, start, onPlace }) {
   const T = text.ref.index;
-  const [letter, setLetter] = React.useState('A');
-  const [q, setQ] = React.useState('');
+  const [letter, setLetter] = React.useState((start && start.letter) || 'A');
+  const [q, setQ] = React.useState((start && start.q) || '');
   const dq = useDebounced(q.trim());
+  usePlace(onPlace, { letter, q: dq });
   const state = useRef_('index', dq.length >= 2 ? { q: dq } : { letter });
   return (
     <div className="ib">
@@ -121,7 +143,7 @@ export function PcsIndex({ text, go }) {
           <div className="pb-def">{T.hint}</div>
         </div>
       </div>
-      <input className="pr-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={T.search} aria-label={T.search} />
+      <Search value={q} onChange={setQ} placeholder={T.search} text={text} />
       <Status state={state} text={text}>
         {(d) => (
           <>
@@ -230,7 +252,7 @@ export function PcsGuidelines({ text, start = '', go }) {
                   <div className="pb-def">{T.hint}</div>
                 </div>
               </div>
-              <input className="pr-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={T.search} aria-label={T.search} />
+              <Search value={q} onChange={setQ} placeholder={T.search} text={text} />
               {!dq && (
                 <div className="pr-toc">
                   <div className="ib-sub">{T.contents}</div>
@@ -291,9 +313,10 @@ function Includes({ list, text }) {
   );
 }
 
-export function PcsDefinitions({ text }) {
+export function PcsDefinitions({ text, start, onPlace }) {
   const T = text.ref.definitions;
-  const [section, setSection] = React.useState('0');
+  const [section, setSection] = React.useState(start || '0');
+  usePlace(onPlace, section);
   const [q, setQ] = React.useState('');
   const dq = useDebounced(q.trim().toLowerCase(), 150);
   const state = useRef_('definitions', { section });
@@ -315,7 +338,7 @@ export function PcsDefinitions({ text }) {
                 </button>
               ))}
             </div>
-            <input className="pr-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={text.ref.filter} aria-label={text.ref.filter} />
+            <Search value={q} onChange={setQ} placeholder={text.ref.filter} text={text} />
             {d.section.axes.map((a) => {
               const terms = dq ? a.terms.filter((t) => [t.t, t.def, t.exp, ...t.inc].join(' ').toLowerCase().includes(dq)) : a.terms;
               if (!terms.length) return null;
@@ -351,10 +374,11 @@ export function PcsDefinitions({ text }) {
 
 // ---------------- Body Part / Device / Substance Key ----------------
 const LIMIT = 200;
-export function PcsKey({ text, kind, start = '' }) {
+export function PcsKey({ text, kind, start = '', onPlace }) {
   const T = text.ref.keys[kind];
-  const [q, setQ] = React.useState(start);
+  const [q, setQ] = React.useState(start || '');
   const dq = useDebounced(q.trim().toLowerCase(), 150);
+  usePlace(onPlace, q);
   const state = useRef_(kind);
   return (
     <div className="ib">
@@ -364,7 +388,7 @@ export function PcsKey({ text, kind, start = '' }) {
           <div className="pb-def">{T.hint}</div>
         </div>
       </div>
-      <input className="pr-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={text.ref.filter} aria-label={text.ref.filter} />
+      <Search value={q} onChange={setQ} placeholder={text.ref.filter} text={text} />
       <Status state={state} text={text}>
         {(d) => {
           const rows = dq ? d.rows.filter((r) => (r.term + ' ' + r.use.join(' ')).toLowerCase().includes(dq)) : d.rows;
@@ -423,7 +447,7 @@ export function PcsAggregation({ text }) {
           <div className="pb-def">{T.hint}</div>
         </div>
       </div>
-      <input className="pr-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={text.ref.filter} aria-label={text.ref.filter} />
+      <Search value={q} onChange={setQ} placeholder={text.ref.filter} text={text} />
       <Status state={state} text={text}>
         {(d) => {
           const rows = dq ? d.rows.filter((r) => JSON.stringify(r).toLowerCase().includes(dq)) : d.rows;

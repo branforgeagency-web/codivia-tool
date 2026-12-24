@@ -311,6 +311,32 @@ describe('ICD-10-PCS', () => {
     expect(tab('ICD-10-PCS Guidelines').getAttribute('aria-selected')).toBe('true');
   });
 
+  it('Back returns to the screen left, as it was; a tool chip always opens a fresh screen', async () => {
+    await renderSearch();
+    await openSet('ICD-10-PCS');
+    fireEvent.change(await screen.findByPlaceholderText(R.index.search), { target: { value: 'cholecystectomy' } });
+    fireEvent.click(await screen.findByRole('button', { name: '0FT4' }));
+    await screen.findByText('Hepatobiliary System and Pancreas');
+    // table → builder → back to the table → back to the index with the search kept
+    fireEvent.click(screen.getByRole('button', { name: PCS_BOOK_TEXT.build }));
+    await screen.findByRole('button', { name: PCS_BOOK_TEXT.backChar });
+    fireEvent.click(screen.getByRole('button', { name: PCS_BOOK_TEXT.backTo.replace('{tool}', 'ICD-10-PCS Tables') }));
+    await screen.findByText('Hepatobiliary System and Pancreas');
+    fireEvent.click(screen.getByRole('button', { name: PCS_BOOK_TEXT.backTo.replace('{tool}', 'Alphabetic Index') }));
+    expect((await screen.findByPlaceholderText(R.index.search)).value).toBe('cholecystectomy');
+    expect(await screen.findByRole('button', { name: '0FT4' })).toBeTruthy();
+    // the Build chip starts empty, not at the last code
+    fireEvent.click(tab('Build ICD-10-PCS Code'));
+    expect(await screen.findByText('Medical and Surgical')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: PCS_BOOK_TEXT.restart })).toBeNull();
+    // in the table, "Back" goes up one level
+    fireEvent.click(tab('ICD-10-PCS Tables'));
+    fireEvent.click(await screen.findByText('Medical and Surgical'));
+    await screen.findByText('Lower Joints');
+    fireEvent.click(screen.getByRole('button', { name: PCS_BOOK_TEXT.up }));
+    expect(await screen.findByText(PCS_BOOK_TEXT.contents)).toBeTruthy();
+  });
+
   it('index "use" entry opens the Body Part Key at that term', async () => {
     await renderSearch();
     await openSet('ICD-10-PCS');
@@ -353,6 +379,17 @@ describe('CPT / HCPCS browse', () => {
     fireEvent.click(await screen.findByText('Surgery'));
     fireEvent.click(await screen.findByText('Integumentary System'));
     expect(await screen.findByText(CODE_BOOK_TEXT.addOn)).toBeTruthy();
+  });
+
+  it('opens a 100-code block of a big range', async () => {
+    const many = Array.from({ length: 160 }, (_, i) => [2, String(10030 + i), String(10030 + i), 'Test code ' + i, 1]);
+    await renderSearch({ codeDB: [...CODE_DB, ...many] });
+    await openSet('CPT');
+    fireEvent.click(await screen.findByText('Surgery'));
+    fireEvent.click(await screen.findByText('Integumentary System'));
+    fireEvent.click(screen.getAllByText(/^Codes 10/)[0]);
+    expect(await screen.findByText('Test code 0')).toBeTruthy();
+    expect(errors.join('')).not.toMatch(/UI error/);
   });
 
   it('waits for the code database instead of failing', async () => {

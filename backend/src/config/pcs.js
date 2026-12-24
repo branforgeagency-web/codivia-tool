@@ -41,6 +41,10 @@ const PCS_BOOK_TEXT = Object.freeze({
   useCode: 'Use code',
   loading: 'Loading…',
   unavailable: 'ICD-10-PCS tables are not installed on the server.',
+  backTo: '← Back to {tool}',
+  up: '← Back',
+  backChar: '← Back one character',
+  clear: 'Clear',
   guidesFor: 'Guidelines for {op}',
   guidesHint: 'Official guidelines that apply to this table',
   // book parts beside the tables (utils/pcsReference.js, data/pcs/book-<version>.json.gz)
