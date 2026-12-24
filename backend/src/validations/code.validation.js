@@ -50,6 +50,15 @@ const findInBook = { params: Joi.object({ code: code.required() }) };
 const icdBuilder = { query: Joi.object({ at: Joi.string().trim().max(20).pattern(/^[A-Za-z0-9:.-]*$/).allow('') }) };
 const getPcsBook = { query: Joi.object({ prefix: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{0,3}$/).allow('') }) };
 
+const getPcsReference = {
+  params: Joi.object({ part: Joi.string().valid(...require('../utils/pcsReference').PCS_REF_PARTS).required() }),
+  query: Joi.object({
+    letter: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]$/).allow(''),
+    q: Joi.string().trim().max(80).allow(''),
+    section: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]$/).allow(''),
+  }),
+};
+
 const pcsBuilder = {
   query: Joi.object({
     prefix: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{0,7}$/).allow(''),
@@ -63,6 +72,7 @@ module.exports = {
   findInBook,
   icdBuilder,
   getPcsBook,
+  getPcsReference,
   pcsBuilder,
   searchCodes,
   getCode,

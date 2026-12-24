@@ -269,4 +269,4 @@ const drgInfo = (drg, discharge) => {
   return d.drgs[n] ? { ...describe(d, { drg: n }), version: v.version } : null;
 };
 
-module.exports = { group, groupChart, chartInput, drgInfo, versionFor, norm };
+module.exports = { group, groupChart, chartInput, drgInfo, versionFor, norm, loadGrouper: load, grouperFile: fileOf };

@@ -98,6 +98,7 @@ const pcsBook = (prefix = '') => {
       ...base,
       path: head,
       def: t.def,
+      guides: require('./pcsReference').guidesFor(p[0], head[2].label),
       columns: [4, 5, 6, 7].map((pos) => titles[pos] || ''),
       rows: t.rows.map((r) => r.map((vals) => vals.map(([code, label]) => ({ code, label })))),
     };

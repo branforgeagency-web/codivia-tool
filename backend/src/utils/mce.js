@@ -63,4 +63,4 @@ const mceEdits = (input) => {
   return out;
 };
 
-module.exports = { mceEdits };
+module.exports = { mceEdits, loadMce: load, mceFile: fileOf };
