@@ -64,6 +64,12 @@ export const MY_CHART_SESSION =(deptKey, chartId) => `${MY_CHART(deptKey, chartI
 export const REFERENCE_WORK_QUEUE = '/reference/work-queue';
 // ICD-10-CM tabular notes for a code and its parents (Excludes1, Use additional code …)
 export const CODE_PCS_BUILDER = '/codes/pcs-builder'; // guided ICD-10-PCS: next valid character
+export const CODE_PCS_BOOK = '/codes/pcs-book'; // GET ?prefix= '' | 1-3 chars → sections, body systems, operations, or one table
+export const CODE_BROWSE = '/codes/browse'; // Code Search menu (code sets → tools) + ICD-10-CM book chapters
+export const ICD_BOOK_CHAPTER = (n) => `/codes/icd-book/chapters/${encodeURIComponent(n)}`;
+export const ICD_BOOK_SECTION = (id) => `/codes/icd-book/sections/${encodeURIComponent(id)}`;
+export const ICD_BUILDER = '/codes/icd-builder'; // GET ?at= '' | ch:N | sec:ID | code → next step of the guided ICD-10-CM builder
+export const ICD_BOOK_FIND = (code) => `/codes/icd-book/find/${encodeURIComponent(code)}`; // → { section, chapter, code }
 export const CODE_NOTES = (code) => `/codes/notes/${encodeURIComponent(code)}`;
 export const FEE_RVU = '/fees/rvu'; // GET ?codes=99214,20610 — Medicare fee schedule (active CMS release)
 // Public (no sign-in): active departments with charts, for the sign-in page

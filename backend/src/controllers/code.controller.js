@@ -5,6 +5,30 @@ const pcsBuilder = async (req, res) => {
   res.status(httpStatus.OK).json(codeService.pcsBuilder(req.query));
 };
 
+const getBrowse = async (req, res) => {
+  res.status(httpStatus.OK).json(codeService.getBrowse());
+};
+
+const getBookChapter = async (req, res) => {
+  res.status(httpStatus.OK).json(codeService.getBookChapter(req.params.n));
+};
+
+const getBookSection = async (req, res) => {
+  res.status(httpStatus.OK).json(codeService.getBookSection(req.params.id));
+};
+
+const findInBook = async (req, res) => {
+  res.status(httpStatus.OK).json(codeService.findInBook(req.params.code));
+};
+
+const icdBuilder = async (req, res) => {
+  res.status(httpStatus.OK).json(codeService.icdBuilder(req.query));
+};
+
+const getPcsBook = async (req, res) => {
+  res.status(httpStatus.OK).json(codeService.getPcsBook(req.query));
+};
+
 const getMeta = async (req, res) => {
   res.status(httpStatus.OK).json(await codeService.getMeta());
 };
@@ -42,6 +66,12 @@ const searchTable = async (req, res) => {
 };
 
 module.exports = {
+  getBrowse,
+  getBookChapter,
+  getBookSection,
+  findInBook,
+  icdBuilder,
+  getPcsBook,
   pcsBuilder,
   getMeta,
   searchCodes,

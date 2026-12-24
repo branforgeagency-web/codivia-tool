@@ -1,14 +1,28 @@
 import React from 'react';
 import { loadB64Json, loadIcdEIndex, loadIcdIndex, loadIcdNotes } from '../../services/codeDb.js';
 import { isAddOn, isExtCause } from '../../utils/codes.js';
+import { get } from '../../services/apiHelper.js';
+import { CODE_BROWSE } from '../../services/endpoints.js';
+import { errorText } from '../../utils/apiError.js';
+import { IcdBook } from './IcdBook.jsx';
+import { PcsBook, PcsBuild } from './PcsBook.jsx';
+import { CodeSetBook } from './CodeSetBook.jsx';
+import { IcdBuild } from './IcdBuild.jsx';
+import { SectionBoundary } from '../ui/SectionBoundary.jsx';
 
-export function FindACode({ codeDB, dbStatus, onInsert, isHH, embedded }) {
+// Code Search menu + ICD-10-CM book contents, loaded once per page load.
+let browseReq = null;
+const loadBrowse = () => (browseReq = browseReq || get(CODE_BROWSE).catch((e) => ((browseReq = null), Promise.reject(e))));
+
+// route / onRoute: the page passes the URL (/code-search/:set/:tool) and a navigate callback; without
+// them (workspace popup) the chosen code set is kept in local state.
+export function FindACode({ codeDB, dbStatus, onInsert, isHH, embedded, route, onRoute }) {
   const [q, setQ] = React.useState('');
   const [selected, setSelected] = React.useState(null);
   const [copied, setCopied] = React.useState(false);
   const [added, setAdded] = React.useState('');
   const [sysFilter, setSysFilter] = React.useState('all'); // all | icd | pcs | cpt
-  const [mode, setMode] = React.useState('index'); // index | tabular
+  const [mode, setMode] = React.useState('book'); // book | index | tabular
   const [iq, setIq] = React.useState(''); // index main-term filter
   const [trail, setTrail] = React.useState([]); // drill-down path of nodes
   const [openK, setOpenK] = React.useState({}); // expanded sub-term keys
@@ -375,32 +389,133 @@ export function FindACode({ codeDB, dbStatus, onInsert, isHH, embedded }) {
     setOpenK(opens);
     setIq('');
   };
-  const modeBtn = (id, label, sub) => (
-    <button
-      key={id}
-      onClick={() => setMode(id)}
-      style={{
-        flex: 1,
-        textAlign: 'left',
-        padding: '11px 14px',
-        borderRadius: 10,
-        cursor: 'pointer',
-        border: '2px solid ' + (mode === id ? 'var(--teal)' : 'var(--line)'),
-        background: mode === id ? 'var(--tone-eefaf8)' : 'var(--color-white)',
-      }}
-    >
-      <div
-        style={{
-          fontSize: 13.5,
-          fontWeight: 800,
-          color: mode === id ? 'var(--teal)' : 'var(--ink)',
-        }}
-      >
-        {label}
+  // Code Search menu (GET /codes/browse): code sets, each with its tools in order.
+  const [browse, setBrowse] = React.useState(null);
+  const [browseErr, setBrowseErr] = React.useState('');
+  const fetchBrowse = React.useCallback(() => {
+    setBrowseErr('');
+    loadBrowse()
+      .then(setBrowse)
+      .catch((e) => setBrowseErr(errorText(e, 'Could not load the Code Search menu.')));
+  }, []);
+  React.useEffect(() => {
+    fetchBrowse();
+  }, [fetchBrowse]);
+  const NAV = (browse && browse.nav) || [];
+  const defaultTool = (set) => (set.tools.find((t) => t.default) || set.tools[0]).mode;
+  // One code set per page: none chosen = the code-set list; chosen = only that set and its tools.
+  const [localSet, setLocalSet] = React.useState(null);
+  const curSetKey = onRoute ? (route && route.set) || null : localSet;
+  const curSet = NAV.find((s) => s.key === curSetKey) || null;
+  const activeSet = curSet;
+  const activeTool = curSet && curSet.tools.find((t) => t.mode === mode);
+  const routeTool = (route && route.tool) || null;
+  // open a code set (its default tool, or `tool`); key null = back to the code-set list
+  const goSet = (key, tool = null) => {
+    if (onRoute) return onRoute(key, tool);
+    if (tool) setMode(tool);
+    return setLocalSet(key);
+  };
+  // address / chosen set → screen (unknown set → back to the list)
+  React.useEffect(() => {
+    if (!browse || !curSetKey) return;
+    if (!curSet) {
+      if (onRoute) onRoute(null, null, true);
+      else setLocalSet(null);
+      return;
+    }
+    const want = routeTool && curSet.tools.some((t) => t.mode === routeTool) ? routeTool : null;
+    if (want) {
+      if (want !== mode) setMode(want);
+    } else if (!curSet.tools.some((t) => t.mode === mode)) setMode(defaultTool(curSet));
+  }, [browse, curSetKey, routeTool]); // eslint-disable-line react-hooks/exhaustive-deps
+  // screen → address: a tool change inside the set replaces the URL
+  React.useEffect(() => {
+    if (!onRoute || !curSet || !curSet.tools.some((t) => t.mode === mode)) return;
+    if (routeTool !== mode) onRoute(curSet.key, mode, true);
+  }, [mode, curSetKey, browse]); // eslint-disable-line react-hooks/exhaustive-deps
+  // sys: legacy code-set index (0 ICD-10-CM, 1 ICD-10-PCS)
+  const useBookCode = (code, desc, sys = 0) => {
+    const row = (codeDB || []).find((r) => r[0] === sys && r[2] === code) || [sys, code.replace('.', ''), code, desc, 1];
+    onInsert(row);
+  };
+  // book <-> builder jumps; `n` remounts the screen so the same place can be opened again
+  const [pcsJump, setPcsJump] = React.useState({ book: '', build: '', n: 0 });
+  const openPcs = (m, prefix) => {
+    setPcsJump((j) => ({ ...j, [m === 'pcsbook' ? 'book' : 'build']: prefix, n: j.n + 1 }));
+    setMode(m);
+  };
+  const [icdJump, setIcdJump] = React.useState({ code: '', n: 0 });
+  const openIcdBook = (code) => {
+    setIcdJump((j) => ({ code, n: j.n + 1 }));
+    setMode('book');
+  };
+  const T = (browse && browse.text) || {};
+  // Code-set list (first page): only the code sets, nothing else.
+  const landing = () => (
+    <div className="cs-home">
+      <h2 className="cs-home-t">{T.homeTitle}</h2>
+      <p className="cs-home-h">{T.homeHint}</p>
+      <div className="cs-cards">
+        {NAV.map((set) => (
+          <button key={set.key} type="button" className="cs-card" onClick={() => goSet(set.key)}>
+            <b>{set.label}</b>
+            <small>{set.hint}</small>
+            <span className="cs-card-go" aria-hidden="true">
+              →
+            </span>
+          </button>
+        ))}
       </div>
-      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>
-    </button>
+    </div>
   );
+  const navMenu = () =>
+    browseErr ? (
+      <div style={{ fontSize: 12.5, color: 'var(--mod)', marginBottom: 12 }}>
+        {browseErr}{' '}
+        <button type="button" className="ib-btn" onClick={fetchBrowse}>
+          Retry
+        </button>
+      </div>
+    ) : !browse ? (
+      <div style={{ color: 'var(--muted)', padding: 16 }}>{'Loading\u2026'}</div>
+    ) : !curSet ? (
+      landing()
+    ) : (
+      <>
+        <button type="button" className="cs-back" onClick={() => goSet(null)}>
+          ← {T.home}
+        </button>
+        <div className="cs-nav">
+          <div className="cs-bar">
+            <div className="cs-cur">
+              <b>{curSet.label}</b>
+              <small>{curSet.hint}</small>
+            </div>
+          </div>
+          {curSet.tools.length > 1 && (
+            <div className="cs-tools" role="tablist">
+              {curSet.tools.map((t) => (
+                <button
+                  key={t.mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={t.mode === mode}
+                  className={'cs-tool' + (t.mode === mode ? ' on' : '')}
+                  onClick={() => {
+                    if (t.mode === 'tabular' && mode !== 'tabular') setSysFilter('icd');
+                    setMode(t.mode);
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {activeTool && activeTool.hint && <div className="cs-hint">{activeTool.hint}</div>}
+      </>
+    );
 
   // recursive sub-term renderer (book indentation)
   const renderNode = (node, path, depth) => {
@@ -1105,48 +1220,67 @@ export function FindACode({ codeDB, dbStatus, onInsert, isHH, embedded }) {
         <div className="page-head">
           <h1>CODIVIA Code Search</h1>
           <p style={{ color: 'var(--muted)', margin: '4px 0 0', fontSize: 13 }}>
-            Work it the way the codebook works: start in the Alphabetic Index, drill from the main
-            term down to the sub-term, then verify the code and its instructional notes in the
-            Tabular List. The Neoplasm and Drug tables work the same way — find the row, then pick
-            the column.
+            Pick a code set, then a tool. Work it the way the codebook works: find the term in the
+            Index, then verify the code and its instructional notes in the book (Tabular List).
           </p>
         </div>
       )}
-      <div
-        style={{
-          fontSize: 10.5,
-          fontWeight: 800,
-          color: 'var(--muted)',
-          letterSpacing: 0.7,
-          marginBottom: 6,
-        }}
-      >
-        ICD-10-CM · DIAGNOSIS CODING
-      </div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-        {modeBtn('index', '1 \u00b7 Alphabetic Index', 'Main term \u2192 sub-terms \u2192 code')}
-        {modeBtn('tabular', '2 \u00b7 Tabular List', 'Verify the code and its notes')}
-        {modeBtn('neo', 'Neoplasm Table', 'Site \u00d7 behavior')}
-        {modeBtn('drug', 'Drugs & Chemicals', 'Substance \u00d7 intent')}
-        {modeBtn('eindex', 'External Cause Index', 'How the injury happened')}
-      </div>
-      <div
-        style={{
-          fontSize: 10.5,
-          fontWeight: 800,
-          color: 'var(--muted)',
-          letterSpacing: 0.7,
-          marginBottom: 6,
-        }}
-      >
-        {'PROCEDURE & SUPPLY CODING'}
-      </div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-        {modeBtn('cpt', 'CPT', 'Procedures & services')}
-        {modeBtn('hcpcs', 'HCPCS Level II', 'Supplies, drugs, DME')}
-        {modeBtn('pcs', 'ICD-10-PCS', 'Inpatient procedures')}
-      </div>
-      {mode === 'neo' || mode === 'drug' ? (
+      {navMenu()}
+      {!curSet ? null : mode === 'book' ? (
+        browse ? (
+          <SectionBoundary resetKey={mode} label="The ICD-10-CM book">
+            <IcdBook
+              key={icdJump.n}
+              book={browse.book}
+              text={browse.text}
+              startCode={icdJump.code}
+              onUse={onInsert ? useBookCode : null}
+            />
+          </SectionBoundary>
+        ) : (
+          !browseErr && <div style={{ color: 'var(--muted)', padding: 16 }}>{'Loading\u2026'}</div>
+        )
+      ) : mode === 'icdbuild' ? (
+        browse && (
+          <SectionBoundary resetKey={mode} label="The ICD-10-CM builder">
+            <IcdBuild text={browse.text} onUse={onInsert ? useBookCode : null} onOpenBook={openIcdBook} />
+          </SectionBoundary>
+        )
+      ) : mode === 'cptbook' || mode === 'hcpcsbook' ? (
+        !browse ? (
+          !browseErr && <div style={{ color: 'var(--muted)', padding: 16 }}>{'Loading\u2026'}</div>
+        ) : (
+          <SectionBoundary resetKey={mode} label="Browse">
+          <CodeSetBook
+            key={mode}
+            setKey={mode === 'cptbook' ? 'cpt' : 'hcpcs'}
+            conf={browse.codeBooks[mode === 'cptbook' ? 'cpt' : 'hcpcs']}
+            text={browse.codeBookText}
+            codeDB={codeDB}
+            dbStatus={dbStatus}
+            onUse={onInsert && !isHH ? onInsert : null}
+          />
+          </SectionBoundary>
+        )
+      ) : mode === 'pcsbook' || mode === 'pcsbuild' ? (
+        !browse ? (
+          !browseErr && <div style={{ color: 'var(--muted)', padding: 16 }}>{'Loading\u2026'}</div>
+        ) : mode === 'pcsbook' ? (
+          <SectionBoundary resetKey={mode + pcsJump.n} label="The ICD-10-PCS book">
+          <PcsBook key={pcsJump.n} text={browse.pcsText} start={pcsJump.book} onBuild={(p) => openPcs('pcsbuild', p)} />
+          </SectionBoundary>
+        ) : (
+          <SectionBoundary resetKey={mode + pcsJump.n} label="The ICD-10-PCS builder">
+          <PcsBuild
+            key={pcsJump.n}
+            text={browse.pcsText}
+            start={pcsJump.build}
+            onUse={onInsert ? (c, d) => useBookCode(c, d, 1) : null}
+            onOpenTable={(p) => openPcs('pcsbook', p)}
+          />
+          </SectionBoundary>
+        )
+      ) : mode === 'neo' || mode === 'drug' ? (
         tablePanel()
       ) : mode === 'index' || mode === 'eindex' ? (
         indexPanel()

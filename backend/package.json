@@ -23,7 +23,8 @@
     "cleanup:orphan-charts": "node src/scripts/removeOrphanCharts.js",
     "build:msdrg": "node src/scripts/buildMsDrg.js",
     "build:pcs": "node src/scripts/buildPcsTables.js",
-    "build:mce": "node src/scripts/buildMce.js"
+    "build:mce": "node src/scripts/buildMce.js",
+    "build:icdbook": "node src/scripts/buildIcdBook.js"
   },
   "private": true,
   "engines": {

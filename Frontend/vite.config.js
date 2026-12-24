@@ -23,6 +23,8 @@ export default defineConfig({
   publicDir: 'public',
   server: { port: 8080 },
   preview: { port: 8080 },
+  // npm test (Vitest): component tests in src/**/*.test.jsx, browser-like DOM
+  test: { environment: 'jsdom', include: ['src/**/*.test.{js,jsx}'], css: false },
   build: {
     outDir: 'dist',
     // keep bundled files apart from public/assets (logos, department images)

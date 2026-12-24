@@ -32,6 +32,9 @@ export const PATHS = {
   billingClaims: '/billing/claims',
 };
 
+// Code Search: one code set per page, e.g. /code-search/icd/book (tool optional → the set's default)
+export const codeSearchPath = (set, tool) =>
+  set ? `${PATHS.codeSearch}/${encodeURIComponent(set)}${tool ? '/' + encodeURIComponent(tool) : ''}` : PATHS.codeSearch;
 export const deptQueuePath = (deptKey) => `${PATHS.charts}/${deptKey}`;
 export const coderPath = (deptKey, chartId) =>
   `${PATHS.charts}/${deptKey}/${encodeURIComponent(chartId)}`;

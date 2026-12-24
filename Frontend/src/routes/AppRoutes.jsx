@@ -79,6 +79,7 @@ function StudentRoutes() {
           <Route path={PATHS.charts + '/:dept/:chartId/report'} element={<StudentAuditReport />} />
           <Route path={PATHS.progress} element={<Progress />} />
           <Route path={PATHS.codeSearch} element={<CodeSearch />} />
+        <Route path={PATHS.codeSearch + '/:set/:tool?'} element={<CodeSearch />} />
           <Route path={PATHS.guidelines} element={<CodingGuidelines />} />
           <Route path={PATHS.drugReference} element={<DrugReference />} />
           <Route path={PATHS.certificate} element={<Certificate />} />
@@ -128,6 +129,7 @@ function AuditorRoutes() {
         <Route path="/auditor/review/:studentId/:chartId" element={<AuditReview />} />
         <Route path="/auditor/report/:studentId/:chartId" element={<AuditorReportPage />} />
         <Route path={PATHS.codeSearch} element={<CodeSearch />} />
+          <Route path={PATHS.codeSearch + '/:set/:tool?'} element={<CodeSearch />} />
         <Route path={PATHS.guidelines} element={<CodingGuidelines />} />
         <Route path={PATHS.drugReference} element={<DrugReference />} />
       </Route>
