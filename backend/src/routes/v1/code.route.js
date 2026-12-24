@@ -13,6 +13,12 @@ router.use(auth(), permit(MODULES.CODES, ACTIONS.VIEW));
 
 // Fixed paths first, so they aren't taken as /:system/:code.
 router.get('/meta', c.getMeta);
+router.get('/browse', c.getBrowse); // Code Search menu + ICD-10-CM book chapters
+router.get('/icd-book/chapters/:n', validate(v.getBookChapter), c.getBookChapter);
+router.get('/icd-book/sections/:id', validate(v.getBookSection), c.getBookSection);
+router.get('/icd-book/find/:code', validate(v.findInBook), c.findInBook);
+router.get('/icd-builder', validate(v.icdBuilder), c.icdBuilder); // guided ICD-10-CM: ?at= '' | ch:N | sec:ID | code
+router.get('/pcs-book', validate(v.getPcsBook), c.getPcsBook); // PCS book: ?prefix= '' | section | +body system | table
 router.get('/pcs-builder', validate(v.pcsBuilder), c.pcsBuilder); // guided ICD-10-PCS (next valid character)
 router.get('/search', validate(v.searchCodes), c.searchCodes);
 router.post('/validate', validate(v.validateCodes), c.validateCodes);

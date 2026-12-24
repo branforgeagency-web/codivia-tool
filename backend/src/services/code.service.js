@@ -1,6 +1,9 @@
 const { Code, IcdIndexTerm, IcdTableRow, IcdNote } = require('../models');
-const { pcsStep } = require('../utils/pcsTables');
-const { PCS_BUILDER_TEXT } = require('../config/pcs');
+const { pcsStep, pcsBook } = require('../utils/pcsTables');
+const { PCS_BUILDER_TEXT, PCS_BOOK_TEXT } = require('../config/pcs');
+const icdBook = require('../utils/icdBook');
+const { CODE_SEARCH_NAV, ICD_BOOK_TEXT } = require('../config/icdBook');
+const { CODE_BOOKS, CODE_BOOK_TEXT } = require('../config/codeBooks');
 const {
   CODE_SYSTEMS,
   CODE_SYSTEM_LIST,
@@ -302,7 +305,34 @@ const searchTable = async (table, q) => {
 // procedure or discharge date, which picks the code-set year.
 const pcsBuilder = ({ prefix = '', date = '' } = {}) => ({ ...pcsStep(prefix, date), text: PCS_BUILDER_TEXT });
 
+// Code Search menu + ICD-10-CM book contents (chapters). The book itself is read per chapter / section.
+const getBrowse = () => ({ nav: CODE_SEARCH_NAV, text: ICD_BOOK_TEXT, book: icdBook.contents(),
+  pcsText: PCS_BOOK_TEXT,
+  codeBooks: CODE_BOOKS,
+  codeBookText: CODE_BOOK_TEXT,
+});
+
+const orNotFound = (x, what) => {
+  if (!x) throw new ApiError(httpStatus.NOT_FOUND, `${what} not found in the ICD-10-CM book`);
+  return x;
+};
+const getBookChapter = (n) => orNotFound(icdBook.chapter(n), 'Chapter');
+const getBookSection = (id) => orNotFound(icdBook.section(id), 'Section');
+const findInBook = (code) => orNotFound(icdBook.find(code), 'Code');
+const icdBuilder = ({ at = '' } = {}) => orNotFound(icdBook.buildStep(at), 'Step');
+const getPcsBook = ({ prefix = '' } = {}) => {
+  const r = pcsBook(prefix);
+  if (!r) throw new ApiError(httpStatus.NOT_FOUND, 'No such ICD-10-PCS table');
+  return r;
+};
+
 module.exports = {
+  getBrowse,
+  getBookChapter,
+  getBookSection,
+  findInBook,
+  icdBuilder,
+  getPcsBook,
   pcsBuilder,
   warmCodeCache,
   getMeta,

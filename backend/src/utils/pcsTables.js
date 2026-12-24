@@ -79,4 +79,42 @@ const descOf = (path_) => {
   return parts.filter(Boolean).join(', ');
 };
 
-module.exports = { pcsStep };
+// Browsable PCS book (current edition), by prefix: '' → sections, 1 char → body systems,
+// 2 chars → operation tables, 3 chars → one table (rows of valid characters 4-7).
+const pcsBook = (prefix = '') => {
+  const v = versionFor('');
+  if (!v) return { available: false };
+  const d = load(v.version);
+  const p = String(prefix || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 3);
+  const base = { available: true, version: v.version, prefix: p };
+  const level = p.length; // axis index listed at this level (0 section, 1 body system, 2 operation)
+  const match = Object.entries(d.tables).filter(([k]) => k.startsWith(p));
+  if (!match.length) return null;
+  const head = match[0][1].a.slice(0, level).map(([title, code, label]) => ({ title, code, label }));
+  if (level === 3) {
+    const t = match[0][1];
+    const titles = d.axes[p[0]] || {};
+    return {
+      ...base,
+      path: head,
+      def: t.def,
+      columns: [4, 5, 6, 7].map((pos) => titles[pos] || ''),
+      rows: t.rows.map((r) => r.map((vals) => vals.map(([code, label]) => ({ code, label })))),
+    };
+  }
+  const items = new Map();
+  match.forEach(([k, t]) => {
+    const [, code, label] = t.a[level];
+    const it = items.get(code) || { code, label, tables: 0, def: level === 2 ? t.def : '' };
+    it.tables++;
+    items.set(code, it);
+  });
+  return {
+    ...base,
+    path: head,
+    axis: match[0][1].a[level][0],
+    items: [...items.values()].sort((a, b) => a.code.localeCompare(b.code)),
+  };
+};
+
+module.exports = { pcsStep, pcsBook };

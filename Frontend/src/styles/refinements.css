@@ -5377,3 +5377,28 @@ tbody tr:hover {
 
 /* My Progress › Productivity heading */
 .pg-sub { margin: 18px 0 8px; font-size: 15px; color: var(--navy); }
+
+/* admin Edit student: medical billing access switch */
+.as-switch > span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+
+/* ---- Coding Guidelines page: phones (CodingGuidelines.jsx) ---- */
+@media (max-width: 520px) {
+  .cg-hero { padding: 16px; border-radius: 14px; gap: 14px; }
+  .cg-hero-main { gap: 12px; flex-basis: 100%; }
+  .cg-hero-ico { width: 40px; height: 40px; border-radius: 12px; }
+  .cg-hero p { font-size: 12.5px; }
+  .cg-stats { gap: 6px; }
+  .cg-stats > div { padding: 8px 6px; }
+  .cg-stats b { font-size: 18px; }
+  .cg-views { display: flex; width: 100%; box-sizing: border-box; }
+  .cg-views button { flex: 1; justify-content: center; padding: 8px; font-size: 12.5px; min-width: 0; }
+  .cg-search { flex-basis: 100%; min-width: 0; }
+  .cg-count { width: 100%; }
+  .cg-ch-head { padding: 12px 12px 12px 14px; gap: 10px; align-items: flex-start; }
+  .cg-ch-num { width: 30px; height: 30px; font-size: 13px; }
+  .cg-ch-main { min-width: 0; }
+  .cg-ch-title { font-size: 14px; overflow-wrap: anywhere; }
+  .cg-ch-meta { margin-top: 4px; }
+  .cg-ch-body { padding: 0 12px 14px 14px; }
+  .cg-sec-head { flex-wrap: wrap; gap: 4px 8px; }
+}

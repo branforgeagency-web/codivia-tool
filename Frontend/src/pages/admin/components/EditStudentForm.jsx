@@ -5,7 +5,7 @@ import { ADMIN_AUDITOR, ADMIN_STUDENT } from '../../../services/endpoints.js';
 
 // ---- Admin: edit a student's or auditor's name, email or password (user card → Edit). Styles: .md-* / .as-*
 // role 'auditor' → PATCH /admin/auditors/:uid (response { auditor }).
-// PATCH /admin/students/:uid { name?, email?, password? } -> { student }. Only changed fields are sent;
+// PATCH /admin/students/:uid { name?, email?, password?, billingAccess? } -> { student }. Only changed fields are sent;
 // a new password signs the student out of every device. ----
 
 const PASSWORD_HINT = '8+ characters with an uppercase letter, a lowercase letter, a number and a special character.';
@@ -17,6 +17,7 @@ export function EditStudentForm({ student, role = 'student', onClose, onSaved })
   const [email, setEmail] = useState(student.email || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [billingAccess, setBillingAccess] = useState(Boolean(student.billingAccess));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -25,6 +26,7 @@ export function EditStudentForm({ student, role = 'student', onClose, onSaved })
   if (name.trim() !== (student.name || '')) changes.name = name.trim();
   if (email.trim().toLowerCase() !== (student.email || '').toLowerCase()) changes.email = email.trim();
   if (password) changes.password = password;
+  if (!isAuditor && billingAccess !== Boolean(student.billingAccess)) changes.billingAccess = billingAccess;
   const dirty = Object.keys(changes).length > 0;
 
   const submit = async (ev) => {
@@ -96,6 +98,14 @@ export function EditStudentForm({ student, role = 'student', onClose, onSaved })
           <small>{password ? PASSWORD_HINT + ` Saving signs the ${who} out of every device.` : `Only fill this in to reset the ${who}’s password.`}</small>
           {fieldErrors.password && <em>{fieldErrors.password}</em>}
         </label>
+        {!isAuditor && (
+          <label className="as-field as-switch">
+            <span>
+              <input type="checkbox" checked={billingAccess} onChange={(e) => setBillingAccess(e.target.checked)} /> Medical billing access
+            </span>
+            <small>Adds Claims to the student’s menu (the billing workarea). Applies at their next sign-in or page reload.</small>
+          </label>
+        )}
         {!isAuditor && <p className="ma-note">The Student ID ({student.id}) cannot be changed.</p>}
         {error && (
           <div className="cvx-msg err" role="alert">

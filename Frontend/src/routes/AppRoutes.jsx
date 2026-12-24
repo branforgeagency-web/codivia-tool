@@ -46,6 +46,11 @@ const AuditorStudents = lazy(() => import('../pages/auditor/AuditorStudents.jsx'
 const AuditReview = lazy(() => import('../pages/auditor/AuditReview.jsx'));
 const AuditorReportPage = lazy(() => import('../pages/auditor/AuditReportPage.jsx'));
 
+// medical billing pages (own folder: pages/billing), for students with billing access
+const BillingClaims = lazy(() => import('../pages/billing/claims/ClaimsList.jsx'));
+const BillingWorkarea = lazy(() => import('../pages/billing/workarea/BillingWorkarea.jsx'));
+const BillingClaimEdit = lazy(() => import('../pages/billing/claim-edit/ClaimEdit.jsx'));
+
 // Where a student lands on "/" (or an old /app.html link). Old query links still work:
 //   ?view=findcode -> Code Search,  ?dept=CARDIO -> that department's chart queue
 function StudentHome() {
@@ -62,6 +67,8 @@ function StudentHome() {
 }
 
 function StudentRoutes() {
+  const { session } = useSession();
+  const billing = Boolean(session.user.billingAccess);
   return (
     <Routes>
       <Route element={<StudentProvider />}>
@@ -72,14 +79,18 @@ function StudentRoutes() {
           <Route path={PATHS.charts + '/:dept/:chartId/report'} element={<StudentAuditReport />} />
           <Route path={PATHS.progress} element={<Progress />} />
           <Route path={PATHS.codeSearch} element={<CodeSearch />} />
+        <Route path={PATHS.codeSearch + '/:set/:tool?'} element={<CodeSearch />} />
           <Route path={PATHS.guidelines} element={<CodingGuidelines />} />
           <Route path={PATHS.drugReference} element={<DrugReference />} />
           <Route path={PATHS.certificate} element={<Certificate />} />
           <Route path={PATHS.myCertificates} element={<MyCertificates />} />
           <Route path={PATHS.myPurchases} element={<MyPurchases />} />
           <Route path={PATHS.resume} element={<ResumeBuilder />} />
+          {billing && <Route path={PATHS.billingClaims} element={<BillingClaims />} />}
         </Route>
         <Route path={PATHS.charts + '/:dept/:chartId'} element={<Coder />} />
+        {billing && <Route path={PATHS.billingClaims + '/:accountId'} element={<BillingWorkarea />} />}
+        {billing && <Route path={PATHS.billingClaims + '/:accountId/claim/:invoice'} element={<BillingClaimEdit />} />}
         <Route path="*" element={<StudentHome />} />
       </Route>
     </Routes>
@@ -118,6 +129,7 @@ function AuditorRoutes() {
         <Route path="/auditor/review/:studentId/:chartId" element={<AuditReview />} />
         <Route path="/auditor/report/:studentId/:chartId" element={<AuditorReportPage />} />
         <Route path={PATHS.codeSearch} element={<CodeSearch />} />
+          <Route path={PATHS.codeSearch + '/:set/:tool?'} element={<CodeSearch />} />
         <Route path={PATHS.guidelines} element={<CodingGuidelines />} />
         <Route path={PATHS.drugReference} element={<DrugReference />} />
       </Route>

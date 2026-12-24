@@ -20,4 +20,26 @@ const PCS_BUILDER_TEXT = Object.freeze({
   unavailable: 'ICD-10-PCS tables are not installed. Type the code in the box above.',
 });
 
-module.exports = { PCS_VERSIONS, PCS_BUILDER_TEXT };
+// Code Search: browsable PCS book + stand-alone builder (Browse / Build ICD-10-PCS Code).
+const PCS_BOOK_TEXT = Object.freeze({
+  title: 'ICD-10-PCS Book {version} Edition',
+  contents: 'Table of Contents',
+  sections: 'Sections',
+  tables: '{n} tables',
+  row: 'Row {n}',
+  build: 'Build a code from this table',
+  buildTitle: 'Build ICD-10-PCS Code',
+  buildHint: 'Pick one value per character. Only values valid with the characters already chosen are offered.',
+  restart: 'Start over',
+  back: 'Back one character',
+  filter: 'Filter…',
+  noMatch: 'No value matches the filter.',
+  invalid: 'That combination is not in the PCS tables.',
+  done: 'Valid ICD-10-PCS code',
+  openTable: 'Open its table in the book',
+  useCode: 'Use code',
+  loading: 'Loading…',
+  unavailable: 'ICD-10-PCS tables are not installed on the server.',
+});
+
+module.exports = { PCS_VERSIONS, PCS_BUILDER_TEXT, PCS_BOOK_TEXT };

@@ -34,3 +34,4 @@ module.exports.Package = require('./package.model');
 module.exports.Payment = require('./payment.model'); // home_payments, read-only
 module.exports.PurchaseGrant = require('./purchaseGrant.model');
 module.exports.SsoTicket = require('./ssoTicket.model');
+module.exports.BillingAccount = require('./billingAccount.model'); // medical billing workarea

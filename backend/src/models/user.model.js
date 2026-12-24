@@ -20,6 +20,8 @@ const userSchema = new mongoose.Schema(
     // Linked partner-portal student (config/integration.js): e.g. source 'thoughtflows', id = their student ID.
     externalSource: { type: String, default: null },
     externalId: { type: String, default: null },
+    // Medical billing: a student with this on also gets Claims (the billing workarea). Set by admin.
+    billingAccess: { type: Boolean, default: false },
     status: { type: String, enum: ALL_USER_STATUSES, default: USER_STATUS.ACTIVE },
     passwordChangedAt: { type: Date, default: null, private: true },
     lastLoginAt: { type: Date, default: null },

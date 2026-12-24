@@ -28,8 +28,13 @@ export const PATHS = {
   auditorDashboard: '/auditor/dashboard',
   auditorStudents: '/auditor/students',
   auditorQueue: '/auditor/queue',
+  // medical biller
+  billingClaims: '/billing/claims',
 };
 
+// Code Search: one code set per page, e.g. /code-search/icd/book (tool optional → the set's default)
+export const codeSearchPath = (set, tool) =>
+  set ? `${PATHS.codeSearch}/${encodeURIComponent(set)}${tool ? '/' + encodeURIComponent(tool) : ''}` : PATHS.codeSearch;
 export const deptQueuePath = (deptKey) => `${PATHS.charts}/${deptKey}`;
 export const coderPath = (deptKey, chartId) =>
   `${PATHS.charts}/${deptKey}/${encodeURIComponent(chartId)}`;
@@ -40,3 +45,8 @@ export const auditReportPath = (studentId, chartId) => `/auditor/report/${encode
 export const auditReviewPath = (studentId, chartId, attempt) =>
   `/auditor/review/${encodeURIComponent(studentId)}/${encodeURIComponent(chartId)}` +
   (attempt ? `?attempt=${encodeURIComponent(attempt)}` : '');
+
+// Medical billing workarea for one hospital account.
+export const billingAccountPath = (accountId) => `/billing/claims/${encodeURIComponent(accountId)}`;
+// Claim Edit of one claim (invoice) of a hospital account.
+export const billingClaimPath = (accountId, invoice) => `${billingAccountPath(accountId)}/claim/${encodeURIComponent(invoice)}`;

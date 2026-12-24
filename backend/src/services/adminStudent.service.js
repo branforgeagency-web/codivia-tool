@@ -12,7 +12,7 @@ const { USER_STATUS } = require('../config/userStatus');
 // Students the admin manages: every account not deleted, including disabled ones (so they can be
 // enabled again). LIVE_STUDENT (active only) is still used for allocation overlaps and bulk allocate.
 const LISTED_STUDENT = Object.freeze({ role: ROLES.STUDENT, deletedAt: null });
-const STUDENT_FIELDS = 'name email phone organization studentId status createdAt lastLoginAt';
+const STUDENT_FIELDS = 'name email phone organization studentId status billingAccess createdAt lastLoginAt';
 
 // ---------- Admin Students page ----------
 
@@ -46,6 +46,7 @@ const studentView = (s) => ({
   email: s.email,
   phone: s.phone || '',
   organization: s.organization || '',
+  billingAccess: Boolean(s.billingAccess),
   accountStatus: s.status === USER_STATUS.DISABLED ? USER_STATUS.DISABLED : USER_STATUS.ACTIVE,
   createdAt: s.createdAt,
   lastLoginAt: s.lastLoginAt,

@@ -41,6 +41,15 @@ const searchTable = {
   query: Joi.object({ q: optionalQuery }),
 };
 
+const getBookChapter = { params: Joi.object({ n: Joi.string().trim().pattern(/^\d{1,2}$/).required() }) };
+const getBookSection = {
+  params: Joi.object({ id: Joi.string().trim().uppercase().pattern(/^[A-Z0-9]{3}(-[A-Z0-9]{3})?$/).required() }),
+};
+const findInBook = { params: Joi.object({ code: code.required() }) };
+
+const icdBuilder = { query: Joi.object({ at: Joi.string().trim().max(20).pattern(/^[A-Za-z0-9:.-]*$/).allow('') }) };
+const getPcsBook = { query: Joi.object({ prefix: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{0,3}$/).allow('') }) };
+
 const pcsBuilder = {
   query: Joi.object({
     prefix: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{0,7}$/).allow(''),
@@ -49,6 +58,11 @@ const pcsBuilder = {
 };
 
 module.exports = {
+  getBookChapter,
+  getBookSection,
+  findInBook,
+  icdBuilder,
+  getPcsBook,
   pcsBuilder,
   searchCodes,
   getCode,
