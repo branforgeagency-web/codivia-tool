@@ -2,7 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { ICD_BOOK_VERSIONS } = require('../config/icdBook');
+const { ICD_BOOK_VERSIONS, ICD_BOOK_TEXT, ICD_BUILD_AXES, ICD_BUILD_AXIS_DEFAULT } = require('../config/icdBook');
+const { codeFacts } = require('./icdFacts');
 
 let cached = null;
 const fileOf = (v) => path.join(__dirname, '..', 'data', 'icdcm', `${v}.json.gz`);
@@ -62,6 +63,22 @@ const find = (raw) => {
   return { section: id, chapter: b.sections[id].ch, code: best };
 };
 
+// Words of a choice that are not in its parent's title ("Contusion of right hip" vs "Contusion of hip" → right).
+const words = (s) => String(s || '').toLowerCase().match(/[a-z0-9-]+/g) || [];
+const diffWords = (label, parent) => {
+  const p = new Set(words(parent));
+  return words(label).filter((w) => !p.has(w));
+};
+// What the choices at one step decide (config ICD_BUILD_AXES), from the words that differ between them.
+const axisOf = (labels, parent) => {
+  const diffs = labels.map((l) => ' ' + diffWords(l, parent).join(' ') + ' ');
+  // the axis must explain at least half of the choices (one stray "acute" does not make a step "Acuity")
+  const need = Math.max(1, Math.ceil(labels.length / 2));
+  const hit = ICD_BUILD_AXES.find((a) => diffs.filter((d) => a.words.some((w) => d.includes(' ' + w + ' '))).length >= need);
+  return hit ? hit.label : ICD_BUILD_AXIS_DEFAULT;
+};
+const NOTE_KEYS = Object.keys(ICD_BOOK_TEXT.notes);
+
 // Code + 7th character with placeholder X up to 6 characters: S70.00 + A → S70.00XA
 const build7 = (code, ch) => {
   let f = code.replace('.', '');
@@ -84,7 +101,8 @@ const buildStep = (at = '') => {
   const chOf = (n) => b.chapters.find((c) => c.n === String(n));
   const chPath = (c) => ({ kind: 'chapter', at: `CH:${c.n}`, code: c.range, label: c.desc, notes: c.notes });
   const secPath = (id) => ({ kind: 'section', at: `SEC:${id}`, code: id, label: b.sections[id].desc, notes: b.sections[id].notes });
-  const opt = (n) => ({ at: n.c, code: n.c, label: n.d, billable: !!n.b, needs7: !!n.x7, more: !!n.k });
+  const opt = (n, parent) => ({ at: n.c, code: n.c, label: n.d, hi: parent ? diffWords(n.d, parent) : [], billable: !!n.b, needs7: !!n.x7, more: !!n.k });
+  const T = ICD_BOOK_TEXT.build;
 
   if (!a)
     return { ...base, step: 'chapter', path: [], options: b.chapters.map((c) => ({ at: `CH:${c.n}`, code: c.range, label: c.desc, more: true })) };
@@ -97,7 +115,7 @@ const buildStep = (at = '') => {
     const id = a.slice(4);
     if (!b.sections[id]) return null;
     const c = chOf(b.sections[id].ch);
-    return { ...base, step: 'category', path: [chPath(c), secPath(id)], options: b.sections[id].codes.map(opt) };
+    return { ...base, step: 'category', pos: '1-3', axis: T.categoryAxis, path: [chPath(c), secPath(id)], options: b.sections[id].codes.map((n) => opt(n)) };
   }
 
   // a code: walk down from its category, keeping the 7th-character rule in force
@@ -107,32 +125,61 @@ const buildStep = (at = '') => {
   const path = [chPath(chOf(b.sections[id].ch)), secPath(id)];
   let list = b.sections[id].codes;
   let node = null;
+  let parent = null;
+  let siblings = list;
   let s7 = null;
+  const chars = []; // one row per character (the category = characters 1-3)
   for (;;) {
     const next = (list || []).find((n) => flat.startsWith(n.c.replace('.', '')));
     if (!next) break;
+    siblings = list;
+    parent = node;
     node = next;
     if (node.s7 && node.s7.def.length) s7 = node.s7;
+    const f = node.c.replace('.', '');
+    if (!parent) chars.push({ pos: '1-3', ch: f, axis: T.categoryAxis, meaning: node.d, at: node.c });
+    else
+      chars.push({
+        pos: String(f.length),
+        ch: f.slice(-1),
+        axis: axisOf(siblings.map((x) => x.d), parent.d),
+        meaning: diffWords(node.d, parent.d).join(' ') || node.d,
+        at: node.c,
+      });
     path.push({ kind: 'code', at: node.c, code: node.c, label: node.d, notes: node.n });
     list = node.k;
   }
   if (!node) return null;
   const nf = node.c.replace('.', '');
+  const axis7 = () => axisOf(s7.def.map((x) => x[1]), '');
+  const opt7 = (ch, label) => ({ at: build7(node.c, ch), code: build7(node.c, ch), label, hi: [], billable: true });
+  // the finished code: its structure, every note from the chapter down, facts, the other choices of the last step
+  const done = (code, desc, rows, alternatives) => {
+    const notes = NOTE_KEYS.map((k) => ({
+      kind: k,
+      items: path.flatMap((p) => ((p.notes && p.notes[k]) || []).map((t) => ({ from: p.code, text: t }))),
+    })).filter((g) => g.items.length);
+    return { ...base, step: 'done', path, chars: rows, options: [], seventh: s7 || undefined, result: { code, desc, notes, facts: codeFacts(code), alternatives } };
+  };
   if (flat === nf) {
-    if (node.k) return { ...base, step: 'code', path, options: node.k.map(opt) };
-    if (node.b) return { ...base, step: 'done', path, options: [], result: { code: node.c, desc: node.d } };
-    const options = s7.def.map(([ch, label]) => ({ at: build7(node.c, ch), code: build7(node.c, ch), label, billable: true }));
-    return { ...base, step: 'seventh', path, options, seventh: s7 };
+    if (node.k)
+      return { ...base, step: 'code', pos: String(nf.length + 1), axis: axisOf(node.k.map((x) => x.d), node.d), path, chars, options: node.k.map((n) => opt(n, node.d)) };
+    if (node.b)
+      return done(node.c, node.d, chars, siblings.filter((x) => x.c !== node.c).map((x) => opt(x, parent ? parent.d : '')));
+    return { ...base, step: 'seventh', pos: '7', axis: axis7(), path, chars, options: s7.def.map(([ch, label]) => opt7(ch, label)), seventh: s7 };
   }
   // code + placeholder X + 7th character on a leaf that needs one
   if (node.x7 && s7) {
     const hit = s7.def.find(([ch]) => build7(node.c, ch).replace('.', '') === flat);
     if (hit) {
-      const code = build7(node.c, hit[0]);
-      return { ...base, step: 'done', path, options: [], seventh: s7, result: { code, desc: `${node.d}, ${hit[1]}` } };
+      const rows = [...chars];
+      for (let i = nf.length + 1; i < 7; i++) rows.push({ pos: String(i), ch: 'X', axis: T.placeholderAxis, meaning: T.placeholder, at: node.c });
+      rows.push({ pos: '7', ch: hit[0], axis: axis7(), meaning: hit[1], at: build7(node.c, hit[0]) });
+      const alternatives = s7.def.filter(([ch]) => ch !== hit[0]).map(([ch, label]) => opt7(ch, label));
+      return done(build7(node.c, hit[0]), `${node.d}, ${hit[1]}`, rows, alternatives);
     }
   }
   return null;
 };
 
-module.exports = { contents, chapter, section, find, buildStep };
+module.exports = { contents, chapter, section, find, buildStep, axisOf, diffWords };

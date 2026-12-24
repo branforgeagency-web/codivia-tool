@@ -52,11 +52,37 @@ test('ICD-10-CM builder: chapter → section → category → characters → 7th
   assert.deepStrictEqual(seventh.options.map((o) => o.code), ['S70.01XA', 'S70.01XD', 'S70.01XS']);
   const done = s('s70.01xa');
   assert.strictEqual(done.step, 'done');
-  assert.deepStrictEqual(done.result, { code: 'S70.01XA', desc: 'Contusion of right hip, initial encounter' });
+  assert.strictEqual(done.result.code, 'S70.01XA');
+  assert.strictEqual(done.result.desc, 'Contusion of right hip, initial encounter');
+  assert.strictEqual(seventh.pos, '7');
+  assert.strictEqual(seventh.axis, 'Episode of care');
+  assert.strictEqual(s('S70.0').axis, 'Laterality');
+  assert.deepStrictEqual(s('S70.0').options.find((o) => o.code === 'S70.01').hi, ['right']);
+  // code structure: S70 · 0 · 1 · X · A
+  assert.deepStrictEqual(done.chars.map((c) => [c.pos, c.ch, c.axis]), [
+    ['1-3', 'S70', 'Category'],
+    ['4', '0', 'Detail'],
+    ['5', '1', 'Laterality'],
+    ['6', 'X', 'Placeholder'],
+    ['7', 'A', 'Episode of care'],
+  ]);
+  assert.deepStrictEqual(done.result.alternatives.map((o) => o.code), ['S70.01XD', 'S70.01XS']);
+  assert.ok(done.result.notes.some((g) => g.kind === 'ex2' && g.items.some((i) => i.from === 'S70-S79')));
   assert.strictEqual(s('T07').options[0].code, 'T07.XXXA'); // placeholder X up to the 6th character
   assert.strictEqual(s('E11.9').result.code, 'E11.9'); // billable without a 7th character
   assert.deepStrictEqual(s('E11.9').path.map((p) => p.kind), ['chapter', 'section', 'code', 'code']);
   assert.strictEqual(s('S70.01XZ'), null); // not a valid 7th character
   assert.strictEqual(s('Q99Z9'), null);
   assert.strictEqual(s('ch:99'), null);
+});
+
+test('ICD-10-CM builder code report: CC/MCC, MDC + DRGs, Medicare Code Editor flags', () => {
+  const facts = (c) => icdBook.buildStep(c).result.facts;
+  const e119 = facts('E11.9');
+  if (!e119) return; // MS-DRG data not installed
+  assert.strictEqual(e119.severity.label, 'non-CC');
+  assert.strictEqual(e119.principal[0].mdc, '10');
+  assert.ok(e119.principal[0].drgs.some((d) => d.drg === '639'));
+  assert.ok(facts('G63').flags.some((f) => f.key === 'manifestation'));
+  assert.ok(['CC', 'MCC'].includes(facts('I50.21').severity.label));
 });

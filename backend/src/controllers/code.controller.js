@@ -29,6 +29,10 @@ const getPcsBook = async (req, res) => {
   res.status(httpStatus.OK).json(codeService.getPcsBook(req.query));
 };
 
+const getPcsReference = async (req, res) => {
+  res.status(httpStatus.OK).json(codeService.getPcsReference({ ...req.query, part: req.params.part }));
+};
+
 const getMeta = async (req, res) => {
   res.status(httpStatus.OK).json(await codeService.getMeta());
 };
@@ -72,6 +76,7 @@ module.exports = {
   findInBook,
   icdBuilder,
   getPcsBook,
+  getPcsReference,
   pcsBuilder,
   getMeta,
   searchCodes,

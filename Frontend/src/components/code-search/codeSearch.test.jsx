@@ -12,6 +12,7 @@ const { PCS_BOOK_TEXT } = require(BE + 'config/pcs.js');
 const { CODE_BOOKS, CODE_BOOK_TEXT } = require(BE + 'config/codeBooks.js');
 const icdBook = require(BE + 'utils/icdBook.js');
 const { pcsBook, pcsStep } = require(BE + 'utils/pcsTables.js');
+const { pcsReference } = require(BE + 'utils/pcsReference.js');
 
 const api = { fail: 0 }; // number of /codes/browse calls to fail
 const fakeGet = vi.fn(async (url, opts = {}) => {
@@ -37,6 +38,7 @@ const fakeGet = vi.fn(async (url, opts = {}) => {
   if ((m = url.match(/^\/codes\/icd-book\/find\/(.+)$/))) return icdBook.find(decodeURIComponent(m[1])) || notFound();
   if (url === '/codes/icd-builder') return icdBook.buildStep(p.at || '') || notFound();
   if (url === '/codes/pcs-book') return pcsBook(p.prefix || '') || notFound();
+  if ((m = url.match(/^\/codes\/pcs-ref\/(.+)$/))) return pcsReference(decodeURIComponent(m[1]), p);
   if (url === '/codes/pcs-builder') return { ...pcsStep(p.prefix || '', p.date || ''), text: {} };
   return notFound();
 });
@@ -215,17 +217,27 @@ describe('ICD-10-CM builder', () => {
     await pick('Injury, poisoning and certain other consequences of external causes');
     await pick('Injuries to the hip and thigh');
     await pick('Superficial injury of hip and thigh');
-    await pick('Contusion of hip');
-    await pick('Contusion of right hip');
-    expect(await screen.findByText(new RegExp(B.steps.seventh))).toBeTruthy();
+    await pick('S70.0');
+    // each step names the character it fills and what it decides; differing words are marked
+    expect(await screen.findByText(new RegExp(B.charStep.replace('{pos}', '5').replace('{axis}', 'Laterality')))).toBeTruthy();
+    expect([...document.querySelectorAll('.bd-opts mark')].map((m) => m.textContent)).toContain('right');
+    await pick('S70.01');
+    expect(await screen.findByText(new RegExp(B.charStep.replace('{pos}', '7').replace('{axis}', 'Episode of care')))).toBeTruthy();
+    expect([...document.querySelectorAll('.bd-chars .pb-ch span')].map((x) => x.textContent)).toEqual(['S70', '0', '1', '?']);
     await pick('initial encounter');
     expect(await screen.findByText(new RegExp(B.done))).toBeTruthy();
-    expect(screen.getByText(B.placeholder)).toBeTruthy();
+    expect(screen.getAllByText(B.placeholder).length).toBeGreaterThan(0);
+    // code report: structure, every note from the chapter down, the other 7th characters
+    expect(screen.getByText(B.structure)).toBeTruthy();
+    expect([...document.querySelectorAll('.bd-struct tbody td.c')].map((x) => x.textContent)).toEqual(['S70', '0', '1', 'X', 'A']);
+    expect(screen.getByText(B.notesAll)).toBeTruthy();
+    expect(screen.getByText(B.alternatives)).toBeTruthy();
+    expect(screen.getByText('S70.01XD')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
     expect(onInsert).toHaveBeenCalledWith(CODE_DB[0]);
     // Back from the finished code returns to the 7th-character choice
     fireEvent.click(screen.getByRole('button', { name: B.back }));
-    expect(await screen.findByText(new RegExp(B.steps.seventh))).toBeTruthy();
+    expect(await screen.findByText(new RegExp(B.charStep.replace('{pos}', '7').replace('{axis}', 'Episode of care')))).toBeTruthy();
   });
 
   it('starts from a typed code, fills the X placeholder, and opens the code in the book', async () => {
@@ -259,6 +271,7 @@ describe('ICD-10-PCS', () => {
   it('book table → builder → a complete 7-character code', async () => {
     const { onInsert } = await renderSearch();
     await openSet('ICD-10-PCS');
+    fireEvent.click(tab('ICD-10-PCS Tables'));
     fireEvent.click(await screen.findByText('Medical and Surgical'));
     fireEvent.click(await screen.findByText('Lower Joints'));
     fireEvent.click(await screen.findByText('Replacement'));
@@ -272,6 +285,52 @@ describe('ICD-10-PCS', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
     expect(onInsert.mock.calls[0][0][0]).toBe(1);
     expect(onInsert.mock.calls[0][0][2]).toMatch(/^0SR9[0-9A-Z]{3}$/);
+  });
+
+  const R = PCS_BOOK_TEXT.ref;
+  it('tools follow the book: guidelines, index (default), tables, … appendices', async () => {
+    await renderSearch();
+    await openSet('ICD-10-PCS');
+    const labels = screen.getAllByRole('tab').map((t) => t.textContent);
+    expect(labels.slice(0, 3)).toEqual(['ICD-10-PCS Guidelines', 'Alphabetic Index', 'ICD-10-PCS Tables']);
+    expect(labels).toEqual(expect.arrayContaining(['Definitions', 'Body Part Key', 'Device Key', 'Substance Key', 'Device Aggregation Table']));
+    expect(tab('Alphabetic Index').getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText(R.index.title)).toBeTruthy();
+  });
+
+  it('index term → table with the body part marked → the guidelines for that root operation', async () => {
+    await renderSearch();
+    await openSet('ICD-10-PCS');
+    fireEvent.change(await screen.findByPlaceholderText(R.index.search), { target: { value: 'cholecystectomy' } });
+    fireEvent.click(await screen.findByRole('button', { name: '0FT4' }));
+    expect(await screen.findByText('Hepatobiliary System and Pancreas')).toBeTruthy();
+    expect(document.querySelector('.pb-val.mark').textContent).toMatch(/Gallbladder/);
+    const chip = await screen.findByRole('button', { name: 'B3.8' });
+    fireEvent.click(chip);
+    expect(await screen.findByText('Excision vs. Resection')).toBeTruthy();
+    expect(tab('ICD-10-PCS Guidelines').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('index "use" entry opens the Body Part Key at that term', async () => {
+    await renderSearch();
+    await openSet('ICD-10-PCS');
+    fireEvent.click(await screen.findByRole('button', { name: 'Esophagus, Lower' }));
+    await waitFor(() => expect(document.querySelector('.ib-title').textContent).toBe(R.keys.bodyPart.title));
+    expect(screen.getByLabelText(R.filter).value).toBe('Abdominal esophagus');
+    expect(await screen.findByText('Abdominal esophagus')).toBeTruthy();
+  });
+
+  it('guidelines render rule tables; definitions show the root operations', async () => {
+    await renderSearch();
+    await openSet('ICD-10-PCS');
+    fireEvent.click(tab('ICD-10-PCS Guidelines'));
+    expect(await screen.findByText('Detachment procedures of extremities')).toBeTruthy();
+    expect(screen.getAllByText('Partial 5th Ray').length).toBeGreaterThan(0);
+    fireEvent.click(tab('Definitions'));
+    expect(await screen.findByText(R.definitions.title)).toBeTruthy();
+    expect(await screen.findByText(/Cutting out or off, without replacement, a portion of a body part/)).toBeTruthy();
+    fireEvent.click(tab('Device Aggregation Table'));
+    expect(await screen.findByText(R.aggregation.cols.parent)).toBeTruthy();
   });
 });
 

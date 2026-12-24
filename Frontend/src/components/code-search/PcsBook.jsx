@@ -32,10 +32,12 @@ function useStep(url, prefix) {
   return state;
 }
 
-export function PcsBook({ text, start = '', onBuild }) {
-  const [prefix, setPrefix] = React.useState(start);
+// start: up to 3 characters = the place in the book; a 4th (from the index, e.g. 0FT4) marks that body part
+export function PcsBook({ text, start = '', onBuild, onGuide }) {
+  const [prefix, setPrefix] = React.useState(start.slice(0, 3));
+  const mark = start.length === 4 && prefix === start.slice(0, 3) ? start[3] : '';
   React.useEffect(() => {
-    setPrefix(start);
+    setPrefix(start.slice(0, 3));
   }, [start]);
   const { data, error } = useStep(CODE_PCS_BOOK, prefix);
   const top = React.useRef(null);
@@ -111,6 +113,16 @@ export function PcsBook({ text, start = '', onBuild }) {
               ))}
             </tbody>
           </table>
+          {data.guides && data.guides.length > 0 && onGuide && (
+            <div className="pr-guides" title={text.guidesHint}>
+              <b>{fill(text.guidesFor, { op: data.path[2].label })}:</b>
+              {data.guides.map((id) => (
+                <button key={id} type="button" className="pr-chip" onClick={() => onGuide(id)}>
+                  {id}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="ib-tools">
             <button type="button" className="ib-btn primary" onClick={() => onBuild(prefix)}>
               {text.build}
@@ -138,7 +150,7 @@ export function PcsBook({ text, start = '', onBuild }) {
                             <button
                               key={v.code}
                               type="button"
-                              className="pb-val link"
+                              className={'pb-val link' + (v.code === mark ? ' mark' : '')}
                               title={text.build}
                               onClick={() => onBuild(prefix + v.code)}
                             >

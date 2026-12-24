@@ -6,6 +6,7 @@ import { CODE_BROWSE } from '../../services/endpoints.js';
 import { errorText } from '../../utils/apiError.js';
 import { IcdBook } from './IcdBook.jsx';
 import { PcsBook, PcsBuild } from './PcsBook.jsx';
+import { PcsIndex, PcsGuidelines, PcsDefinitions, PcsKey, PcsAggregation } from './PcsReference.jsx';
 import { CodeSetBook } from './CodeSetBook.jsx';
 import { IcdBuild } from './IcdBuild.jsx';
 import { SectionBoundary } from '../ui/SectionBoundary.jsx';
@@ -16,6 +17,17 @@ const loadBrowse = () => (browseReq = browseReq || get(CODE_BROWSE).catch((e) =>
 
 // route / onRoute: the page passes the URL (/code-search/:set/:tool) and a navigate callback; without
 // them (workspace popup) the chosen code set is kept in local state.
+// ICD-10-PCS book parts beside the tables (PcsReference.jsx), by tool mode (CODE_SEARCH_NAV)
+const PCS_REF_SCREENS = {
+  pcsguide: ({ text, go, jump, n }) => <PcsGuidelines key={n} text={text} start={jump.guide} go={go} />,
+  pcsindex: ({ text, go }) => <PcsIndex text={text} go={go} />,
+  pcsdefs: ({ text }) => <PcsDefinitions text={text} />,
+  pcsbody: ({ text, jump, n }) => <PcsKey key={'b' + n} text={text} kind="bodyPart" start={jump.key} />,
+  pcsdevice: ({ text, jump, n }) => <PcsKey key={'d' + n} text={text} kind="device" start={jump.key} />,
+  pcssubst: ({ text, jump, n }) => <PcsKey key={'s' + n} text={text} kind="substance" start={jump.key} />,
+  pcsagg: ({ text }) => <PcsAggregation text={text} />,
+};
+
 export function FindACode({ codeDB, dbStatus, onInsert, isHH, embedded, route, onRoute }) {
   const [q, setQ] = React.useState('');
   const [selected, setSelected] = React.useState(null);
@@ -440,10 +452,18 @@ export function FindACode({ codeDB, dbStatus, onInsert, isHH, embedded, route, o
     onInsert(row);
   };
   // book <-> builder jumps; `n` remounts the screen so the same place can be opened again
-  const [pcsJump, setPcsJump] = React.useState({ book: '', build: '', n: 0 });
-  const openPcs = (m, prefix) => {
-    setPcsJump((j) => ({ ...j, [m === 'pcsbook' ? 'book' : 'build']: prefix, n: j.n + 1 }));
+  // ICD-10-PCS screens open each other: index → table / builder / key, table → guideline
+  const [pcsJump, setPcsJump] = React.useState({ book: '', build: '', guide: '', key: '', n: 0 });
+  const PCS_JUMP = { pcsbook: 'book', pcsbuild: 'build', pcsguide: 'guide', pcsbody: 'key', pcsdevice: 'key', pcssubst: 'key' };
+  const openPcs = (m, value) => {
+    setPcsJump((j) => ({ ...j, [PCS_JUMP[m]]: value, n: j.n + 1 }));
     setMode(m);
+  };
+  const PCS_KEY_MODE = { bodyPart: 'pcsbody', device: 'pcsdevice', substance: 'pcssubst' };
+  const pcsGo = {
+    table: (code) => openPcs('pcsbook', code),
+    code: (code) => openPcs('pcsbuild', code),
+    key: (kind, term) => openPcs(PCS_KEY_MODE[kind], term),
   };
   const [icdJump, setIcdJump] = React.useState({ code: '', n: 0 });
   const openIcdBook = (code) => {
@@ -1267,7 +1287,13 @@ export function FindACode({ codeDB, dbStatus, onInsert, isHH, embedded, route, o
           !browseErr && <div style={{ color: 'var(--muted)', padding: 16 }}>{'Loading\u2026'}</div>
         ) : mode === 'pcsbook' ? (
           <SectionBoundary resetKey={mode + pcsJump.n} label="The ICD-10-PCS book">
-          <PcsBook key={pcsJump.n} text={browse.pcsText} start={pcsJump.book} onBuild={(p) => openPcs('pcsbuild', p)} />
+          <PcsBook
+            key={pcsJump.n}
+            text={browse.pcsText}
+            start={pcsJump.book}
+            onBuild={(p) => openPcs('pcsbuild', p)}
+            onGuide={(id) => openPcs('pcsguide', id)}
+          />
           </SectionBoundary>
         ) : (
           <SectionBoundary resetKey={mode + pcsJump.n} label="The ICD-10-PCS builder">
@@ -1278,6 +1304,12 @@ export function FindACode({ codeDB, dbStatus, onInsert, isHH, embedded, route, o
             onUse={onInsert ? (c, d) => useBookCode(c, d, 1) : null}
             onOpenTable={(p) => openPcs('pcsbook', p)}
           />
+          </SectionBoundary>
+        )
+      ) : mode in PCS_REF_SCREENS ? (
+        browse && (
+          <SectionBoundary resetKey={mode + pcsJump.n} label="ICD-10-PCS">
+            {PCS_REF_SCREENS[mode]({ text: browse.pcsText, go: pcsGo, jump: pcsJump, n: pcsJump.n })}
           </SectionBoundary>
         )
       ) : mode === 'neo' || mode === 'drug' ? (

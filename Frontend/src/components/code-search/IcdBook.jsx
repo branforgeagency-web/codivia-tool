@@ -24,7 +24,7 @@ const CODE_RE = /([A-Z][0-9][0-9A-Z](?:\.[0-9A-Z]{1,4})?)/g;
 const NOTE_ORDER = ['nt', 'inc', 'it', 'ex1', 'ex2', 'cf', 'uac', 'ca'];
 
 // Note text with every code in it as a link into the book.
-function NoteText({ s, onCode }) {
+export function NoteText({ s, onCode }) {
   const parts = String(s).split(CODE_RE);
   return parts.map((p, i) =>
     i % 2 ? (

@@ -1,5 +1,6 @@
 const { Code, IcdIndexTerm, IcdTableRow, IcdNote } = require('../models');
 const { pcsStep, pcsBook } = require('../utils/pcsTables');
+const { pcsReference } = require('../utils/pcsReference');
 const { PCS_BUILDER_TEXT, PCS_BOOK_TEXT } = require('../config/pcs');
 const icdBook = require('../utils/icdBook');
 const { CODE_SEARCH_NAV, ICD_BOOK_TEXT } = require('../config/icdBook');
@@ -320,6 +321,8 @@ const getBookChapter = (n) => orNotFound(icdBook.chapter(n), 'Chapter');
 const getBookSection = (id) => orNotFound(icdBook.section(id), 'Section');
 const findInBook = (code) => orNotFound(icdBook.find(code), 'Code');
 const icdBuilder = ({ at = '' } = {}) => orNotFound(icdBook.buildStep(at), 'Step');
+// ICD-10-PCS index / guidelines / definitions / keys / device aggregation (utils/pcsReference.js)
+const getPcsReference = ({ part, ...query }) => pcsReference(part, query);
 const getPcsBook = ({ prefix = '' } = {}) => {
   const r = pcsBook(prefix);
   if (!r) throw new ApiError(httpStatus.NOT_FOUND, 'No such ICD-10-PCS table');
@@ -333,6 +336,7 @@ module.exports = {
   findInBook,
   icdBuilder,
   getPcsBook,
+  getPcsReference,
   pcsBuilder,
   warmCodeCache,
   getMeta,
