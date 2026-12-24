@@ -51,7 +51,7 @@ function buildTree(rows, conf, text) {
         label: fill(text.block, { from: list[0][1], to: list[list.length - 1][1] }),
         codes: list,
       }));
-      n.blocks.forEach((b) => (byId[b.id] = { ...b, parent: n.id }));
+      n.blocks.forEach((b) => (byId[b.id] = { ...b, kids: [], parent: n.id })); // a block is a leaf
     }
     byId[n.id] = n;
     n.count = n.codes.length + n.kids.reduce((a, k) => a + k.count, 0);

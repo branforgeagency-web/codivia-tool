@@ -33,12 +33,15 @@ function useStep(url, prefix) {
 }
 
 // start: up to 3 characters = the place in the book; a 4th (from the index, e.g. 0FT4) marks that body part
-export function PcsBook({ text, start = '', onBuild, onGuide }) {
+export function PcsBook({ text, start = '', onBuild, onGuide, onPlace }) {
   const [prefix, setPrefix] = React.useState(start.slice(0, 3));
   const mark = start.length === 4 && prefix === start.slice(0, 3) ? start[3] : '';
   React.useEffect(() => {
     setPrefix(start.slice(0, 3));
   }, [start]);
+  React.useEffect(() => {
+    if (onPlace) onPlace(mark ? prefix + mark : prefix);
+  }, [prefix]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data, error } = useStep(CODE_PCS_BOOK, prefix);
   const top = React.useRef(null);
   React.useEffect(() => {
@@ -54,6 +57,11 @@ export function PcsBook({ text, start = '', onBuild, onGuide }) {
     <div className="ib" ref={top} style={stale ? { opacity: 0.6 } : null}>
       <div className="ib-head">
         <div>
+          {prefix && (
+            <button type="button" className="ib-btn pr-up" onClick={() => setPrefix(prefix.slice(0, -1))}>
+              {text.up}
+            </button>
+          )}
           <div className="ib-title">{fill(text.title, { version: data.version })}</div>
           <div className="ib-crumbs">
             <button type="button" className="ib-link" onClick={() => setPrefix('')}>
@@ -175,12 +183,15 @@ export function PcsBook({ text, start = '', onBuild, onGuide }) {
   );
 }
 
-export function PcsBuild({ text, start = '', onUse, onOpenTable }) {
+export function PcsBuild({ text, start = '', onUse, onOpenTable, onPlace }) {
   const [prefix, setPrefix] = React.useState(start);
   const [filter, setFilter] = React.useState('');
   React.useEffect(() => {
     setPrefix(start);
   }, [start]);
+  React.useEffect(() => {
+    if (onPlace) onPlace(prefix);
+  }, [prefix]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     setFilter('');
   }, [prefix]);
@@ -202,9 +213,14 @@ export function PcsBuild({ text, start = '', onUse, onOpenTable }) {
           <div className="ib-crumbs">{text.buildHint}</div>
         </div>
         {prefix && (
-          <button type="button" className="ib-btn" onClick={() => setPrefix('')}>
-            {text.restart}
-          </button>
+          <div className="ib-tools">
+            <button type="button" className="ib-btn" onClick={() => setPrefix(prefix.slice(0, -1))}>
+              {text.backChar}
+            </button>
+            <button type="button" className="ib-btn" onClick={() => setPrefix('')}>
+              {text.restart}
+            </button>
+          </div>
         )}
       </div>
       <div className="pb-chars">
