@@ -4,12 +4,15 @@ import { _monogram, renderResume } from './layouts.jsx';
 import { PageLoader } from '../../../components/ui/PageLoader.jsx';
 import { doPrint } from '../../../utils/print.js';
 import { get, patch, post } from '../../../services/apiHelper.js';
-import { RESUME, RESUMES, RESUME_TEMPLATE_CATALOG } from '../../../services/endpoints.js';
+import { uploadMedia } from '../../../services/media.service.js';
+import { RESUME, RESUMES, RESUME_PHOTO, RESUME_TEMPLATE_CATALOG } from '../../../services/endpoints.js';
 
 // ---- Resume Builder. Styles: .rb-* in styles/refinements.css ----
 // The template catalog and selected design are loaded from the database.
 // Saved in the database: on open the student's latest resume is loaded (GET /resumes?limit=1, then
-// GET /resumes/:id for the photo); edits auto-save (POST /resumes the first time, then PATCH /resumes/:id).
+// GET /resumes/:id); edits auto-save (POST /resumes the first time, then PATCH /resumes/:id).
+// Photo: uploaded on pick (POST /resumes/photo); R.photo holds the returned key and the picture itself
+// is private, so it is loaded with GET /resumes/:id/photo. Older resumes hold a data URL instead.
 
 // The fields the API stores (same shape as the layouts).
 const CONTENT_FIELDS = ['name', 'role', 'phone', 'email', 'location', 'linkedin', 'photo', 'customColor', 'summary', 'stats3', 'experience', 'certifications', 'education', 'projects', 'coreSkills', 'clinical', 'tools', 'strengths', 'languages'];
@@ -35,6 +38,34 @@ const emptyResume = () => ({
   strengths: [],
   languages: [],
 });
+const isDataUrl = (photo) => photo.startsWith('data:');
+const PHOTO_MAX_PX = 480;
+
+// Shrunk to a JPEG of at most PHOTO_MAX_PX, so a big phone photo uploads fast.
+async function shrinkPhoto(file) {
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode().catch(() => {
+      throw new Error('That file could not be read as an image. Use a JPG, PNG or WEBP photo.');
+    });
+    const k = Math.min(1, PHOTO_MAX_PX / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k));
+    c.height = Math.max(1, Math.round(img.height * k));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((done) => c.toBlob(done, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('That photo could not be prepared. Try another one.');
+    return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
 const SAVE_DELAY = 1000; // ms after the last edit
 const SAVE_LABEL = { loading: 'Loading…', saving: 'Saving…', saved: 'Saved', error: 'Not saved' };
 
@@ -100,6 +131,10 @@ export function ResumeView() {
   const [picker, setPicker] = useState(false);
   const [open, setOpen] = useState({ header: true });
   const [R, setR] = useState(emptyResume);
+  const [photoUrl, setPhotoUrl] = useState(''); // the picture behind the key in R.photo
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  useEffect(() => () => URL.revokeObjectURL(photoUrl), [photoUrl]);
 
   // ---- load / auto-save (database) ----
   const [resumeId, setResumeId] = useState(null);
@@ -135,6 +170,11 @@ export function ResumeView() {
           setResumeId(saved.id);
           setR({ ...emptyResume(), ...pickContent(saved) });
           setSaveState('saved');
+          if (saved.photo && !isDataUrl(saved.photo)) {
+            get(RESUME_PHOTO(saved.id), { responseType: 'blob' })
+              .then((blob) => !cancelled && setPhotoUrl((cur) => cur || URL.createObjectURL(blob)))
+              .catch(() => !cancelled && setPhotoError('Your saved photo could not be loaded. Refresh the page or upload it again.'));
+          }
         } else {
           setSaveState('idle'); // the blank resume is created on the first edit
         }
@@ -227,6 +267,9 @@ export function ResumeView() {
   const activeLayout = layouts.find((l) => l.key === active.layout) || layouts[0];
   const activePalette = withCustomColor(active.pal, R.customColor);
 
+  // What the layouts draw: the picture instead of its key.
+  const shown = { ...R, photo: isDataUrl(R.photo) ? R.photo : R.photo && photoUrl };
+
   // ---- state helpers (the resume object keeps the same shape the layouts read) ----
   const set = (k, v) => setR((prev) => ({ ...prev, [k]: v }));
   const setItem = (k, i, field, v) =>
@@ -247,33 +290,35 @@ export function ResumeView() {
   const setAll = (v) => setOpen(Object.fromEntries(SECTION_KEYS.map((k) => [k, v])));
   const sec = (key) => ({ open: Boolean(open[key]), onToggle: () => toggle(key) });
 
-  const onPhoto = (ev) => {
-    const f = ev.target.files && ev.target.files[0];
+  const onPhoto = async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
     ev.target.value = '';
-    if (!f) return;
-    // Shrink to at most 480 px (JPEG) so the photo stays small enough to save with the resume.
-    const rd = new FileReader();
-    rd.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(1, 480 / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * k);
-        c.height = Math.round(img.height * k);
-        const g = c.getContext('2d');
-        g.fillStyle = '#fff';
-        g.fillRect(0, 0, c.width, c.height);
-        g.drawImage(img, 0, 0, c.width, c.height);
-        set('photo', c.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = () => window.alert('That file could not be read as an image.');
-      img.src = rd.result;
-    };
-    rd.readAsDataURL(f);
+    if (!file || photoBusy) return;
+    setPhotoBusy(true);
+    setPhotoError('');
+    try {
+      const small = await shrinkPhoto(file);
+      const { key } = await uploadMedia(small, { folder: 'resumePhotos' });
+      setPhotoUrl(URL.createObjectURL(small));
+      set('photo', key); // auto-save stores the key
+    } catch (e) {
+      setPhotoError(e.message || 'The photo could not be uploaded.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const removePhoto = () => {
+    set('photo', '');
+    setPhotoUrl('');
+    setPhotoError('');
   };
 
   const reset = () => {
-    if (window.confirm('Clear every resume field? Your edits will be lost.')) setR(emptyResume());
+    if (window.confirm('Clear every resume field? Your edits will be lost.')) {
+      removePhoto();
+      setR(emptyResume());
+    }
   };
 
   const list = (k) => R[k] || [];
@@ -312,7 +357,7 @@ export function ResumeView() {
               Retry load
             </button>
           )}
-          <button type="button" className="rb-btn ghost" onClick={reset}>
+          <button type="button" className="rb-btn ghost" onClick={reset} disabled={photoBusy}>
             <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> Reset
           </button>
           <button type="button" className="rb-btn primary" onClick={doPrint}>
@@ -324,7 +369,7 @@ export function ResumeView() {
       {/* ---- template bar + picker ---- */}
       <div className="rb-tpl">
         <div className="rb-tpl-bar">
-          <Thumb layout={active.layout} pal={activePalette} R={R} width={54} />
+          <Thumb layout={active.layout} pal={activePalette} R={shown} width={54} />
           <div className="rb-tpl-info">
             <span className="k">Template</span>
             <strong>{activeLayout.name}</strong>
@@ -380,7 +425,7 @@ export function ResumeView() {
                   onClick={() => setTpl(findTemplate(templates, l.key, active.pal.key).id)}
                   aria-pressed={on}
                 >
-                  <Thumb layout={l.key} pal={activePalette} R={R} width={168} />
+                  <Thumb layout={l.key} pal={activePalette} R={shown} width={168} />
                   <span className="rb-layout-name">
                     <i className={'bi ' + (LAYOUT_ICONS[l.key] || 'bi-file-earmark')} aria-hidden="true" />
                     {l.name}
@@ -408,24 +453,30 @@ export function ResumeView() {
 
           <Section icon="bi-person-vcard" title="Header & contact" meta={contactFilled + '/6 filled'} {...sec('header')}>
             <div className="rb-photo">
-              {R.photo ? (
-                <img src={R.photo} alt="" />
+              {shown.photo ? (
+                <img src={shown.photo} alt="" />
               ) : (
                 <span className="rb-avatar" style={{ background: activePalette.accent }}>
                   {_monogram(R.name)}
                 </span>
               )}
               <div>
-                <label className="rb-btn soft sm">
-                  <i className="bi bi-camera" aria-hidden="true" /> {R.photo ? 'Change photo' : 'Upload photo'}
-                  <input type="file" accept="image/*" onChange={onPhoto} hidden />
+                <label className={'rb-btn soft sm' + (photoBusy ? ' busy' : '')} aria-busy={photoBusy}>
+                  <i className={photoBusy ? 'bi bi-arrow-repeat cf-spin' : 'bi bi-camera'} aria-hidden="true" />{' '}
+                  {photoBusy ? 'Uploading…' : R.photo ? 'Change photo' : 'Upload photo'}
+                  <input type="file" accept="image/*" onChange={onPhoto} disabled={photoBusy} hidden />
                 </label>
                 {R.photo ? (
-                  <button type="button" className="rb-link danger" onClick={() => set('photo', '')}>
+                  <button type="button" className="rb-link danger" onClick={removePhoto} disabled={photoBusy}>
                     Remove
                   </button>
                 ) : (
                   <small className="rb-hint">Optional. Shown on photo layouts.</small>
+                )}
+                {photoError && (
+                  <small className="rb-hint error" role="alert">
+                    {photoError}
+                  </small>
                 )}
               </div>
             </div>
@@ -580,7 +631,7 @@ export function ResumeView() {
             </span>
           </div>
           <div className="rb-canvas">
-            <div className="print-area rb-paper">{renderResume(active.layout, R, activePalette)}</div>
+            <div className="print-area rb-paper">{renderResume(active.layout, shown, activePalette)}</div>
           </div>
           <p className="rb-tip">
             <i className="bi bi-info-circle" aria-hidden="true" /> In the print dialog choose <b>Save as PDF</b>, turn on{' '}

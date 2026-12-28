@@ -1,20 +1,21 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { DeptChartCard } from '../../components/charts/DeptChartCard.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
 import { StatCard } from '../../components/ui/StatCard.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { NavIcon } from '../../components/ui/NavIcon.jsx';
 import { useStudent } from '../../context/StudentContext.jsx';
+import './choose-charts.css';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
-import { deptQueuePath } from '../../routes/paths.js';
+import { PATHS, deptQueuePath } from '../../routes/paths.js';
 import { MY_CHARTS } from '../../services/endpoints.js';
 
 // Data: GET /my-charts — department cards 10 per page, status tabs + search on the server,
 // statistics for the stat tiles. Each card is the DeptChartCard shape: { key, name, group, elements,
 // assigned, worked, avg, remaining, percent, range, status }.
-export function DeptSelect({ reloadKey, onSelect }) {
+function DeptSelect({ reloadKey, onSelect }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const search = useDebounced(query.trim());
@@ -35,19 +36,25 @@ export function DeptSelect({ reloadKey, onSelect }) {
   if (!list.data) return <PageLoader label="Loading your charts" />;
 
   const { assigned, worked, departments } = list.data.statistics;
+  const { left = 0, total = 0 } = list.data.balance || {};
   return (
-    <div className="my-charts">
-      <div className="page-head">
-        <div className="charts-eyebrow">Your practice workspace</div>
-        <h1>My Charts</h1>
-        <p>Choose a department, pick up a chart, and build your coding confidence.</p>
-      </div>
+    <>
       <div className="stat-row">
-        <StatCard k="Allocated charts" v={assigned} s="ready in your workspace" />
+        <StatCard k="My charts" v={assigned} s="ready in your workspace" />
         <StatCard k="Worked" v={worked} s="across your departments" teal />
         <StatCard k="Remaining" v={Math.max(0, assigned - worked)} s="charts still to explore" />
-        <StatCard k="Departments" v={departments} s="allocated to you" />
+        <StatCard k="Departments" v={departments} s="with your charts" />
       </div>
+      {left > 0 && (
+        <div className="cc-banner" role="status">
+          <span>
+            You have <b>{left}</b> of {total} bought charts left to choose, from any department and difficulty.
+          </span>
+          <Link className="btn btn-teal" to={PATHS.chooseCharts}>
+            Choose charts
+          </Link>
+        </div>
+      )}
       {departments > 0 ? (
         <>
           <div className="charts-section-head">
@@ -99,16 +106,33 @@ export function DeptSelect({ reloadKey, onSelect }) {
         <div className="charts-empty">
           <NavIcon name="charts" />
           <h2>Your charts will appear here</h2>
-          <p>Your trainer will allocate departments to your account. Once assigned, you can start coding and track your progress here.</p>
+          <p>
+            {left > 0
+              ? 'Choose the charts you want to practise and they will show here.'
+              : 'Buy a chart pack and choose your charts, or ask your trainer to give you access to a department.'}
+          </p>
+          <Link className="btn btn-teal" to={left > 0 ? PATHS.chooseCharts : PATHS.buyCharts} style={{ textDecoration: 'none' }}>
+            {left > 0 ? 'Choose charts' : 'Buy charts'}
+          </Link>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
+// Route /charts.
 export default function MyChartsPage() {
   const navigate = useNavigate();
   const { results } = useStudent();
-  // Reload after a chart is submitted, so worked / remaining stay current.
-  return <DeptSelect reloadKey={Object.keys(results).length} onSelect={(key) => navigate(deptQueuePath(key))} />;
+  return (
+    <div className="my-charts">
+      <div className="page-head">
+        <div className="charts-eyebrow">Your practice workspace</div>
+        <h1>My Charts</h1>
+        <p>Choose a department, pick up a chart, and build your coding confidence.</p>
+      </div>
+      {/* Reload after a chart is submitted, so worked / remaining stay current. */}
+      <DeptSelect reloadKey={Object.keys(results).length} onSelect={(key) => navigate(deptQueuePath(key))} />
+    </div>
+  );
 }

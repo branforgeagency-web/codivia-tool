@@ -1,8 +1,8 @@
-const { ALL_LEVELS, ALLOCATION_LEVELS, ALLOCATION_LEVEL_KEYS } = require('./allocations');
+const { ALLOCATION_LEVELS } = require('./allocations');
 
-// Chart packages ("50 Charts Pack" …): sold on the public home page (separate project, same DB / API).
-// Admin creates them on /admin/packages; the home page reads active ones from GET /packages.
-// Catalog only for now: buying a package does not unlock charts in this app yet.
+// Chart packages ("50 Charts Pack" …): sold on the public home page (separate project, same DB) and on
+// the student's Buy Charts page. A pack is only a number of charts: the buyer picks them in this app,
+// from any department and any difficulty (config/chartPicks.js). Admin creates packs on /admin/packages.
 
 const PACKAGE_STATUS = Object.freeze({ ACTIVE: 'active', DISABLED: 'disabled' });
 const PACKAGE_STATUSES = Object.freeze(Object.values(PACKAGE_STATUS));
@@ -50,15 +50,12 @@ const PACKAGE_DEFAULTS = Object.freeze({
   ctaLabel: 'Buy pack & unlock software',
   footnote: 'Instant Access Credentials Provided',
   accessDays: 30,
-  level: ALL_LEVELS,
 });
 
-// Badge suggestions in the form (free text is allowed too).
-// Difficulty of the charts in a pack = the allocation levels, so a purchase maps straight to an allocation.
-const PACKAGE_LEVELS = ALLOCATION_LEVELS;
-const PACKAGE_LEVEL_KEYS = ALLOCATION_LEVEL_KEYS;
-const levelLabel = (key) => (PACKAGE_LEVELS.find((l) => l.key === key) || PACKAGE_LEVELS[0]).label;
+// Level name of packs sold for one difficulty (before 2026-12-28); purchases still show it.
+const levelLabel = (key) => (ALLOCATION_LEVELS.find((l) => l.key === key) || ALLOCATION_LEVELS[0]).label;
 
+// Badge suggestions in the form (free text is allowed too).
 const PACKAGE_BADGES = Object.freeze(['Starter', 'Foundation', 'Most popular', 'Advanced', 'Pro volume', 'Mastery pack']);
 
 module.exports = {
@@ -72,7 +69,5 @@ module.exports = {
   PACKAGE_CURRENCY,
   PACKAGE_DEFAULTS,
   PACKAGE_BADGES,
-  PACKAGE_LEVELS,
-  PACKAGE_LEVEL_KEYS,
   levelLabel,
 };

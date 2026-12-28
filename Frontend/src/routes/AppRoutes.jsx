@@ -15,6 +15,8 @@ import { PATHS, deptQueuePath } from './paths.js';
 // student pages
 const Dashboard = lazy(() => import('../pages/student/Dashboard.jsx'));
 const MyCharts = lazy(() => import('../pages/student/MyCharts.jsx'));
+const MyPurchases = lazy(() => import('../pages/student/MyPurchases.jsx'));
+const ChooseCharts = lazy(() => import('../pages/student/ChooseCharts.jsx'));
 const DeptQueue = lazy(() => import('../pages/student/DeptQueue.jsx'));
 const StudentAuditReport = lazy(() => import('../pages/student/AuditReportPage.jsx'));
 const Coder = lazy(() => import('../pages/student/workspace/WorkspacePage.jsx'));
@@ -24,7 +26,6 @@ const CodingGuidelines = lazy(() => import('../pages/student/CodingGuidelines.js
 const DrugReference = lazy(() => import('../pages/student/DrugReference.jsx'));
 const Certificate = lazy(() => import('../pages/student/CertificatePage.jsx'));
 const MyCertificates = lazy(() => import('../pages/student/MyCertificates.jsx'));
-const MyPurchases = lazy(() => import('../pages/student/MyPurchases.jsx'));
 const ResumeBuilder = lazy(() => import('../pages/student/resume/ResumeBuilder.jsx'));
 // admin pages
 const AdminOverview = lazy(() => import('../pages/admin/Overview.jsx'));
@@ -36,6 +37,7 @@ const AdminQueries = lazy(() => import('../pages/admin/Queries.jsx'));
 const AdminActivity = lazy(() => import('../pages/admin/Activity.jsx'));
 const AdminAudit = lazy(() => import('../pages/admin/AuditLog.jsx'));
 const AdminPackages = lazy(() => import('../pages/admin/packages/Packages.jsx'));
+const AdminCoupons = lazy(() => import('../pages/admin/coupons/Coupons.jsx'));
 const AdminGuidelineLibrary = lazy(() => import('../pages/admin/guidelines/GuidelineLibrary.jsx'));
 const AdminPurchases = lazy(() => import('../pages/admin/Purchases.jsx'));
 
@@ -75,6 +77,8 @@ function StudentRoutes() {
         <Route element={<StudentLayout />}>
           <Route path={PATHS.dashboard} element={<Dashboard />} />
           <Route path={PATHS.charts} element={<MyCharts />} />
+          <Route path={PATHS.chooseCharts} element={<ChooseCharts />} />
+          <Route path={PATHS.buyCharts} element={<ChooseCharts tab="buy" />} />
           <Route path={PATHS.charts + '/:dept'} element={<DeptQueue />} />
           <Route path={PATHS.charts + '/:dept/:chartId/report'} element={<StudentAuditReport />} />
           <Route path={PATHS.progress} element={<Progress />} />
@@ -85,6 +89,7 @@ function StudentRoutes() {
           <Route path={PATHS.certificate} element={<Certificate />} />
           <Route path={PATHS.myCertificates} element={<MyCertificates />} />
           <Route path={PATHS.myPurchases} element={<MyPurchases />} />
+          <Route path={PATHS.myPurchasesBuy} element={<MyPurchases tab="buy" />} />
           <Route path={PATHS.resume} element={<ResumeBuilder />} />
           {billing && <Route path={PATHS.billingClaims} element={<BillingClaims />} />}
         </Route>
@@ -111,6 +116,7 @@ function AdminRoutes() {
         <Route path="activity" element={<AdminActivity />} />
         <Route path="audit" element={<AdminAudit />} />
         <Route path="packages" element={<AdminPackages />} />
+        <Route path="coupons" element={<AdminCoupons />} />
         <Route path="purchases" element={<AdminPurchases />} />
         <Route path="guideline-library" element={<AdminGuidelineLibrary />} />
       </Route>

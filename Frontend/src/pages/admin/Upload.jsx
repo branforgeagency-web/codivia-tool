@@ -1,10 +1,13 @@
+import { mrnLabel } from '../../utils/mrn.js';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import React from 'react';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
+import { SearchBox } from '../../components/ui/SearchBox.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
+import { useDebounced } from '../../hooks/useDebounced.js';
 import { validateCode } from '../../utils/codes.js';
 import { scanPHI } from '../../utils/phi.js';
 import { del, get, patch, post } from '../../services/apiHelper.js';
@@ -14,6 +17,7 @@ import {
   ADMIN_UPLOAD,
   ADMIN_UPLOADS,
   ADMIN_UPLOADS_EXTRACT,
+  ADMIN_UPLOADS_NEXT_MRN,
   ADMIN_UPLOAD_DIFFICULTY,
   ADMIN_UPLOAD_FILE,
   ADMIN_UPLOAD_STATUS,
@@ -44,6 +48,8 @@ const csv = (s) =>
     .split(/[,\s]+/)
     .map((x) => x.trim().toUpperCase())
     .filter(Boolean);
+// The record's own MRN is not reported: the server replaces it with the chart's number on save.
+const findPHI = (text) => scanPHI(text.replace(/^MRN:[ \t]*\S*\d\S*/m, ''));
 const validFor = (code, type) => (NOT_A_CODE.includes(type) ? null : validateCode(code));
 // Saved answer key -> form rows. mods [] means "must carry no modifier" ('-' in the form).
 const rowsFromKey = (key) =>
@@ -91,10 +97,28 @@ export function AdminUpload() {
   const [fileKey, setFileKey] = useState(0);
   const issuesRef = useRef(null);
   // Uploaded charts, newest first, 10 per page (GET /admin/uploads).
-  const uploads = useApiList(ADMIN_UPLOADS, { params: { status: statusTab }, reloadKey: version });
+  const [query, setQuery] = useState('');
+  const search = useDebounced(query.trim());
+  const uploads = useApiList(ADMIN_UPLOADS, { params: { status: statusTab, search }, reloadKey: version });
   const drafts = uploads.results;
   const loadingDrafts = !uploads.data && !uploads.error;
   const refresh = uploads.reload;
+  // The MRN the next saved chart will get. Asked again after every save and when the admin comes back to
+  // the page: someone else may have saved a chart since. The server gives the real number on save.
+  const [nextMrn, setNextMrn] = useState('');
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      get(ADMIN_UPLOADS_NEXT_MRN)
+        .then((r) => live && setNextMrn(r.mrn))
+        .catch(() => live && setNextMrn(''));
+    load();
+    window.addEventListener('focus', load);
+    return () => {
+      live = false;
+      window.removeEventListener('focus', load);
+    };
+  }, [uploads.data]);
   // Department choices from the database (GET /departments, every active department).
   const [departments, setDepartments] = useState([]);
   useEffect(() => {
@@ -126,7 +150,7 @@ export function AdminUpload() {
     setDept(src.dept);
     setTitle(src.title || '');
     setText(src.record || '');
-    setPhi(scanPHI(src.record || ''));
+    setPhi(findPHI(src.record || ''));
     setKey(rowsFromKey(src.answerKey));
     setCs(fromCase(src));
     setLoadedEncounter({ encounterType: src.encounterType || '', billingType: src.billingType || '' });
@@ -143,8 +167,8 @@ export function AdminUpload() {
     req
       .then((src) => {
         if (cancelled) return;
-        if (chartParam) loadInto(src, { kind: 'chart', id: src.id, label: src.id, status: 'published', uploaded: src.uploaded });
-        else loadInto(src, { kind: 'upload', id: src.id, label: src.chart || 'Draft', status: src.status, chartId: src.chart });
+        if (chartParam) loadInto(src, { kind: 'chart', id: src.id, mrn: src.mrn, label: src.id, status: 'published', uploaded: src.uploaded });
+        else loadInto(src, { kind: 'upload', id: src.id, mrn: src.mrn, label: src.chart || 'Draft', status: src.status, chartId: src.chart });
       })
       .catch((e) => !cancelled && setErr('Could not load the chart to edit: ' + e.message))
       .finally(() => !cancelled && setBusy(''));
@@ -201,7 +225,7 @@ export function AdminUpload() {
       const t = (result && result.text) || '';
       if (!t) throw new Error('No text was returned by the extraction service.');
       setText(t);
-      setPhi(scanPHI(t));
+      setPhi(findPHI(t));
       // A new upload takes everything the file states (setup, patient, encounter, answer key …);
       // editing a saved chart only replaces its record text.
       const fl = (!editing && result.fields) || null;
@@ -390,7 +414,8 @@ export function AdminUpload() {
     const name = title.trim();
     try {
       const out = await post(ADMIN_UPLOADS, { dept, ...buildBody(), sourceName: file ? file.name : null, sourceFile: stored, status: asDraft ? 'draft' : 'published' });
-      done(asDraft ? `Saved \u201c${name}\u201d as a draft. Students can't see it until you publish it.` : `Published \u201c${name}\u201d${out && out.chart ? ' as ' + out.chart : ''}. It is now in the chart pool.`);
+      const mrn = out && out.mrn ? ` ${mrnLabel(out.mrn)}.` : '';
+      done(asDraft ? `Saved \u201c${name}\u201d as a draft.${mrn} Students can't see it until you publish it.` : `Published \u201c${name}\u201d${out && out.chart ? ' as ' + out.chart : ''}.${mrn} It is now in the chart pool.`);
       refresh();
       if (!asDraft) refreshAdmin(); // the department's chart pool grew
     } catch (ex) {
@@ -584,8 +609,8 @@ export function AdminUpload() {
               lineHeight: 1.5,
             }}
           >
-            <b>{'De-identify before uploading. '}</b>Remove patient name, MRN, account number, date
-            of birth, address, phone and provider names. Students can see published records.
+            <b>{'De-identify before uploading. '}</b>Remove patient name, account number, date
+            of birth, address, phone and provider names. The MRN is replaced automatically. Students can see published records.
           </div>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 14 }}>
             <div style={{ minWidth: 230 }}>
@@ -597,6 +622,10 @@ export function AdminUpload() {
                   </option>
                 ))}
               </select>
+            </div>
+            <div style={{ width: 170 }}>
+              <div style={lbl}>{editing ? 'MRN' : 'NEXT MRN (automatic)'}</div>
+              <input value={(editing ? editing.mrn : nextMrn) || ''} placeholder={editing ? 'None' : 'Given when saved'} readOnly aria-label="MRN" title={editing ? 'The MRN never changes' : 'Given when you save. Any MRN in the file is replaced with this number.'} style={{ ...inp, background: 'var(--bg)', fontWeight: 800 }} />
             </div>
             <div style={{ flex: 1, minWidth: 260 }}>
               <div style={lbl}>CHART TITLE</div>
@@ -642,7 +671,7 @@ export function AdminUpload() {
                 {...flag('record')}
                 onChange={(ev) => {
                   setText(ev.target.value);
-                  setPhi(scanPHI(ev.target.value));
+                  setPhi(findPHI(ev.target.value));
                 }}
                 style={{
                   ...inp,
@@ -713,6 +742,7 @@ export function AdminUpload() {
         <CaseFields
           value={cs}
           onChange={setCs}
+          mrn={editing ? editing.mrn : nextMrn}
           inpatient={inpatient}
           ip={ip}
           lists={lists}
@@ -930,19 +960,22 @@ export function AdminUpload() {
               ))}
             </div>
           </div>
-          <button
-            className="btn"
-            style={{ background: 'var(--color-white)', border: '1px solid var(--line)', color: 'var(--ink)' }}
-            onClick={refresh}
-          >
-            Refresh
-          </button>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <SearchBox value={query} onChange={setQuery} placeholder="Search MRN, title, chart ID…" label="Search uploaded charts" />
+            <button
+              className="btn"
+              style={{ background: 'var(--color-white)', border: '1px solid var(--line)', color: 'var(--ink)' }}
+              onClick={refresh}
+            >
+              Refresh
+            </button>
+          </div>
         </div>
         <div style={{ padding: '12px 16px' }}>
           {loadingDrafts ? (
             <PageLoader variant="inline" label="Loading uploads" />
           ) : drafts.length === 0 ? (
-            <div style={{ color: 'var(--muted)', fontSize: 13 }}>Nothing uploaded yet.</div>
+            <div style={{ color: 'var(--muted)', fontSize: 13 }}>{search ? 'No uploaded chart matches this search.' : 'Nothing uploaded yet.'}</div>
           ) : (
             drafts.map((d) => (
               <div
@@ -960,7 +993,8 @@ export function AdminUpload() {
                 <div>
                   <b style={{ fontSize: 13 }}>{d.title || d.id}</b>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                    {(d.deptName || d.dept) +
+                    {(d.mrn ? mrnLabel(d.mrn) + ' \u00b7 ' : '') +
+                      (d.deptName || d.dept) +
                       ' \u00b7 ' +
                       (d.encounterType || 'No encounter type') +
                       ' \u00b7 ' +

@@ -17,6 +17,7 @@ const UPLOAD_LIMITS = Object.freeze({
   patientName: 100,
   sourceName: 255,
   sourceKey: 400,
+  search: 100,
 });
 
 // Work-queue fields an uploaded chart can carry (documents, encounter, original charges, denial …).

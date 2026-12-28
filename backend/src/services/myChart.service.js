@@ -8,7 +8,8 @@ const { studentAuditState, studentAuditActions } = studentAuditService;
 const { toStudentResult } = require('../utils/studentResult');
 const { countLevels } = require('./allocation.service');
 const { buildAccess } = require('./studentAccess.service');
-const { syncGrants, grantsOf } = require('./purchaseGrant.service');
+const { syncGrants, grantsOf, deptsOf, balanceOf } = require('./purchaseGrant.service');
+const { markOpened } = require('./chartPick.service');
 const { ALL_LEVELS } = require('../config/allocations');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -63,7 +64,7 @@ const buildCards = async (student) => {
     Allocation.find({ student: student._id }).select('dept start end level').lean(),
     grantsOf(student._id),
   ]);
-  const keys = [...new Set([...allocations.map((a) => a.dept), ...grants.map((g) => g.dept)])];
+  const keys = [...new Set([...allocations.map((a) => a.dept), ...grants.flatMap(deptsOf)])];
   if (!keys.length) return [];
 
   const [departments, levels, scores] = await Promise.all([
@@ -75,7 +76,7 @@ const buildCards = async (student) => {
   const built = await Promise.all(
     departments.map(async (d) => ({
       d,
-      acc: await buildAccess({ dept: d._id, allocation: allocations.find((a) => a.dept === d._id), grants: grants.filter((g) => g.dept === d._id), levels, now }),
+      acc: await buildAccess({ dept: d._id, allocation: allocations.find((a) => a.dept === d._id), grants: grants.filter((g) => deptsOf(g).includes(d._id)), levels, now }),
     }))
   );
 
@@ -93,7 +94,7 @@ const buildCards = async (student) => {
         elements: d.elements,
         order: d.order,
         pool: acc.pool,
-        range: acc.range || { start: 1, end: 0 },
+        range: acc.range, // null when the student has bought charts here (they have no range)
         level: acc.level,
         assigned,
         worked,
@@ -129,7 +130,7 @@ const overallStats = async (student) => {
 //                 totalWorked, overallAvg, certificates: { threshold, earned, depts, anyCertified } }
 const getMyDepartments = async (student, { search, status = 'all', page = 1, limit = 10 } = {}) => {
   await syncGrants(student); // new home-site purchases become packs here
-  const [cards, overall] = await Promise.all([buildCards(student), overallStats(student)]);
+  const [cards, overall, grants] = await Promise.all([buildCards(student), overallStats(student), grantsOf(student._id)]);
   const certified = new Set(overall.certificates.depts);
   const all = cards.map((d) => ({ ...d, certified: certified.has(d.key) }));
   const term = (search || '').toLowerCase();
@@ -142,6 +143,7 @@ const getMyDepartments = async (student, { search, status = 'all', page = 1, lim
     limit,
     totalPages: Math.max(1, Math.ceil(matched.length / limit)),
     totalResults: matched.length,
+    balance: balanceOf(grants), // bought charts still to choose (Choose Charts page)
     filters: MY_CHART_FILTERS.map((f) => ({ ...f, count: f.key === 'all' ? all.length : all.filter((d) => d.status === f.key).length })),
     statistics: {
       assigned: sum('assigned'),
@@ -374,6 +376,7 @@ const getMyChart = async (student, deptKey, chartId) => {
     .select('-answerKey -keyMeta -cdiResponse -createdAt -updatedAt -__v')
     .lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
+  await markOpened(student._id, chartId); // from now on it can't be swapped for another chart
   const [work, result, queue, modeOf, auditFlow] = await Promise.all([
     ChartWork.findOne({ student: student._id, chart: chartId }).lean(),
     ChartResult.findOne({ student: student._id, chart: chartId }).select('-_id -student').lean(),

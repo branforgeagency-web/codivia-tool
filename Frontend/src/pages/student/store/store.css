@@ -1,0 +1,21 @@
+/* Packages on sale, on the Buy charts tab (.st-*). List styles: components/charts/chart-browser.css; package cards: .pk-* */
+.st-page section { margin-top: 24px; }
+.st-page section > h2 { margin: 0; font-size: 18px; }
+.st-packages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 26px 18px; margin-top: 26px; }
+.st-paid { background: #e7f6ec; border-color: #bfe3cb; }
+.st-working { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.st-working .bi { animation: st-spin 1s linear infinite; }
+@keyframes st-spin { to { transform: rotate(360deg); } }
+
+.st-loading { margin: 0; color: var(--muted); }
+.st-sum { margin: 0; }
+.st-sum > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.st-sum dt { color: var(--muted); }
+.st-sum dd { margin: 0; font-weight: 600; color: var(--ink); }
+.st-sum .off dd { color: #1e7a3c; }
+.st-sum .total { border-bottom: 0; font-size: 17px; }
+.st-coupon { margin-top: 14px; }
+.st-coupon label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.st-coupon > div { display: flex; gap: 8px; }
+.st-coupon input { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.st-coupon em { display: block; margin-top: 6px; color: #b3261e; font-size: 12px; font-style: normal; }

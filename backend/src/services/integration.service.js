@@ -188,7 +188,8 @@ const getAllocations = async (externalId) => {
   return {
     student: linkView(user),
     levels: data.levels,
-    departments: data.departments.map(({ key, name, icon, group, pool, pools, range }) => ({ key, name, icon, group, pool, pools, range })),
+    balance: data.balance, // charts the student bought: { total, picked, left }
+    departments: data.departments.map(({ key, name, icon, group, pool, pools, range, bought }) => ({ key, name, icon, group, pool, pools, range, bought })),
   };
 };
 

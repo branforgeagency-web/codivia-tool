@@ -9,7 +9,8 @@ import { ADMIN_STUDENT_ALLOCATIONS } from '../../../services/endpoints.js';
 // access. A level (Beginner / Moderate / Advanced) makes the range count only that difficulty's charts
 // (1–20 = the first 20 beginner charts); "All levels" counts every chart. Ranges that overlap another
 // student at the same level are flagged. Styles: .md-* and .ma-* in refinements.css
-// Data: GET /admin/students/:id/allocations -> { student, levels, departments: [{ key, name, pool, pools, range, others }] }.
+// Charts given here are free: they never use the student's bought balance (shown for information).
+// Data: GET /admin/students/:id/allocations -> { student, levels, balance, departments: [{ key, name, pool, pools, range, bought, others }] }.
 // Saved by onSave(student, { DEPT: {start,end,level} }) -> PUT /admin/students/:id/allocations. ----
 
 const ALL = 'all';
@@ -18,6 +19,7 @@ const EMPTY = { from: '', to: '', level: ALL };
 export function AllocateForm({ student, onSave, onClose }) {
   const [departments, setDepartments] = useState(null);
   const [levels, setLevels] = useState([]); // [{ key, label }] from the server
+  const [balance, setBalance] = useState(null); // bought charts: { total, picked, left }
   const [error, setError] = useState('');
   const [drafts, setDrafts] = useState({}); // { DEPT: { from, to, level } }
 
@@ -28,6 +30,7 @@ export function AllocateForm({ student, onSave, onClose }) {
         if (cancelled) return;
         setDepartments(r.departments);
         setLevels(r.levels || []);
+        setBalance(r.balance || null);
         setDrafts(
           Object.fromEntries(
             r.departments.map((d) => [
@@ -104,8 +107,13 @@ export function AllocateForm({ student, onSave, onClose }) {
       <p className="ma-note">
         Assign each student a CHART RANGE per department (e.g. 1–25). Pick a level to count only that difficulty's
         charts (Beginner 1–20 = the first 20 beginner charts). Leave blank for no access. Ranges that overlap another
-        student at the same level are flagged.
+        student at the same level are flagged. Charts you give here are free and do not use the student's bought balance.
       </p>
+      {balance && balance.total > 0 && (
+        <p className="ma-note" role="status">
+          <b>Bought charts:</b> {balance.total} bought, {balance.picked} chosen by the student, {balance.left} left.
+        </p>
+      )}
       {error ? (
         <div className="cvx-msg err" role="alert">
           {error}
@@ -123,7 +131,7 @@ export function AllocateForm({ student, onSave, onClose }) {
                 </span>
                 <div className="ma-name">
                   <b>{d.name}</b>
-                  <span>{'pool 1–' + poolOf(d) + (dr(d.key).level !== ALL ? ' ' + levelName(dr(d.key).level).toLowerCase() : '')}</span>
+                  <span>{'pool 1–' + poolOf(d) + (dr(d.key).level !== ALL ? ' ' + levelName(dr(d.key).level).toLowerCase() : '') + (d.bought ? ' · ' + d.bought + ' bought' : '')}</span>
                 </div>
                 <div className="ma-range">
                   {levels.length > 0 && (

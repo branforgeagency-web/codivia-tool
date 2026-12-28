@@ -1,10 +1,11 @@
 // ---- One chart package drawn like the home-page pricing card (badge, price, highlight box, ✓ features, button).
-// Used by the admin list (with `actions`) and as the live preview in PackageForm. Styles: .pk-* in packages.css ----
+// Used as the preview in the admin's Packages page, and on the student's Buy Charts page (with `onBuy`).
+// Styles: .pk-* in packages.css ----
 
 export const money = (n, currency) =>
   n == null || n === '' ? '' : currency.symbol + Number(n).toLocaleString(currency.locale, { maximumFractionDigits: 0 });
 
-export function PackageCard({ pkg, currency, actions, footer }) {
+export function PackageCard({ pkg, currency, actions, footer, onBuy, disabled = false }) {
   const features = (pkg.features || []).filter((f) => f && f.trim());
 
   return (
@@ -19,7 +20,7 @@ export function PackageCard({ pkg, currency, actions, footer }) {
 
       <div className="pk-highlight">
         <strong>
-          <em>{pkg.chartCount || 0}</em> {(pkg.department && pkg.department.name) || pkg.dept || 'Department'} charts
+          <em>{pkg.chartCount || 0}</em> charts · any department
         </strong>
         {pkg.highlightNote && <small>{pkg.highlightNote}</small>}
       </div>
@@ -36,10 +37,16 @@ export function PackageCard({ pkg, currency, actions, footer }) {
       )}
 
       <div className="pk-cta">
-        <button type="button" tabIndex={-1} aria-hidden="true">
-          {pkg.ctaLabel || 'Buy'}
-        </button>
-        {pkg.footnote && <small>{pkg.footnote}</small>}
+        {onBuy ? (
+          <button type="button" className="live" onClick={onBuy} disabled={disabled} aria-label={`Buy ${pkg.name}`}>
+            Buy
+          </button>
+        ) : (
+          <button type="button" tabIndex={-1} aria-hidden="true">
+            {pkg.ctaLabel || 'Buy'}
+          </button>
+        )}
+        {onBuy ? <small>{pkg.accessDays} days access</small> : pkg.footnote && <small>{pkg.footnote}</small>}
       </div>
 
       {footer}

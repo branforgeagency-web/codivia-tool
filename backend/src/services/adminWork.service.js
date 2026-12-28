@@ -5,6 +5,7 @@ const { WORK_STATUS, ADMIN_WORK_LIMITS: L } = require('../config/workQueue');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
+const { MRN_EXPR } = require('../utils/chartMrn');
 const { answeredAtOf } = require('./chartWork.service');
 
 // ---------- Admin: Chart Activity ----------
@@ -67,7 +68,7 @@ const toRow = (r, now) => {
     workId: String(r._id),
     status: r.status,
     student: { uid: String(s._id), id: s.studentId || String(s._id), name: s.name || s.email, email: s.email, disabled: s.status === 'disabled' },
-    chart: { id: r.chart, title: c.title || '', dept: c.dept || r.dept, deptName: c.deptName || c.dept || r.dept, workType: c.workType || 'code', position: c.position },
+    chart: { id: r.chart, mrn: c.mrn || '', title: c.title || '', dept: c.dept || r.dept, deptName: c.deptName || c.dept || r.dept, workType: c.workType || 'code', position: c.position },
     defer: r.defer && r.defer.reason ? { reason: r.defer.reason, comment: r.defer.comment || '', at: r.defer.at } : null,
     transfer:
       r.transfer && r.transfer.queue
@@ -104,7 +105,7 @@ const queryWork = async ({ status = 'attention', dept, queue, search, page = 1, 
         from: Chart.collection.name,
         localField: 'chart',
         foreignField: '_id',
-        pipeline: [{ $project: { title: 1, dept: 1, deptName: 1, workType: 1, position: 1 } }],
+        pipeline: [{ $project: { title: 1, dept: 1, deptName: 1, workType: 1, position: 1, mrn: MRN_EXPR } }],
         as: 'chartDoc',
       },
     },
@@ -121,6 +122,7 @@ const queryWork = async ({ status = 'attention', dept, queue, search, page = 1, 
           { 'studentDoc.studentId': rx },
           { chart: rx },
           { 'chartDoc.title': rx },
+          { 'chartDoc.mrn': rx },
           { 'defer.reason': rx },
           { 'transfer.queue': rx },
           { 'transfer.reason': rx },

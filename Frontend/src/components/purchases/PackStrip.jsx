@@ -1,8 +1,14 @@
 import { formatDate } from './PurchaseTable.jsx';
 import './purchases.css';
 
-// ---- Bought packs for one department (chart list header + My Charts card).
-// packs = API `packs`: { id, name, levelLabel, chartCount, available, state, label, tone, expiresAt, refundedAt, daysLeft }. ----
+// ---- Bought packs on Choose Charts. (My Charts shows them in PackDetails.)
+// packs = API `packs`: { id, name, mode, levelLabel, chartCount, available, inDept, state, label, tone, expiresAt, refundedAt, daysLeft }.
+// mode 'picks' = a balance the student spends on any chart; 'range' = an older pack for one department. ----
+
+const countText = (p) => {
+  if (p.mode === 'picks') return p.inDept === p.available ? `${p.available} of ${p.chartCount} charts chosen` : `${p.inDept} here · ${p.available} of ${p.chartCount} chosen`;
+  return p.available != null && p.available < p.chartCount ? `${p.available} of ${p.chartCount} charts ready` : `${p.chartCount} charts`;
+};
 
 const whenText = (p) => {
   if (p.state === 'refunded') return 'Refunded ' + formatDate(p.refundedAt);
@@ -11,10 +17,10 @@ const whenText = (p) => {
   return `${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'} left · until ${formatDate(p.expiresAt)}`;
 };
 
-export function PackStrip({ packs, compact = false }) {
+export function PackStrip({ packs }) {
   if (!packs || !packs.length) return null;
   return (
-    <ul className={'pu-packs' + (compact ? ' compact' : '')}>
+    <ul className="pu-packs">
       {packs.map((p) => (
         <li key={p.id} className={'pu-pack ' + p.state}>
           <i className="bi bi-bag-check" aria-hidden="true" />
@@ -23,7 +29,7 @@ export function PackStrip({ packs, compact = false }) {
             {p.levelLabel && <small> · {p.levelLabel}</small>}
           </span>
           <span className="pu-pack-meta">
-            {p.available != null && p.available < p.chartCount ? `${p.available} of ${p.chartCount} charts ready` : `${p.chartCount} charts`}
+            {countText(p)}
             {' · '}
             {whenText(p)}
           </span>

@@ -35,8 +35,8 @@ export function BulkAllocateForm({ onApply, onClose }) {
               preview.size +
               ' charts each in ' +
               poolInfo +
-              ' to every student who currently has NO allocation. ' +
-              'Ranges cycle through each pool so students get different starting points. Students who already have an allocation are left unchanged.'}
+              ' to every student who currently has NO allocation and no bought charts. ' +
+              'Ranges cycle through each pool so students get different starting points. Everyone else is left unchanged.'}
           </p>
         )}
       </div>

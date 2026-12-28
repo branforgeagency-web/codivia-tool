@@ -37,6 +37,12 @@ const MEDIA_FOLDERS = Object.freeze({
       '.svg': 'image/svg+xml',
     }),
   }),
+  // Resume Builder photo (POST /resumes/photo): private, only sent through GET /resumes/:id/photo.
+  resumePhotos: Object.freeze({
+    label: 'Resume photos',
+    maxBytes: 2 * 1024 * 1024,
+    types: Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }),
+  }),
   // Reference PDFs in the Coding Guidelines library (admin uploads, students view / download).
   guidelineFiles: Object.freeze({
     label: 'Coding guideline PDFs',

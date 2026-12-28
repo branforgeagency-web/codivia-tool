@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Modal } from '../../../components/ui/Modal.jsx';
-import { useDepartments } from '../../../context/SessionContext.jsx';
+
 import { patch, post } from '../../../services/apiHelper.js';
 import { ADMIN_PACKAGE, ADMIN_PACKAGES } from '../../../services/endpoints.js';
 import { PackageCard } from './PackageCard.jsx';
@@ -15,9 +15,7 @@ const OPTIONAL_NUMBERS = ['mrp']; // empty = null
 const formOf = (pkg, defaults) => ({
   name: pkg ? pkg.name : '',
   badge: pkg ? pkg.badge : '',
-  dept: pkg ? pkg.dept : '',
   chartCount: pkg ? String(pkg.chartCount) : '',
-  level: pkg ? pkg.level || defaults.level : defaults.level,
   price: pkg ? String(pkg.price) : '',
   mrp: pkg && pkg.mrp != null ? String(pkg.mrp) : '',
   description: pkg ? pkg.description : '',
@@ -43,9 +41,7 @@ const bodyOf = (f) => {
 
 export function PackageForm({ pkg, meta, onClose, onSaved }) {
   const editing = !!pkg;
-  const { limits: L, defaults, badges, currency, statuses, levels } = meta;
-  const departments = useDepartments();
-  const deptList = useMemo(() => Object.values(departments).sort((a, b) => a.name.localeCompare(b.name)), [departments]);
+  const { limits: L, defaults, badges, currency, statuses } = meta;
   const [f, setF] = useState(() => formOf(pkg, defaults));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -73,7 +69,7 @@ export function PackageForm({ pkg, meta, onClose, onSaved }) {
   const validate = (b) => {
     const e = {};
     if (!b.name) e.name = 'Enter the package name.';
-    if (!b.dept) e.dept = 'Choose a department.';
+
     if (!(b.chartCount >= 1)) e.chartCount = 'Enter how many charts (1 or more).';
     if (b.price == null || !(b.price >= 0)) e.price = 'Enter the selling price.';
     if (b.mrp != null && b.mrp <= b.price) e.mrp = 'Must be higher than the selling price.';
@@ -102,14 +98,13 @@ export function PackageForm({ pkg, meta, onClose, onSaved }) {
     }
   };
 
-  const dept = departments[f.dept];
-  const preview = { ...bodyOf(f), department: dept ? { id: dept.key, name: dept.name } : null };
+  const preview = bodyOf(f);
   const Err = ({ k }) => (errs[k] ? <em>{errs[k]}</em> : null);
 
   return (
     <Modal
       title={editing ? 'Edit package' : 'New package'}
-      subtitle={editing ? pkg.name : 'Shown on the home page once it is active'}
+      subtitle={editing ? pkg.name : 'Sold on the website and in My Purchases once it is active'}
       icon={
         <span className="md-avatar" aria-hidden="true">
           📦
@@ -148,37 +143,11 @@ export function PackageForm({ pkg, meta, onClose, onSaved }) {
             </label>
           </div>
 
-          <div className="pk-row">
-            <label className="as-field">
-              <span>Department</span>
-              <select value={f.dept} onChange={set('dept')} aria-invalid={!!errs.dept}>
-                <option value="">Choose a department…</option>
-                {deptList.map((d) => (
-                  <option key={d.key} value={d.key}>
-                    {d.name} ({d.key})
-                  </option>
-                ))}
-              </select>
-              <Err k="dept" />
-            </label>
-            <label className="as-field">
-              <span>Number of charts</span>
-              <input type="number" min={1} max={L.chartCount} value={f.chartCount} onChange={set('chartCount')} placeholder="50" aria-invalid={!!errs.chartCount} />
-              <Err k="chartCount" />
-            </label>
-          </div>
-
           <label className="as-field">
-            <span>Difficulty level</span>
-            <select value={f.level} onChange={set('level')} aria-invalid={!!errs.level}>
-              {levels.map((l) => (
-                <option key={l.key} value={l.key}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-            <small>Which charts a buyer gets: only this difficulty, or any level.</small>
-            <Err k="level" />
+            <span>Number of charts</span>
+            <input type="number" min={1} max={L.chartCount} value={f.chartCount} onChange={set('chartCount')} placeholder="50" aria-invalid={!!errs.chartCount} />
+            <small>The buyer chooses this many charts in Codivia, from any department and any difficulty.</small>
+            <Err k="chartCount" />
           </label>
 
           <div className="pk-row">
@@ -204,7 +173,7 @@ export function PackageForm({ pkg, meta, onClose, onSaved }) {
           <label className="as-field">
             <span>Highlight box note</span>
             <input value={f.highlightNote} maxLength={L.highlightNote} onChange={set('highlightNote')} />
-            <small>Under “{f.chartCount || 0} {dept ? dept.name : 'Department'} charts”.</small>
+            <small>Under “{f.chartCount || 0} charts · any department”.</small>
           </label>
 
           <div className="pk-row">
@@ -223,7 +192,7 @@ export function PackageForm({ pkg, meta, onClose, onSaved }) {
                   </option>
                 ))}
               </select>
-              <small>Disabled packages are hidden from the home page.</small>
+              <small>Disabled packages are not sold on the website or in My Purchases.</small>
             </label>
           </div>
 

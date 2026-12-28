@@ -1,5 +1,5 @@
 const Joi = require('joi');
-const { RESUME_LIMITS: L, RESUME_SORT_FIELDS } = require('../config/resumes');
+const { RESUME_LIMITS: L, RESUME_PHOTO_FOLDER, RESUME_SORT_FIELDS } = require('../config/resumes');
 const { objectId } = require('./custom.validation');
 
 const id = Joi.string().custom(objectId);
@@ -14,11 +14,12 @@ const content = {
   email: Joi.string().trim().lowercase().email().max(L.short).allow(''),
   location: str(L.short),
   linkedin: str(L.url),
+  // The key POST /resumes/photo returned (the service checks whose it is), or an older data URL.
   photo: Joi.string()
     .max(L.photo)
-    .pattern(/^data:image\/(png|jpe?g|webp|gif);base64,/)
+    .pattern(new RegExp(`^(data:image/(png|jpe?g|webp|gif);base64,|${RESUME_PHOTO_FOLDER}/[0-9a-f]{24}/\\d{4}/\\d{2}/[\\w-]+\\.\\w+$)`))
     .allow('')
-    .messages({ 'string.pattern.base': 'photo must be a PNG, JPEG, WebP or GIF image', 'string.max': 'photo is too large' }),
+    .messages({ 'string.pattern.base': 'Upload the photo first (POST /resumes/photo)', 'string.max': 'photo is too large' }),
   customColor: Joi.string()
     .trim()
     .pattern(/^#[0-9a-f]{6}$/i)

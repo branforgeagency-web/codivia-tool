@@ -1,7 +1,7 @@
 import { Tabs, useTabPanel } from '../../components/ui/Tabs.jsx';
 import { brand } from '../../config/brand.js';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { get } from '../../services/apiHelper.js';
 import { PUBLIC_DEPARTMENTS } from '../../services/endpoints.js';
 import { useSession } from '../../context/SessionContext.jsx';
@@ -100,6 +100,7 @@ export function CvxIcon({ d }) {
 
 export function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { startSession } = useSession();
   const accountTabs = useTabPanel();
   const start = useMemo(cvxParams, []);
@@ -147,7 +148,7 @@ export function Login() {
       if (m === 'register') p.set('signup', '1');
       else p.delete('signup');
       const q = p.toString();
-      navigate(window.location.pathname + (q ? '?' + q : ''), { replace: true });
+      navigate(window.location.pathname + (q ? '?' + q : ''), { replace: true, state: location.state });
     } catch (x) {}
   };
 

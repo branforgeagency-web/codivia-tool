@@ -128,7 +128,7 @@ test('the queue lists only charts sent to audit (and older results), with an App
     },
     ChartAudit: { find: () => q([{ student: STUDENT, chart: 'EM-0003', status: 'completed', resultAt: 3, appeal: { status: 'open' } }]) },
     Department: { find: () => q([{ _id: 'EM', name: 'E/M' }]) },
-    Chart: { find: () => q([]) },
+    Chart: { find: () => q([]), aggregate: async () => [] },
     ChartAttempt: { find: () => q([]) },
   });
   const all = await service.getQueue(auditor, { status: 'all' });
@@ -148,7 +148,7 @@ test('a redone audited attempt stays in its tab (and Redone / All), tagged', asy
       find: () => q([{ student: STUDENT, chart: 'EM-0001', dept: 'EM', attempt: 1, endedAt: new Date(), result: { at: 1, accuracy: 60 }, audit: { status: 'completed', verdict: 'agree', finalAccuracy: 60 } }]),
     },
     Department: { find: () => q([{ _id: 'EM', name: 'E/M' }]) },
-    Chart: { find: () => q([]) },
+    Chart: { find: () => q([]), aggregate: async () => [] },
   });
   const redone = await service.getQueue(auditor, { status: 'redone' });
   assert.deepEqual(redone.results.map((r) => [r.attempt, Boolean(r.redone)]).sort(), [[1, true], [2, false]], 'old attempt (read only) and the new one');

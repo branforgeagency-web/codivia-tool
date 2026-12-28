@@ -1,5 +1,6 @@
 module.exports.healthService = require('./health.service');
 module.exports.counterService = require('./counter.service');
+module.exports.chartMrnService = require('./chartMrn.service');
 module.exports.tokenService = require('./token.service');
 module.exports.userService = require('./user.service');
 module.exports.authService = require('./auth.service');
@@ -33,6 +34,10 @@ module.exports.packageService = require('./package.service');
 module.exports.purchaseService = require('./purchase.service');
 module.exports.purchaseGrantService = require('./purchaseGrant.service');
 module.exports.studentAccessService = require('./studentAccess.service');
+module.exports.chartPickService = require('./chartPick.service');
+module.exports.couponService = require('./coupon.service');
+module.exports.homePaymentService = require('./homePayment.service');
+module.exports.storeService = require('./store.service');
 module.exports.aiReviewService = require('./aiReview.service');
 module.exports.integrationService = require('./integration.service');
 module.exports.billingService = require('./billing.service');

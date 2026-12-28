@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { Payment, PurchaseGrant, User } = require('../models');
 const { expiryOf, EXPIRY_EXPR, daysLeft } = require('../utils/purchaseExpiry');
-const { syncGrants } = require('./purchaseGrant.service');
+const { chartsOf, isPicks, syncGrants, syncNewPurchases } = require('./purchaseGrant.service');
 const { PACKAGE_CURRENCY, levelLabel } = require('../config/packages');
 const {
   PAYMENT_STATUS,
@@ -45,6 +45,7 @@ const view = (p, now, withUser, grant) => {
     id: String(p._id),
     package: { id: p.package ? String(p.package) : null, name: snap.name || '—', dept: snap.dept || '', chartCount: snap.chartCount ?? null, level: snap.level || null, levelLabel: snap.level ? levelLabel(snap.level) : '', accessDays: snap.accessDays ?? null },
     amount: p.amount ?? 0,
+    coupon: p.coupon && p.coupon.code ? { code: p.coupon.code, discount: p.coupon.discount || 0 } : null,
     currency: p.currency || PACKAGE_CURRENCY.code,
     method: p.method ? PAYMENT_METHODS[p.method] || p.method : '',
     orderId: p.orderId || '',
@@ -54,7 +55,7 @@ const view = (p, now, withUser, grant) => {
     refundedAt: p.refundedAt || null,
     state,
     daysLeft: state === PURCHASE_STATE.ACTIVE ? daysLeft(expiryOf(p), now) : null,
-    charts: grant ? { start: grant.start, end: grant.end, level: grant.level, dept: grant.dept } : null, // null = not unlocked yet (student hasn't signed in since)
+    charts: grant ? chartsView(grant) : null, // null = not unlocked yet (student hasn't signed in since)
   };
   if (withUser) {
     const u = p.user && typeof p.user === 'object' && p.user.email !== undefined ? p.user : null;
@@ -94,14 +95,23 @@ const getMeta = async () => ({
   packages: await purchasedPackages(),
 });
 
+// What a pack unlocked: a balance with the charts chosen per department, or an older pack's fixed set.
+const chartsView = (g) => {
+  if (!isPicks(g)) return { start: g.start, end: g.end, level: g.level, dept: g.dept };
+  const depts = {};
+  chartsOf(g).forEach((c) => (depts[c.dept] = (depts[c.dept] || 0) + 1));
+  return { picked: chartsOf(g).length, total: g.chartCount, depts: Object.entries(depts).map(([dept, count]) => ({ dept, count })) };
+};
+
 // PurchaseGrant per payment id, for the "Charts" column.
 const grantsFor = async (docs) => {
-  const grants = docs.length ? await PurchaseGrant.find({ payment: { $in: docs.map((d) => d._id) } }).select('payment dept level start end').lean() : [];
+  const grants = docs.length ? await PurchaseGrant.find({ payment: { $in: docs.map((d) => d._id) } }).select('payment mode chartCount charts.chart charts.dept dept level start end').lean() : [];
   return new Map(grants.map((g) => [String(g.payment), g]));
 };
 
 // Admin list: search by user name / email, filter by package and state; tab counts follow search + package.
 const queryPurchases = async ({ search, packageId, state = 'all', page = 1, limit = PURCHASE_LIMITS.defaultLimit }) => {
+  await syncNewPurchases();
   const now = new Date();
   const base = {};
   if (packageId) base.package = asId(packageId);

@@ -32,6 +32,7 @@ const { DEMOGRAPHICS } = require('../config/demographics');
 const { withMediaUrls } = require('../utils/chartMedia');
 const { buildAuditItems, unreviewedItems } = require('../utils/auditItems');
 const { toClientWork } = require('./chartWork.service');
+const { idsByMrn, mrnsOf } = require('./chartMrn.service');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 
@@ -237,7 +238,10 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
   if (dept) scoped = scoped.filter((r) => r.dept === dept);
   if (priority) scoped = scoped.filter((r) => r.priority);
   const term = (search || '').toLowerCase();
-  if (term) scoped = scoped.filter((r) => `${r.chart} ${(students.get(r.student) || {}).name || ''} ${(students.get(r.student) || {}).id || ''}`.toLowerCase().includes(term));
+  if (term) {
+    const byMrn = await idsByMrn(term, { _id: { $in: [...new Set(scoped.map((r) => r.chart))] } });
+    scoped = scoped.filter((r) => byMrn.has(r.chart) || `${r.chart} ${(students.get(r.student) || {}).name || ''} ${(students.get(r.student) || {}).id || ''}`.toLowerCase().includes(term));
+  }
 
   const inTab = scoped.filter(inQueueTab(status));
   const sorted = [...inTab].sort((x, y) =>
@@ -248,7 +252,8 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
       : Number(y.priority) - Number(x.priority) || x.at - y.at
   );
   const pageRows = sorted.slice((page - 1) * limit, page * limit);
-  const charts = await Chart.find({ _id: { $in: pageRows.map((r) => r.chart) } }).select('title workType difficulty patient.name').lean();
+  const pageIds = pageRows.map((r) => r.chart);
+  const [charts, mrns] = await Promise.all([Chart.find({ _id: { $in: pageIds } }).select('title workType difficulty patient.name').lean(), mrnsOf(pageIds)]);
   const chartOf = new Map(charts.map((c) => [c._id, c]));
 
   return {
@@ -259,6 +264,7 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
         student: students.get(r.student) || { uid: r.student, name: 'Student' },
         deptName: (depts.get(r.dept) || {}).name || r.dept,
         title: c.title || '',
+        mrn: mrns.get(r.chart) || '',
         workType: c.workType || WORK_TYPES.CODE,
         difficulty: c.difficulty || '',
         patient: (c.patient && c.patient.name) || '',

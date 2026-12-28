@@ -1,16 +1,21 @@
-const { chartUploadService, auditService: audit } = require('../services');
+const { chartMrnService, chartUploadService, auditService: audit } = require('../services');
 const httpStatus = require('../utils/httpStatus');
 const ApiError = require('../utils/ApiError');
 const { keyDiff } = require('../utils/auditDiff');
 const { recordEncounterChange } = require('./adminChart.controller');
+const { mrnLabel } = require('../utils/chartMrn');
 
-// "EM-0042 — Chest pain (Emergency Medicine)"; a draft has no chart ID yet.
-const uploadTarget = (u) => ({ type: 'upload', id: u.id, label: `${[u.chart, u.title].filter(Boolean).join(' — ')} (${u.deptName})` });
+// "EM-0042 — Chest pain (Emergency Medicine) · MRN0000012"; a draft has no chart ID yet.
+const uploadTarget = (u) => ({ type: 'upload', id: u.id, label: `${[u.chart, u.title].filter(Boolean).join(' — ')} (${u.deptName})${u.mrn ? ` · ${mrnLabel(u.mrn)}` : ''}` });
 
 const extractText = async (req, res) => {
   if (!req.file) throw new ApiError(httpStatus.BAD_REQUEST, 'Choose a PDF, DOC/DOCX or TXT file.');
   const result = await chartUploadService.importChartFile(req.file);
   res.status(httpStatus.OK).json(result);
+};
+
+const getNextMrn = async (req, res) => {
+  res.status(httpStatus.OK).json(await chartMrnService.getNext());
 };
 
 const getUploads = async (req, res) => {
@@ -96,4 +101,4 @@ const deleteUpload = async (req, res) => {
   res.status(httpStatus.NO_CONTENT).send();
 };
 
-module.exports = { extractText, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload };
+module.exports = { extractText, getNextMrn, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload };

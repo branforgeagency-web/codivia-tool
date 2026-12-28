@@ -1,3 +1,4 @@
+import { mrnLabel } from '../../utils/mrn.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
@@ -7,6 +8,7 @@ import { DeptIcon } from '../../components/ui/DeptIcon.jsx';
 import { ElementTiles } from '../../components/ui/ElementTiles.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
+import { SearchBox } from '../../components/ui/SearchBox.jsx';
 import { StatTile, StatTiles } from '../../components/ui/StatTile.jsx';
 import { useAdmin } from '../../context/AdminContext.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
@@ -33,7 +35,6 @@ const ICON = {
   files: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4',
   pen: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
   upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
-  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
   inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z',
   back: 'M19 12H5M12 19l-7-7 7-7',
 };
@@ -43,16 +44,6 @@ const Svg = ({ d, size = 18 }) => (
     <path d={d} />
   </svg>
 );
-
-function SearchBox({ value, onChange, placeholder, label }) {
-  return (
-    <label className="ad-search">
-      <Svg d={ICON.search} size={16} />
-      <span className="sr-only">{label}</span>
-      <input type="search" value={value} onChange={(ev) => onChange(ev.target.value)} placeholder={placeholder} />
-    </label>
-  );
-}
 
 function Empty({ title, text }) {
   return (
@@ -168,6 +159,7 @@ const CHART_COLUMNS = (onView, onEdit, onDelete) => [
         <b title={c.title}>{c.title}</b>
         <span>
           {c.id}
+          {c.mrn ? ' · ' + mrnLabel(c.mrn) : ''}
           {c.handwritten ? <em className="bc-tag hw">Handwritten</em> : null}
           {c.uploaded ? <em className="bc-tag up">Uploaded</em> : null}
         </span>
@@ -328,7 +320,7 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
             </button>
           ))}
         </div>
-        <SearchBox value={query} onChange={setQuery} placeholder="Search title, ID, code, patient…" label="Search charts" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Search MRN, title, ID, code, patient…" label="Search charts" />
       </div>
 
       {error && <div className="cvx-msg err" role="alert">{error}</div>}

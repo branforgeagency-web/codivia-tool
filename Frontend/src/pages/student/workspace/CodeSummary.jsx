@@ -1,5 +1,6 @@
 /* Code Summary / abstract (inpatient step 5): everything on the claim in one place before Submit, as
    the code summary screen of a hospital encoder. Print opens it alone in a new window. */
+import { mrnLabel } from '../../../utils/mrn.js';
 import { useRef, useState } from 'react';
 import { norm } from './model.js';
 
@@ -65,7 +66,7 @@ export function CodeSummary({ chart, draft, set, grp, grouper, edits = [], descr
       {open && (
         <div ref={box}>
           <h2 style={{ fontSize: 15, margin: '0 0 6px' }}>
-            {p.name} · MRN {e.mrn || '—'}
+            {p.name} · {mrnLabel(e.mrn) || 'MRN —'}
             {e.acct ? ' · Acct ' + e.acct : ''}
           </h2>
           <div className="kv">

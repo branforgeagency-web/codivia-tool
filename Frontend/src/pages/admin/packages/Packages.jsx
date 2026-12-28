@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { PageLoader } from '../../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../../components/ui/Pagination.jsx';
 import { StatTile, StatTiles } from '../../../components/ui/StatTile.jsx';
-import { useDepartments } from '../../../context/SessionContext.jsx';
+
 import { useApiList } from '../../../hooks/useApiList.js';
 import { useDebounced } from '../../../hooks/useDebounced.js';
 import { del, get, patch } from '../../../services/apiHelper.js';
@@ -16,7 +16,7 @@ import './packages.css';
 
 // ---- Admin: Packages page (route /admin/packages). The pricing cards sold on the home page
 // (separate project; it reads active ones from public GET /packages).
-// Data: GET /admin/packages — status tabs, department, search, paged (cheapest first); options from GET /admin/packages/meta. ----
+// Data: GET /admin/packages — status tabs, search, paged (cheapest first); options from GET /admin/packages/meta. ----
 
 const ICON = {
   box: 'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.3 7 12 12l8.7-5M12 22V12',
@@ -39,13 +39,12 @@ export default function PackagesPage() {
   const [meta, setMeta] = useState(null);
   const [metaError, setMetaError] = useState('');
   const [status, setStatus] = useState('all');
-  const [dept, setDept] = useState('');
+
   const [query, setQuery] = useState('');
   const [version, setVersion] = useState(0);
   const [modal, setModal] = useState(null); // { type: 'form' | 'status' | 'delete', pkg }
   const search = useDebounced(query.trim());
-  const departments = useDepartments();
-  const deptList = useMemo(() => Object.values(departments).sort((a, b) => a.name.localeCompare(b.name)), [departments]);
+
 
   useEffect(() => {
     let live = true;
@@ -58,7 +57,7 @@ export default function PackagesPage() {
   }, []);
 
   const list = useApiList(ADMIN_PACKAGES, {
-    params: { status, dept, search }, // server sorts by price, cheapest first
+    params: { status, search }, // server sorts by price, cheapest first
     limit: meta ? meta.limits.defaultLimit : 8,
     reloadKey: version,
     enabled: !!meta,
@@ -85,7 +84,7 @@ export default function PackagesPage() {
       <div className="page-head sc-head">
         <div>
           <h1>Packages</h1>
-          <p>Chart packs shown as pricing cards on the home page. Disabled packages stay here but are hidden from the home page.</p>
+          <p>Chart packs sold on the website and in My Purchases. Buyers choose their charts themselves. Disabled packages stay here but are not sold.</p>
         </div>
         <div className="sc-head-acts">
           <button type="button" className="sc-ghost" onClick={reload} disabled={list.loading}>
@@ -99,7 +98,7 @@ export default function PackagesPage() {
 
       <StatTiles>
         <StatTile lead icon={ICON.box} label="Packages" value={stats.packages} caption="not deleted" />
-        <StatTile icon={ICON.check} label="Active" value={stats.active} caption="on the home page" />
+        <StatTile icon={ICON.check} label="Active" value={stats.active} caption="on sale now" />
         <StatTile icon={ICON.off} label="Disabled" value={stats.disabled} caption="hidden" />
         <StatTile icon={ICON.clip} label="Charts on sale" value={stats.activeCharts.toLocaleString()} caption="across active packs" />
       </StatTiles>
@@ -114,14 +113,7 @@ export default function PackagesPage() {
           ))}
         </div>
         <div className="pk-tools">
-          <select className="pk-select" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Department">
-            <option value="">All departments</option>
-            {deptList.map((d) => (
-              <option key={d.key} value={d.key}>
-                {d.name}
-              </option>
-            ))}
-          </select>
+
           <label className="ad-search">
             <Svg d={ICON.search} size={16} />
             <span className="sr-only">Search packages</span>
@@ -161,7 +153,7 @@ export default function PackagesPage() {
           {stats.packages === 0 ? (
             <>
               <h3>No packages yet</h3>
-              <p>Create the first pricing card for the home page.</p>
+              <p>Create the first pack for the website and My Purchases.</p>
               <button type="button" className="dc-action" onClick={add} style={{ marginTop: 12 }}>
                 <Svg d={ICON.plus} size={16} /> New package
               </button>
@@ -191,11 +183,11 @@ export default function PackagesPage() {
           warning={
             disabling ? (
               <>
-                <b>{modal.pkg.name}</b> will be hidden from the home page. You can enable it again any time.
+                <b>{modal.pkg.name}</b> will no longer be sold on the website or in My Purchases. You can enable it again any time.
               </>
             ) : (
               <>
-                <b>{modal.pkg.name}</b> will show on the home page again.
+                <b>{modal.pkg.name}</b> will be sold on the website and in My Purchases again.
               </>
             )
           }
@@ -213,7 +205,7 @@ export default function PackagesPage() {
           tone="danger"
           warning={
             <>
-              <b>{modal.pkg.name}</b> will be removed from this list and the home page. To only hide it, disable it instead.
+              <b>{modal.pkg.name}</b> will be removed from this list and will no longer be sold. To only hide it, disable it instead.
             </>
           }
           confirmLabel="Delete package"

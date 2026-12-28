@@ -65,11 +65,13 @@ function AppContent() {
     );
   const params = new URLSearchParams(location.search);
   const legacyAuth = params.get('login') === '1' || params.get('signup') === '1';
+  // Signed out on some page (e.g. the link in a purchase email): come back to it after signing in.
+  const from = legacyAuth ? undefined : location.pathname + location.search;
   return (
     <>
       <Routes>
-        <Route path={PATHS.signIn} element={session ? <Navigate to="/" replace /> : <Login />} />
-        <Route path="*" element={!session || legacyAuth ? <Navigate to={PATHS.signIn + location.search} replace /> : <AppRoutes />} />
+        <Route path={PATHS.signIn} element={session ? <Navigate to={(location.state && location.state.from) || '/'} replace /> : <Login />} />
+        <Route path="*" element={!session || legacyAuth ? <Navigate to={PATHS.signIn + location.search} state={{ from }} replace /> : <AppRoutes />} />
       </Routes>
       <StatusBars />
     </>

@@ -57,6 +57,11 @@ const envSchema = Joi.object({
   GEMINI_FALLBACK_MODELS: Joi.string().trim().allow('').default(''),
   // Partner portal (ThoughtFlows) server-to-server key. Empty = /integration routes off.
   INTEGRATION_API_KEY: Joi.string().trim().min(32).allow(''),
+  // The Codivia website's API: takes the payments of Buy Charts, and calls us for emails. Empty = Buy Charts off.
+  // HOME_API_KEY is shared by the two servers only; never the partner's key (it lets a server buy on behalf of any student).
+  HOME_API_URL: Joi.string().trim().uri({ scheme: ['https', 'http'] }).allow(''),
+  HOME_API_KEY: Joi.string().trim().min(32).invalid(Joi.ref('INTEGRATION_API_KEY')).allow('').messages({ 'any.invalid': '"HOME_API_KEY" must be different from "INTEGRATION_API_KEY"' }),
+  HOME_API_TIMEOUT_MS: Joi.number().integer().min(1000).max(60000).default(20000),
 }).unknown();
 
 const { value: env, error } = envSchema

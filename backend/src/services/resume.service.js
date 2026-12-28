@@ -1,6 +1,7 @@
 const { Resume, ResumeTemplate } = require('../models');
 const { MANAGER_ROLES } = require('../config/roles');
-const { RESUME_LIMITS, RESUME_CONTENT_FIELDS, DEFAULT_RESUME_TEMPLATE } = require('../config/resumes');
+const { RESUME_LIMITS, RESUME_CONTENT_FIELDS, RESUME_PHOTO_FOLDER, DEFAULT_RESUME_TEMPLATE } = require('../config/resumes');
+const { uploadFile, getFile, deleteFile } = require('./media.service');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
@@ -23,6 +24,40 @@ const assertTemplateExists = async (templateId) => {
   if (!found) throw new ApiError(httpStatus.BAD_REQUEST, `Unknown or inactive resume template: ${templateId}`);
 };
 
+const isStored = (photo) => String(photo || '').startsWith(`${RESUME_PHOTO_FOLDER}/`);
+
+// A resume may only point at its owner's own uploads: the file is shown, and deleted when replaced.
+const assertOwnPhoto = (photo, owner) => {
+  if (isStored(photo) && !photo.startsWith(`${RESUME_PHOTO_FOLDER}/${owner}/`)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Upload the photo again');
+  }
+};
+
+const dropPhoto = async (photo) => {
+  if (isStored(photo) && !(await Resume.exists({ photo, ...LIVE }))) await deleteFile(photo);
+};
+
+// Save new values; a photo that was replaced or removed is deleted from storage afterwards.
+const applyChanges = async (resume, values) => {
+  assertOwnPhoto(values.photo, resume.owner);
+  const before = resume.photo;
+  resume.set(values);
+  await resume.save();
+  if (before !== resume.photo) await dropPhoto(before);
+  return resume;
+};
+
+const uploadPhoto = async (file, actor) => {
+  const { key, name, size, mimeType } = await uploadFile(file, RESUME_PHOTO_FOLDER, { owner: actor._id });
+  return { key, name, size, mimeType };
+};
+
+const readPhoto = async (id, actor) => {
+  const { photo } = await findResume(id, actor);
+  if (!isStored(photo)) throw new ApiError(httpStatus.NOT_FOUND, 'This resume has no uploaded photo');
+  return getFile(photo);
+};
+
 const queryResumeTemplates = () => ResumeTemplate.find({ isActive: true }).sort({ order: 1, _id: 1 });
 
 // Values a field takes when a PUT leaves it out.
@@ -40,6 +75,7 @@ const BLANK = Object.freeze({
 });
 
 const createResume = async (body, actor) => {
+  assertOwnPhoto(body.photo, actor._id);
   await assertTemplateExists(body.template || DEFAULT_RESUME_TEMPLATE);
   const count = await Resume.countDocuments({ owner: actor._id, ...LIVE });
   if (count >= RESUME_LIMITS.perUser) {
@@ -73,27 +109,26 @@ const getResume = (id, actor) => findResume(id, actor);
 const replaceResume = async (id, body, actor) => {
   await assertTemplateExists(body.template || DEFAULT_RESUME_TEMPLATE);
   const resume = await findResume(id, actor);
-  resume.set({ ...BLANK, ...body });
-  return resume.save();
+  return applyChanges(resume, { ...BLANK, ...body });
 };
 
 // PATCH: only the fields sent change.
 const updateResume = async (id, updates, actor) => {
   if (updates.template) await assertTemplateExists(updates.template);
   const resume = await findResume(id, actor);
-  resume.set(updates);
-  return resume.save();
+  return applyChanges(resume, updates);
 };
 
 // Soft delete.
 const deleteResume = async (id, actor) => {
   const resume = await findResume(id, actor);
-  resume.deletedAt = new Date();
-  await resume.save();
+  await applyChanges(resume, { deletedAt: new Date(), photo: '' });
 };
 
 module.exports = {
   queryResumeTemplates,
+  uploadPhoto,
+  readPhoto,
   createResume,
   queryResumes,
   getResume,

@@ -5,10 +5,10 @@ import { ElementTiles } from '../../components/ui/ElementTiles.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
 import { StatCard } from '../../components/ui/StatCard.jsx';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useStudent } from '../../context/StudentContext.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
-import { deptQueuePath } from '../../routes/paths.js';
+import { PATHS, deptQueuePath } from '../../routes/paths.js';
 import { MY_CHARTS } from '../../services/endpoints.js';
 
 // ---- Dashboard (landing tile) ----
@@ -22,7 +22,7 @@ export function Dashboard({ stu, reloadKey, onGoDept }) {
     <div>
       <div className="page-head">
         <h1>{'Welcome back, ' + stu.name.split(' ')[0]}</h1>
-        <p>Work your allocated charts, track progress, and build your certificate and resume.</p>
+        <p>Work your charts, track progress, and build your certificate and resume.</p>
       </div>
       {list.error && !list.data ? (
         <div className="cvx-msg err" role="alert">
@@ -35,7 +35,7 @@ export function Dashboard({ stu, reloadKey, onGoDept }) {
           <div className="stat-row">
             <StatCard k="Charts Worked" v={st.totalWorked} s="across all depts" teal={true} />
             <StatCard k="Overall Accuracy" v={st.overallAvg + '%'} s="audited average" />
-            <StatCard k="Departments" v={st.departments} s="allocated to you" />
+            <StatCard k="Departments" v={st.departments} s="with your charts" />
             <StatCard
               k="Certificate"
               v={st.certificates.anyCertified ? 'Ready' : 'Locked'}
@@ -47,11 +47,19 @@ export function Dashboard({ stu, reloadKey, onGoDept }) {
             <div style={{ padding: 16 }}>
               {!list.total ? (
                 <div style={{ padding: '26px 6px', textAlign: 'center' }}>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--navy)', marginBottom: 6 }}>No departments allocated yet</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--navy)', marginBottom: 6 }}>No charts yet</div>
                   <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6, maxWidth: 520, margin: '0 auto' }}>
-                    Your trainer assigns which coding departments you work. Once a department is allocated to your account it will
-                    appear here with your chart queue.
+                    {list.data.balance && list.data.balance.left > 0
+                      ? `You have ${list.data.balance.left} bought charts to choose, from any department and difficulty.`
+                      : 'Buy a chart pack and choose your charts, or ask your trainer to give you access to a department.'}
                   </div>
+                  <Link
+                    className="btn btn-teal"
+                    to={list.data.balance && list.data.balance.left > 0 ? PATHS.chooseCharts : PATHS.buyCharts}
+                    style={{ display: 'inline-block', marginTop: 14, textDecoration: 'none' }}
+                  >
+                    {list.data.balance && list.data.balance.left > 0 ? 'Choose charts' : 'Buy charts'}
+                  </Link>
                 </div>
               ) : (
                 <>

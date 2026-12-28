@@ -25,11 +25,15 @@ const feeRoute = require('./fee.route');
 const adminAuditorRoute = require('./adminAuditor.route');
 const chartAuditRoute = require('./chartAudit.route');
 const adminPackageRoute = require('./adminPackage.route');
+const adminCouponRoute = require('./adminCoupon.route');
 const adminGuidelineLibraryRoute = require('./adminGuidelineLibrary.route');
 const packageRoute = require('./package.route');
 const adminPurchaseRoute = require('./adminPurchase.route');
 const myPurchaseRoute = require('./myPurchase.route');
+const myPickRoute = require('./myPick.route');
+const storeRoute = require('./store.route');
 const integrationRoute = require('./integration.route');
+const websiteRoute = require('./website.route');
 const billingRoute = require('./billing.route');
 
 const router = express.Router();
@@ -50,6 +54,7 @@ const routes = [
   { path: '/admin/audit', route: auditRoute },
   { path: '/admin/auditors', route: adminAuditorRoute },
   { path: '/admin/packages', route: adminPackageRoute },
+  { path: '/admin/coupons', route: adminCouponRoute },
   { path: '/admin/guideline-library', route: adminGuidelineLibraryRoute },
   { path: '/admin/purchases', route: adminPurchaseRoute }, // read-only: home site payments
   { path: '/audits', route: chartAuditRoute },
@@ -65,7 +70,10 @@ const routes = [
   { path: '/my-charts', route: myChartRoute },
   { path: '/my-progress', route: myProgressRoute },
   { path: '/my-purchases', route: myPurchaseRoute },
+  { path: '/my-picks', route: myPickRoute }, // Choose Charts: spend a bought balance
+  { path: '/store', route: storeRoute }, // Buy Charts
   { path: '/integration', route: integrationRoute }, // partner portal backend (x-api-key)
+  { path: '/website', route: websiteRoute }, // Codivia website's server (x-api-key)
   { path: '/billing', route: billingRoute }, // medical billing workarea (biller role)
 ];
 

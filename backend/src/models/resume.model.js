@@ -30,7 +30,7 @@ const resumeSchema = new mongoose.Schema(
     email: text(L.short),
     location: text(L.short),
     linkedin: text(L.url),
-    photo: { type: String, maxlength: L.photo, default: '' }, // data URL
+    photo: { type: String, maxlength: L.photo, default: '' }, // S3 key (resumePhotos/<owner>/…); older resumes: data URL
     customColor: text(7),
     summary: text(L.summary),
     stats3: { type: [highlightSchema], default: [] },

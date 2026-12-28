@@ -29,6 +29,8 @@ export const ADMIN_GUIDELINE_FILE = (id, fileId) => `${ADMIN_GUIDELINE_FILES(id)
 export const DEPARTMENT_POOLS = '/department-pools';
 export const RESUMES = '/resumes';
 export const RESUME = (resumeId) => `${RESUMES}/${encodeURIComponent(resumeId)}`;
+export const RESUME_PHOTO_UPLOAD = `${RESUMES}/photo`;
+export const RESUME_PHOTO = (resumeId) => `${RESUME(resumeId)}/photo`;
 export const RESUME_TEMPLATE_CATALOG = `${RESUMES}/templates`;
 // Department records (name, icon, group, code sets, chartCount). Not paged: a few dozen rows.
 export const DEPARTMENTS = '/departments';
@@ -37,6 +39,17 @@ export const DEPARTMENT = (key) => `${DEPARTMENTS}/${encodeURIComponent(key)}`;
 export const DEPARTMENTS_META = `${DEPARTMENTS}/meta`;
 // Student My Charts: the signed-in student's allocated departments + stat tiles (student only)
 export const MY_CHARTS = '/my-charts';
+// Choose Charts: spend a bought chart balance (student only)
+export const STORE = '/store'; // Buy Charts: GET packages, balance, wording
+export const STORE_QUOTE = `${STORE}/quote`; // POST { packageId, couponCode? } → { quote }
+export const STORE_ORDERS = `${STORE}/orders`; // POST same body → { checkout, payment }
+export const STORE_ORDER = (orderId) => `${STORE_ORDERS}/${encodeURIComponent(orderId)}`; // GET → { payment }
+export const STORE_ORDER_ATTEMPTS = (orderId) => `${STORE_ORDER(orderId)}/attempts`; // POST { outcome, code?, reason? }
+export const STORE_VERIFY = `${STORE}/verify`; // POST Razorpay's signed answer → { payment }
+export const MY_PICKS = '/my-picks'; // GET balance, packs, departments, limits; POST { charts }
+export const MY_PICK_CHARTS = `${MY_PICKS}/charts`; // GET ?dept=&level=&state=&search=&page=&limit=
+export const MY_PICK_NEXT = `${MY_PICKS}/next`; // POST { dept, level, count }
+export const MY_PICK = (chartId) => `${MY_PICKS}/${encodeURIComponent(chartId)}`; // DELETE an unopened chart
 export const MY_PROGRESS = '/my-progress';
 // A student's saved chart scores: { results: { chartId: {...} } }
 export const CHART_RESULTS = '/chart-results';
@@ -103,6 +116,7 @@ export const ADMIN_WORK_RETURN = (workId) => `${ADMIN_WORK}/${encodeURIComponent
 export const ADMIN_WORK_RESOLVE = (workId) => `${ADMIN_WORK}/${encodeURIComponent(workId)}/resolve`; // POST { verdict: 'correct'|'incorrect', note? }
 export const ADMIN_WORK_NOTES =(workId) => `${ADMIN_WORK}/${encodeURIComponent(workId)}/notes`; // POST { text }
 export const ADMIN_UPLOADS = '/admin/uploads';
+export const ADMIN_UPLOADS_NEXT_MRN = `${ADMIN_UPLOADS}/next-mrn`; // GET { mrn } the next saved chart will get
 export const ADMIN_UPLOADS_EXTRACT = `${ADMIN_UPLOADS}/extract`;
 export const ADMIN_UPLOAD = (uploadId) => `${ADMIN_UPLOADS}/${encodeURIComponent(uploadId)}`;
 export const ADMIN_UPLOAD_STATUS = (uploadId) => `${ADMIN_UPLOAD(uploadId)}/status`;
@@ -122,11 +136,16 @@ export const ADMIN_AUDITOR_STATUS = (userId) => `${ADMIN_AUDITOR(userId)}/status
 export const ADMIN_AUDITOR_ASSIGNMENTS = (userId) => `${ADMIN_AUDITOR(userId)}/assignments`; // GET ?dept= · PUT { dept, students: [uid] }
 
 // Chart packages (home-page pricing cards). Admin: list / create / edit / enable-disable / soft delete.
-export const ADMIN_PACKAGES = '/admin/packages'; // GET ?status=all|active|disabled&dept=&search=&sortBy=&order=&page= · POST
+export const ADMIN_PACKAGES = '/admin/packages'; // GET ?status=all|active|disabled&search=&sortBy=&order=&page= · POST
 export const ADMIN_PACKAGES_META = `${ADMIN_PACKAGES}/meta`; // GET form options: filters, sorts, limits, defaults, badges, currency
 export const ADMIN_PACKAGE = (id) => `${ADMIN_PACKAGES}/${encodeURIComponent(id)}`; // GET · PATCH (changed fields) · DELETE (soft)
 export const ADMIN_PACKAGE_STATUS = (id) => `${ADMIN_PACKAGE(id)}/status`; // PATCH { status: active|disabled }
-export const PUBLIC_PACKAGES = '/packages'; // GET (no sign-in) active packages for the home page, ?dept=
+export const ADMIN_CHART_PRICES = '/admin/chart-prices'; // Off since 2026-12-28 (route not mounted). GET · PUT { prices: { beginner, moderate, advanced }, accessDays }
+export const ADMIN_COUPONS = '/admin/coupons'; // GET ?state=&search=&page=&limit= · POST
+export const ADMIN_COUPONS_META = `${ADMIN_COUPONS}/meta`; // GET types, states, limits, wording
+export const ADMIN_COUPON = (id) => `${ADMIN_COUPONS}/${encodeURIComponent(id)}`; // PATCH (changed fields) · DELETE (soft)
+export const ADMIN_COUPON_STATUS = (id) => `${ADMIN_COUPON(id)}/status`; // PATCH { isActive }
+export const PUBLIC_PACKAGES = '/packages'; // GET (no sign-in) active packages for the home page
 
 // Coding audit (auditor only): assigned students' submitted charts
 export const AUDITS = '/audits';

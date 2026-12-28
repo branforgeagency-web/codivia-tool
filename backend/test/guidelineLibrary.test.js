@@ -24,6 +24,7 @@ test('addFiles stores the good PDFs and reports each bad file without stopping t
   const sent = [];
   t.mock.method(S3Client.prototype, 'send', async (cmd) => {
     sent.push(cmd.input);
+    if (cmd.input.Body.resume) for await (const chunk of cmd.input.Body) void chunk; // read it, or the temp file is gone before it opens
     return {};
   });
   t.mock.method(GuidelineFolder, 'findById', async () => folder);

@@ -1,3 +1,4 @@
+import { mrnLabel } from '../../utils/mrn.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
@@ -133,7 +134,7 @@ function WorkCard({ w, open, onToggle, onChanged, typeLabel }) {
         <span className="pq-who">
           <b title={w.student.email}>{w.student.name}</b>
           <span>
-            {w.chart.id} · {w.chart.deptName} · {waiting ? w.status + ' ' + ago(w.waitingSince) : 'updated ' + ago(w.updatedAt)}
+            {w.chart.id} · {w.chart.mrn ? `${mrnLabel(w.chart.mrn)} · ` : ''}{w.chart.deptName} · {waiting ? w.status + ' ' + ago(w.waitingSince) : 'updated ' + ago(w.updatedAt)}
             {w.student.disabled && <em className="pq-off"> · account disabled</em>}
           </span>
           {!open && <span className="pq-preview">{preview(w)}</span>}
@@ -150,6 +151,7 @@ function WorkCard({ w, open, onToggle, onChanged, typeLabel }) {
           <div className="pq-chart">
             <span className="pq-dept">{w.chart.deptName}</span>
             <b>{w.chart.id}</b>
+            {w.chart.mrn && <span>{mrnLabel(w.chart.mrn)}</span>}
             {w.chart.title && <span className="pq-title">{w.chart.title}</span>}
             <span className="wa-type">{typeLabel(w.chart.workType)}</span>
           </div>
@@ -450,7 +452,7 @@ export default function ActivityPage() {
         <label className="ad-search">
           <i className="bi bi-search" aria-hidden="true" />
           <span className="sr-only">Search chart activity</span>
-          <input type="search" value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder="Student, chart, reason or queue…" />
+          <input type="search" value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder="Student, MRN, chart, reason or queue…" />
         </label>
       </div>
 

@@ -1,14 +1,9 @@
 const Joi = require('joi');
-const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
-const { PACKAGE_FILTER_KEYS, PACKAGE_SORT_FIELDS, PACKAGE_STATUSES, PACKAGE_LEVEL_KEYS, PACKAGE_LIMITS: L } = require('../config/packages');
+const { PACKAGE_FILTER_KEYS, PACKAGE_SORT_FIELDS, PACKAGE_STATUSES, PACKAGE_LIMITS: L } = require('../config/packages');
 const { objectId } = require('./custom.validation');
 
 const packageId = Joi.string().custom(objectId).required();
-const dept = Joi.string()
-  .trim()
-  .uppercase()
-  .pattern(DEPARTMENT_KEY_PATTERN)
-  .messages({ 'string.pattern.base': 'Choose a department' });
+
 const text = (max) => Joi.string().trim().max(max).allow('');
 const money = (max) => Joi.number().integer().min(0).max(max);
 
@@ -16,9 +11,7 @@ const money = (max) => Joi.number().integer().min(0).max(max);
 const fields = {
   name: Joi.string().trim().min(1).max(L.name),
   badge: text(L.badge),
-  dept,
   chartCount: Joi.number().integer().min(1).max(L.chartCount),
-  level: Joi.string().valid(...PACKAGE_LEVEL_KEYS),
   price: money(L.price),
   mrp: money(L.price).allow(null),
   description: text(L.description),
@@ -40,7 +33,6 @@ const mrpAbovePrice = (value, helpers) =>
 const getPackages = {
   query: Joi.object({
     status: Joi.string().valid(...PACKAGE_FILTER_KEYS).default('all'),
-    dept: dept.allow(''),
     search: Joi.string().trim().max(L.search).allow(''),
     sortBy: Joi.string().valid(...PACKAGE_SORT_FIELDS).default('price'),
     order: Joi.string().valid('asc', 'desc').default('asc'),
@@ -55,9 +47,7 @@ const createPackage = {
   body: Joi.object({
     ...fields,
     name: fields.name.required(),
-    dept: fields.dept.required(),
     chartCount: fields.chartCount.required(),
-    level: fields.level.required(),
     price: fields.price.required(),
     accessDays: fields.accessDays.required(),
   }).custom(mrpAbovePrice),
@@ -75,9 +65,6 @@ const setPackageStatus = {
 
 const deletePackage = { params: Joi.object({ packageId }) };
 
-// Home page: active packages, optionally one department.
-const getPublicPackages = { query: Joi.object({ dept: dept.allow('') }) };
-const getPublicDepartmentPackages = { params: Joi.object({ deptId: dept.required() }) };
 
 module.exports = {
   getPackages,
@@ -86,6 +73,4 @@ module.exports = {
   updatePackage,
   setPackageStatus,
   deletePackage,
-  getPublicPackages,
-  getPublicDepartmentPackages,
 };
