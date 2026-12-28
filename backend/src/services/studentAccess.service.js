@@ -1,15 +1,20 @@
-const { Allocation, Chart } = require('../models');
+const { Allocation, Chart, PurchaseGrant } = require('../models');
+const { ALL_LEVELS } = require('../config/allocations');
 const { allocationScope, inAllocation, levelOf } = require('./allocation.service');
-const { grantsOf, isGrantOpen, packView, lockOf } = require('./purchaseGrant.service');
+const { chartsOf, deptsOf, grantsOf, isGrantOpen, packView, lockOf } = require('./purchaseGrant.service');
 
 // ---------- Which charts a student can open in a department ----------
 // Sources: the admin allocation (never ends) + purchase grants (end on expiry / refund).
 // A chart is open when any open source covers it. Charts only ended packs cover are left out of the
 // lists (scores stay on My Progress); access(id) still says why, for a direct link to one.
 
-// A grant's charts. Unlike an allocation, a range past the department's pool is empty (not clamped
-// to the last chart): it fills as charts of that level are uploaded.
-const grantScope = (g, pool) => (pool >= g.start ? allocationScope({ dept: g.dept, level: g.level, start: g.start, end: Math.min(g.end, pool) }, pool) : null);
+// A pack's charts in one department (kept by chart ID), or null when it has none there.
+const grantScope = (g, dept) => {
+  const ids = chartsOf(g).filter((c) => c.dept === dept).map((c) => c.chart);
+  if (!ids.length) return null;
+  const set = new Set(ids);
+  return { assigned: ids.length, match: { dept, _id: { $in: ids } }, has: (c) => set.has(c._id) };
+};
 
 /**
  * One department for one student. levels = countLevels() result.
@@ -19,7 +24,7 @@ const buildAccess = async ({ dept, allocation, grants, levels, now = new Date() 
   const poolFor = (a) => (levels[dept] || {})[levelOf(a)] || 0;
   const sources = await Promise.all([
     ...(allocation ? [allocationScope(allocation, poolFor(allocation)).then((scope) => ({ scope, open: true, admin: true }))] : []),
-    ...grants.map(async (g) => ({ scope: await grantScope(g, poolFor(g)), open: isGrantOpen(g, now), g })),
+    ...grants.map((g) => ({ scope: grantScope(g, dept), open: isGrantOpen(g, now), g })),
   ]);
   const live = sources.filter((s) => s.scope);
   const found = live.length ? await Chart.find({ $or: live.map((s) => s.scope.match) }).select('_id position').sort({ position: 1 }).lean() : [];
@@ -34,21 +39,17 @@ const buildAccess = async ({ dept, allocation, grants, levels, now = new Date() 
   const ids = new Set(charts.map((c) => c._id));
   const open = ids;
   const admin = sources.find((s) => s.admin);
-  const first = grants[0];
   return {
     charts,
     open,
     access: (id) => locks.get(id) || null,
     has: (c) => ids.has(c._id),
     match: { dept, _id: { $in: [...ids] } },
-    packs: grants.map((g) => {
-      const s = sources.find((x) => x.g === g);
-      return packView(g, now, s && s.scope ? s.scope.assigned : 0);
-    }),
-    // Kept for the old card / route shape: the admin range, else the first pack's.
-    range: admin && admin.scope ? admin.scope.range : first ? { start: first.start, end: first.end } : null,
-    level: allocation ? levelOf(allocation) : first ? first.level : undefined,
-    pool: allocation ? poolFor(allocation) : first ? poolFor(first) : 0,
+    packs: grants.map((g) => packView(g, now, dept)),
+    // The admin's range, when that is all the student has here; bought charts have no range.
+    range: admin && admin.scope && !grants.length ? admin.scope.range : null,
+    level: allocation ? levelOf(allocation) : undefined,
+    pool: allocation ? poolFor(allocation) : (levels[dept] || {})[ALL_LEVELS] || 0,
     assigned: charts.length,
     anyOpen: sources.some((s) => s.open),
   };
@@ -65,11 +66,28 @@ const chartAccess = async (student, chart) => {
   const now = new Date();
   const ended = [];
   for (const g of grants) {
-    if (!(await inAllocation(g, chart))) continue;
+    if (!chartsOf(g).some((c) => c.chart === chart._id)) continue;
     if (isGrantOpen(g, now)) return { open: true };
     ended.push(g);
   }
   return ended.length ? lockOf(ended) : null;
 };
 
-module.exports = { buildAccess, chartAccess, grantScope };
+// Students who have charts per department, from the admin allocation or a pack (also an ended one: its
+// submitted charts can still be audited). Returns Map dept -> Set of student ids (strings).
+const studentsByDept = async (studentIds, dept) => {
+  const [allocations, grants] = await Promise.all([
+    Allocation.find({ student: { $in: studentIds }, ...(dept ? { dept } : {}) }).select('student dept').lean(),
+    PurchaseGrant.find({ student: { $in: studentIds }, ...(dept ? { $or: [{ dept }, { 'charts.dept': dept }] } : {}) }).select('student dept charts.dept').lean(),
+  ]);
+  const out = new Map();
+  const add = (key, student) => {
+    if (!out.has(key)) out.set(key, new Set());
+    out.get(key).add(String(student));
+  };
+  allocations.forEach((a) => add(a.dept, a.student));
+  grants.forEach((g) => deptsOf(g).forEach((key) => add(key, g.student)));
+  return out;
+};
+
+module.exports = { buildAccess, chartAccess, grantScope, studentsByDept };

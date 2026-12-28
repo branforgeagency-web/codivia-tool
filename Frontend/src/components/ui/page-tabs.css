@@ -1,0 +1,6 @@
+/* PageTabs.jsx */
+.pt-tabs { display: flex; gap: 24px; margin: 18px 0 20px; border-bottom: 1px solid var(--line); }
+.pt-tabs button { margin-bottom: -1px; padding: 10px 2px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.pt-tabs button:hover { color: var(--ink); }
+.pt-tabs button.active { border-bottom-color: #f26722; color: var(--ink); }
+.pt-tabs button:focus-visible { outline: 2px solid #f26722; outline-offset: 2px; }

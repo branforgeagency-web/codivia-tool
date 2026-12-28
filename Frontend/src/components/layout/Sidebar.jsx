@@ -25,7 +25,7 @@ export function SidebarTile({ item, active, onClick }) {
 export function Sidebar({ items, children, open, onToggle }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isActive = (path) => pathname === path || pathname.startsWith(path + '/');
+  const isActive = ({ path, also = [] }) => [path, ...also].some((p) => pathname === p || pathname.startsWith(p + '/'));
   return (
     <nav className="sidebar" id="main-nav" aria-label="Main navigation">
       <div className="side-top">
@@ -48,7 +48,7 @@ export function Sidebar({ items, children, open, onToggle }) {
         <SidebarTile
           key={item.id}
           item={item}
-          active={isActive(item.path)}
+          active={isActive(item)}
           onClick={() => (item.locked ? null : navigate(item.path))}
         />
       ))}

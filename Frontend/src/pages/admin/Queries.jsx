@@ -1,3 +1,4 @@
+import { mrnLabel } from '../../utils/mrn.js';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
@@ -114,7 +115,7 @@ function QueryCard({ q, open, onToggle, onAnswered }) {
           <b title={q.student.email}>{q.student.name}</b>
           <span>
             {q.number ? q.number + ' · ' : ''}
-            {q.chart.id} · to {q.to} · {ago(q.sentAt)}
+            {q.chart.id} · {q.chart.mrn ? `${mrnLabel(q.chart.mrn)} · ` : ''}to {q.to} · {ago(q.sentAt)}
             {q.student.disabled && <em className="pq-off"> · account disabled</em>}
           </span>
           {!open && <span className="pq-preview">{q.question}</span>}
@@ -132,6 +133,7 @@ function QueryCard({ q, open, onToggle, onAnswered }) {
           <div className="pq-chart">
             <span className="pq-dept">{q.chart.deptName}</span>
             <b>{q.chart.id}</b>
+            {q.chart.mrn && <span>{mrnLabel(q.chart.mrn)}</span>}
             {q.chart.title && <span className="pq-title">{q.chart.title}</span>}
           </div>
 
@@ -345,7 +347,7 @@ export default function QueriesPage() {
             type="search"
             value={query}
             onChange={(ev) => setQuery(ev.target.value)}
-            placeholder="Student, chart, physician or question…"
+            placeholder="Student, MRN, chart, physician or question…"
           />
         </label>
       </div>

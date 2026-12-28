@@ -3555,6 +3555,52 @@ tbody tr:hover {
   background: rgba(20, 18, 16, 0.48);
   backdrop-filter: blur(4px);
 }
+/* inPage: sits in the page column of .shell, so it follows the sidebar's width (open, collapsed, drawer) */
+.shell:has(> .md-overlay.in-page) {
+  position: relative;
+}
+.md-overlay.in-page {
+  position: absolute;
+  grid-column: -2 / -1;
+  grid-row: 1;
+  z-index: 20;
+}
+.md-overlay.in-page .md-card {
+  max-height: 100%;
+}
+.md-overlay.side {
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+}
+.dashboard-layout .main.md-lock {
+  overflow: hidden;
+}
+.dashboard-layout .main.md-lock.keep-bar {
+  scrollbar-gutter: stable;
+}
+.md-overlay.side .md-card {
+  width: min(440px, 94%);
+  max-width: none;
+  max-height: none;
+  border-radius: 20px 0 0 20px;
+  animation: md-side-in 0.2s ease-out;
+}
+.md-overlay.side .md-body {
+  flex: 1;
+  overscroll-behavior: contain;
+}
+@keyframes md-side-in {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-overlay.side .md-card {
+    animation: none;
+  }
+}
 .md-card {
   display: flex;
   flex-direction: column;
@@ -4612,6 +4658,13 @@ tbody tr:hover {
   border-color: var(--rb-or);
   box-shadow: 0 0 0 3px rgba(242, 103, 34, 0.14);
 }
+.rb-btn.busy {
+  opacity: 0.7;
+  pointer-events: none;
+}
+.rb-hint.error {
+  color: var(--err);
+}
 .rb-hint {
   display: block;
   margin-top: 4px;
@@ -4971,6 +5024,8 @@ tbody tr:hover {
 .dc-action.cf-btn.danger{background:var(--tone-b4232a);border-color:var(--tone-b4232a)}
 .dc-action.cf-btn.warn{background:#b7791f;border-color:#b7791f}
 .dc-action.cf-btn.ok{background:#0e7a5b;border-color:#0e7a5b}
+.cf-spin{display:inline-block;margin-right:7px;animation:cf-spin 1s linear infinite}
+@keyframes cf-spin{to{transform:rotate(360deg)}}
 .dc-action.cf-btn:disabled{opacity:.45;cursor:not-allowed}
 /* Student card: disabled account */
 /* Student card: disable / enable account button, shaded by what it does */

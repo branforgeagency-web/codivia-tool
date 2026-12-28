@@ -35,8 +35,9 @@ const safeName = (name) => {
 const publicUrl = (key) => `${config.s3.publicUrl}/${key.split('/').map(encodeURIComponent).join('/')}`;
 
 // Upload one multer file (memory storage, or disk storage: file.path is streamed) to <folder>/<yyyy>/<mm>/<random>-<name>.
+// owner (a user id): stored under <folder>/<owner>/…, so a key shows whose file it is.
 // Returns what the caller stores: { key, url, name, size, mimeType, folder }.
-const uploadFile = async (file, folder = DEFAULT_MEDIA_FOLDER) => {
+const uploadFile = async (file, folder = DEFAULT_MEDIA_FOLDER, { owner } = {}) => {
   const rules = MEDIA_FOLDERS[folder];
   if (!rules) throw new ApiError(httpStatus.BAD_REQUEST, `Unknown media folder "${folder}"`);
   if (!file || !(file.buffer || file.path) || !file.size) throw new ApiError(httpStatus.BAD_REQUEST, 'Choose a file to upload.');
@@ -52,7 +53,7 @@ const uploadFile = async (file, folder = DEFAULT_MEDIA_FOLDER) => {
 
   const now = new Date();
   const month = String(now.getUTCMonth() + 1).padStart(2, '0');
-  const key = `${folder}/${now.getUTCFullYear()}/${month}/${crypto.randomUUID()}-${safeName(file.originalname)}`;
+  const key = `${folder}/${owner ? `${owner}/` : ''}${now.getUTCFullYear()}/${month}/${crypto.randomUUID()}-${safeName(file.originalname)}`;
 
   try {
     await s3().send(

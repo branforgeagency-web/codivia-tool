@@ -7,8 +7,12 @@ const { CHART_UPLOAD, UPLOAD_LIMITS } = require('../config/chartUploads');
 const { WORK_LIMITS, WORK_TYPES } = require('../config/workQueue');
 const { BILLING_TYPE_LABELS, DX_CLASSES, ENCOUNTER_TYPES, ENCOUNTER_TYPE_LIST, encounterProfile } = require('../config/encounter');
 const counterService = require('./counter.service');
+const chartMrnService = require('./chartMrn.service');
 const { publicUrl, deleteFile, getFile } = require('./media.service');
+const { dropChart, moveChart, pinDepartment } = require('./purchaseGrant.service');
 const ApiError = require('../utils/ApiError');
+const { mrnOf, mrnSearch, withMrn } = require('../utils/chartMrn');
+const { escapeRegex } = require('../utils/codeText');
 const { readChartText } = require('../utils/readChartText');
 const httpStatus = require('../utils/httpStatus');
 const { withMediaUrls } = require('../utils/chartMedia');
@@ -28,6 +32,7 @@ const notFound = () => new ApiError(httpStatus.NOT_FOUND, 'Uploaded chart not fo
 // As the Upload page lists it.
 const toView = (u, deptName) => ({
   id: String(u._id),
+  mrn: mrnOf(u),
   dept: u.dept,
   deptName: deptName || u.dept,
   title: u.title,
@@ -305,27 +310,22 @@ const applyChartFields = async (chart, fields, { confirmed, actor } = {}) => {
 };
 
 // Adds the upload to the department's chart pool, after the last chart (allocations are by position).
-const publish = async (upload, deptName) => {
+// With a session (a new upload) it is part of that transaction, which is retried as a whole.
+const publish = async (upload, deptName, session = null) => {
   checkPublishable(upload);
   const u = typeof upload.toObject === 'function' ? upload.toObject() : upload; // plain copy for Chart
-  const id = `${upload.dept}-${CHART_UPLOAD.idBase + (await counterService.nextSequence(CHART_UPLOAD.counter))}`;
+  const id = `${upload.dept}-${CHART_UPLOAD.idBase + (await counterService.nextSequence(CHART_UPLOAD.counter, session))}`;
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const last = await Chart.findOne({ dept: upload.dept }).sort({ position: -1 }).select('position').lean();
+    const last = await Chart.findOne({ dept: upload.dept }).sort({ position: -1 }).select('position').session(session).lean();
     try {
-      await Chart.create({
-        _id: id,
-        dept: upload.dept,
-        deptName,
-        position: (last?.position || 0) + 1,
-        ...chartFields(u),
-        source: 'upload',
-      });
+      const chart = { _id: id, dept: upload.dept, deptName, position: (last?.position || 0) + 1, ...chartFields(u), source: 'upload' };
+      await Chart.create([chart], { session });
       upload.chart = id;
       upload.status = UPLOAD_STATUS.PUBLISHED;
       return;
     } catch (err) {
       // Another chart took that position at the same moment: try the next one.
-      if (err.code !== DUPLICATE_KEY || attempt === 2) throw err;
+      if (err.code !== DUPLICATE_KEY || attempt === 2 || session) throw err;
     }
   }
 };
@@ -333,8 +333,12 @@ const publish = async (upload, deptName) => {
 // Deletes a chart from its department's pool. Later charts move up one place, so positions stay
 // 1..pool with no gap.
 const removeFromPool = async (chartId) => {
+  const target = await Chart.findById(chartId).select('dept').lean();
+  if (!target) return;
+  await pinDepartment(target.dept); // older packs were bought by number: fix their charts before renumbering
   const chart = await Chart.findByIdAndDelete(chartId).select('dept position').lean();
   if (!chart) return;
+  await dropChart(chartId); // a pack that had it gets the chart back in its balance
   const later = await Chart.find({ dept: chart.dept, position: { $gt: chart.position } }).sort({ position: 1 }).select('_id position').lean();
   for (const c of later) await Chart.updateOne({ _id: c._id }, { $set: { position: c.position - 1 } });
 };
@@ -362,9 +366,13 @@ const unpublish = async (upload) => {
   upload.status = UPLOAD_STATUS.DRAFT;
 };
 
-// Newest first, paged; `filters` counts cover every upload.
-const listUploads = async ({ status = 'all', page = 1, limit = 10 } = {}) => {
+// Newest first, paged; search: title, chart ID, MRN, file name. `filters` counts cover every upload.
+const listUploads = async ({ status = 'all', search, page = 1, limit = 10 } = {}) => {
   const match = status === 'all' ? {} : { status };
+  if (search) {
+    const rx = new RegExp(escapeRegex(search), 'i');
+    match.$or = [{ title: rx }, { chart: rx }, { sourceName: rx }, ...mrnSearch(search)];
+  }
   const [uploads, totalResults, counts, departments] = await Promise.all([
     ChartUpload.find(match).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     ChartUpload.countDocuments(match),
@@ -391,9 +399,18 @@ const createUpload = async ({ status = UPLOAD_STATUS.DRAFT, ...body }, actor) =>
   const dept = await findDepartment(body.dept);
   // Outpatient charts send billingType '' (only IP has one); '' is not a valid enum value.
   if (!body.billingType) delete body.billingType;
-  const upload = new ChartUpload({ ...body, createdBy: actor._id });
-  if (status === UPLOAD_STATUS.PUBLISHED) await publishAndSave(upload, dept.name);
-  else await upload.save();
+  const publishNow = status === UPLOAD_STATUS.PUBLISHED;
+  const build = (mrn) => new ChartUpload({ ...withMrn(body, mrn), mrn, createdBy: actor._id });
+  // Everything that can be refused is checked before a number is taken.
+  const draft = build('');
+  await draft.validate();
+  if (publishNow) checkPublishable(draft);
+  const upload = await chartMrnService.withNextMrn(async (mrn, session) => {
+    const u = build(mrn);
+    if (publishNow) await publish(u, dept.name, session);
+    await u.save({ session });
+    return u;
+  });
   return toView(upload.toObject(), dept.name);
 };
 
@@ -442,7 +459,7 @@ const updateUpload = async (id, { dept: newDept, sourceName, sourceFile, confirm
   const oldKey = upload.sourceFile && upload.sourceFile.key;
   const replacedKey = sourceFile !== undefined && oldKey && oldKey !== (sourceFile && sourceFile.key) ? oldKey : null;
   if (sourceFile !== undefined) upload.sourceFile = sourceFile || undefined;
-  applyUploadEdits(upload, body);
+  applyUploadEdits(upload, withMrn(body, mrnOf(upload))); // the MRN never changes
   const dept = await findDepartment(upload.dept);
   let changed = null;
   if (upload.status === UPLOAD_STATUS.PUBLISHED && upload.chart) {
@@ -460,6 +477,7 @@ const updateUpload = async (id, { dept: newDept, sourceName, sourceFile, confirm
 const setDifficulty = async (id, difficulty) => {
   const upload = await findUpload(id);
   const dept = await Department.findById(upload.dept).select('name').lean();
+  if (upload.chart) await pinDepartment(upload.dept); // older level packs count charts of one difficulty
   upload.difficulty = difficulty;
   await upload.save();
   if (upload.chart) await Chart.updateOne({ _id: upload.chart }, { $set: { difficulty } });
@@ -479,6 +497,7 @@ const setDepartment = async (id, deptKey) => {
     if (await ChartResult.exists({ chart: chart._id })) {
       throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay in its department');
     }
+    await pinDepartment(chart.dept);
     for (let attempt = 0; ; attempt += 1) {
       const last = await Chart.findOne({ dept: dept._id }).sort({ position: -1 }).select('position').lean();
       try {
@@ -491,6 +510,7 @@ const setDepartment = async (id, deptKey) => {
     const later = await Chart.find({ dept: chart.dept, position: { $gt: chart.position } }).sort({ position: 1 }).select('_id position').lean();
     for (const c of later) await Chart.updateOne({ _id: c._id }, { $set: { position: c.position - 1 } });
     await ChartWork.updateMany({ chart: chart._id }, { $set: { dept: dept._id } });
+    await moveChart(chart._id, dept._id);
   }
   upload.dept = dept._id;
   await upload.save();

@@ -2,6 +2,7 @@
    Submitted charts of the auditor's assigned students. Tabs from the server (config/auditors.js AUDIT_QUEUE_TABS);
    filters: department, priority (low auto-score), student (?student= from My Students), search.
    Data: GET /audits/queue (server-paged). Styles: .ad-* / .au-* in refinements.css */
+import { mrnLabel } from '../../utils/mrn.js';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../../components/ui/DataTable.jsx';
@@ -62,7 +63,7 @@ export default function AuditQueue() {
               </span>
             )}
           </b>
-          <small>{[r.title, workTypeLabel(r.workType)].filter(Boolean).join(' · ')}</small>
+          <small>{[mrnLabel(r.mrn), r.title, workTypeLabel(r.workType)].filter(Boolean).join(' · ')}</small>
         </span>
       ),
     },
@@ -125,7 +126,7 @@ export default function AuditQueue() {
         <label className="ad-search">
           <i className="bi bi-search" aria-hidden="true" />
           <span className="sr-only">Search charts</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chart ID or student…" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search MRN, chart ID or student…" />
         </label>
       </div>
 

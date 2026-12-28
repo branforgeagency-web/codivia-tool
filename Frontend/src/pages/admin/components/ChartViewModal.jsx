@@ -1,3 +1,4 @@
+import { mrnLabel } from '../../../utils/mrn.js';
 import { useNavigate } from 'react-router-dom';
 import { PATHS } from '../../../routes/paths.js';
 
@@ -21,6 +22,7 @@ export function AdminChartView({ chart, onClose }) {
             <h3>{chart.title}</h3>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
               {chart.id +
+                (chart.mrn ? ' · ' + mrnLabel(chart.mrn) : '') +
                 ' · ' +
                 chart.deptName +
                 ' · ' +

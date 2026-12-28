@@ -105,9 +105,64 @@ const AUDIT_EMAILS = {
   },
 };
 
+// Account and purchase emails (email/account.js). The welcome email shows the password the student typed (user's choice, 2026-12-28).
+const ACCOUNT_EMAILS = {
+  // Only accounts / payments this recent are emailed, so switching emails on never writes to old ones.
+  recentDays: 2,
+  welcome: {
+    enabled: true,
+    subject: 'Welcome to Codivia: your sign-in details',
+    heading: 'Your Codivia account is ready',
+    intro: 'Hello {student}, thank you for signing up. Use these details to sign in to the Codivia website and the Codivia practice software.',
+    next: 'Keep this email private and do not share your password. If you forget it, contact your administrator.',
+    rows: ['signInEmail', 'password', 'studentId'],
+    labels: { signInEmail: 'Sign-in email', password: 'Password', studentId: 'Student ID', button: 'Sign in to Codivia' },
+    passwordText: 'The one you chose when you signed up', // only when the password did not reach us
+    path: '/sign-in',
+  },
+  purchase: {
+    enabled: true,
+    subject: 'Codivia – Payment received: {item}',
+    heading: 'Your charts are ready',
+    intro: 'Hello {student}, we received your payment. Thank you.',
+    nextPicks: 'Sign in and open Choose Charts to pick your charts, from any department and any difficulty.',
+    nextReady: 'Sign in and open My Charts to start. Your charts are already there.',
+    rows: ['item', 'charts', 'price', 'discount', 'amount', 'paidAt', 'expiresAt', 'orderId', 'paymentId'],
+    labels: { item: 'Item', charts: 'Charts', price: 'Price', discount: 'Coupon', amount: 'Amount paid', paidAt: 'Paid on', expiresAt: 'Access until', orderId: 'Order ID', paymentId: 'Payment ID', button: 'Open Codivia' },
+    discountText: '{code} (−{discount})',
+    pathPicks: '/choose-charts',
+    pathReady: '/charts',
+  },
+  // Every time the student adds charts from a bought pack (Choose Charts).
+  chartsAdded: {
+    enabled: true,
+    subject: 'Codivia – Charts added: {count}',
+    heading: 'Your charts were added',
+    intro: 'Hello {student}, these charts are now in My Charts.',
+    next: 'Sign in and open My Charts to start. Charts you added cannot be removed or changed for others.',
+    rows: ['count', 'left', 'expiresAt'],
+    labels: { count: 'Charts added', left: 'Left to choose', expiresAt: 'Access until', list: 'Your charts', button: 'Open My Charts' },
+    path: '/charts',
+  },
+  // One per order, however many times the student tried.
+  paymentFailed: {
+    enabled: true,
+    subject: 'Codivia – Payment failed: {item}',
+    heading: 'Your payment did not go through',
+    intro: 'Hello {student}, your payment could not be completed, so no charts were added to your account.',
+    next: 'You can try again with another card, UPI or bank. If money was debited, your bank normally returns it within 5–7 working days. If you have already paid on a later try, please ignore this email.',
+    rows: ['item', 'charts', 'amount', 'reason', 'method', 'failedAt', 'orderId', 'paymentId'],
+    labels: { item: 'Item', charts: 'Charts', amount: 'Amount', reason: 'Reason', method: 'Payment method', failedAt: 'Tried on', orderId: 'Order ID', paymentId: 'Payment ID', button: 'Try again' },
+    methods: { card: 'Card', upi: 'UPI', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' },
+    // Only an order in one of these states is emailed: a later try may have worked.
+    statuses: ['created', 'expired'],
+    path: '/buy-charts',
+  },
+};
+
 const EMAIL_LIMITS = { remarks: 1500, reply: 400, replies: 10, findings: 15, comment: 300 };
 
 // chartButton: show the "Open chart in Codivia" button (and link in the text part).
 const EMAIL_OPTIONS = { chartButton: false };
 
-module.exports = { EMAIL_BRAND, EMAIL_THEME, EMAIL_FORMATS, EMAIL_LABELS, EMAIL_VERDICTS, AUDIT_EMAILS, EMAIL_LIMITS, EMAIL_OPTIONS };
+module.exports = { EMAIL_BRAND, EMAIL_THEME, EMAIL_FORMATS, EMAIL_LABELS, EMAIL_VERDICTS, AUDIT_EMAILS, ACCOUNT_EMAILS, EMAIL_LIMITS, EMAIL_OPTIONS };

@@ -31,19 +31,9 @@ export function PackageAdminCard({ pkg, currency, onPreview, onEdit, onToggleSta
 
       <ul className="pa-facts">
         <li>
-          <i className="bi bi-folder2" aria-hidden="true" />
-          {pkg.department ? pkg.department.name : pkg.dept}
-        </li>
-        <li>
           <i className="bi bi-file-earmark-medical" aria-hidden="true" />
-          {pkg.chartCount.toLocaleString()} charts
+          {pkg.chartCount.toLocaleString()} charts · any department
         </li>
-        {pkg.levelLabel && (
-          <li>
-            <i className="bi bi-bar-chart-steps" aria-hidden="true" />
-            {pkg.levelLabel}
-          </li>
-        )}
         <li>
           <i className="bi bi-clock" aria-hidden="true" />
           {pkg.accessDays} days access

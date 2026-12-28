@@ -177,8 +177,8 @@ export function AssignStudentsForm({ auditor, onClose, onSaved }) {
       ) : !departments.length ? (
         <div className="aa-empty">
           <i className="bi bi-people" aria-hidden="true" />
-          <h3>No students allocated yet</h3>
-          <p>Allocate department charts to students first (Users → Students → Manage access), then assign them to an auditor.</p>
+          <h3>No students with charts yet</h3>
+          <p>Students show here once they have charts: given by you (Users → Students → Manage access) or bought and chosen by them.</p>
         </div>
       ) : (
         <div className="aa">
@@ -198,7 +198,7 @@ export function AssignStudentsForm({ auditor, onClose, onSaved }) {
             <header className="aa-panel-head">
               <div>
                 <h3>{current ? current.name : ''}</h3>
-                <span className="aa-muted">{students ? `${students.length} student${students.length === 1 ? '' : 's'} allocated` : 'Loading…'}</span>
+                <span className="aa-muted">{students ? `${students.length} student${students.length === 1 ? '' : 's'} with charts` : 'Loading…'}</span>
               </div>
               <label className="aa-search">
                 <i className="bi bi-search" aria-hidden="true" />
@@ -228,7 +228,7 @@ export function AssignStudentsForm({ auditor, onClose, onSaved }) {
               ) : !shown.length ? (
                 <div className="aa-empty small">
                   <i className="bi bi-search" aria-hidden="true" />
-                  <p>{students.length ? 'No students match.' : 'No students are allocated to this department.'}</p>
+                  <p>{students.length ? 'No students match.' : 'No students have charts in this department.'}</p>
                 </div>
               ) : (
                 <ul className="aa-list">

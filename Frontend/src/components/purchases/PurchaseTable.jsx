@@ -22,6 +22,30 @@ export function PurchaseState({ state, states }) {
   return <span className={'pu-state ' + (s.tone || 'muted')}>{s.label}</span>;
 }
 
+// What the purchase unlocked: a balance ("12 of 50 chosen") or an older pack's fixed set ("CARDIO 1–50").
+function Unlocked({ charts, levelLabel }) {
+  const picks = charts.total != null;
+  const more = picks ? charts.depts.map((d) => `${d.dept} ${d.count}`).join(' · ') : levelLabel && `${levelLabel} charts`;
+  return (
+    <div className="pu-user">
+      <span className="pu-plain">{picks ? `${charts.picked} of ${charts.total} chosen` : `${charts.dept} ${charts.start}–${charts.end}`}</span>
+      {more && <span>{more}</span>}
+    </div>
+  );
+}
+
+function Amount({ r, currency }) {
+  if (!r.coupon) return formatMoney(r.amount, currency);
+  return (
+    <div className="pu-user">
+      <span className="pu-plain">{formatMoney(r.amount, currency)}</span>
+      <span>
+        {r.coupon.code} −{formatMoney(r.coupon.discount, currency)}
+      </span>
+    </div>
+  );
+}
+
 function columns({ withUser, states, currency, text }) {
   const cols = [];
   if (withUser) {
@@ -51,7 +75,7 @@ function columns({ withUser, states, currency, text }) {
         </div>
       ),
     },
-    { key: 'amount', header: 'Amount', align: 'right', sortable: true, sortValue: (r) => r.amount, render: (r) => formatMoney(r.amount, currency) },
+    { key: 'amount', header: 'Amount', align: 'right', sortable: true, sortValue: (r) => r.amount, render: (r) => <Amount r={r} currency={currency} /> },
     { key: 'method', header: 'Method', render: (r) => r.method || '—' },
     { key: 'paidAt', header: 'Paid on', sortable: true, sortValue: (r) => r.paidAt || '', render: (r) => formatDate(r.paidAt) },
     {
@@ -72,12 +96,7 @@ function columns({ withUser, states, currency, text }) {
       header: 'Charts unlocked',
       render: (r) =>
         r.charts ? (
-          <div className="pu-user">
-            <span className="pu-plain">
-              {r.charts.dept} {r.charts.start}–{r.charts.end}
-            </span>
-            {r.package.levelLabel && <span>{r.package.levelLabel} charts</span>}
-          </div>
+          <Unlocked charts={r.charts} levelLabel={r.package.levelLabel} />
         ) : (
           <span className="pu-user">
             <span>{r.state === 'refunded' ? '—' : (text && text.notUnlocked) || 'Pending'}</span>

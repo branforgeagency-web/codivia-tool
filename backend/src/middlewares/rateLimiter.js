@@ -1,6 +1,7 @@
 const { rateLimit } = require('express-rate-limit');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
+const { RESUME_LIMITS } = require('../config/resumes');
 
 const limiter = (windowMs, limit, message, extra = {}) =>
   rateLimit({
@@ -20,4 +21,9 @@ const registerLimiter = limiter(60 * 60 * 1000, 10, 'Too many sign-ups from this
 
 const verifyLimiter = limiter(15 * 60 * 1000, 30, 'Too many certificate checks. Try again later.');
 
-module.exports = { loginLimiter, refreshLimiter, registerLimiter, verifyLimiter };
+// Per user, not per network: a classroom shares one address. Use after auth().
+const photoLimiter = limiter(60 * 60 * 1000, RESUME_LIMITS.photoUploadsPerHour, 'Too many photo uploads. Try again in an hour.', {
+  keyGenerator: (req) => String(req.user._id),
+});
+
+module.exports = { loginLimiter, refreshLimiter, registerLimiter, verifyLimiter, photoLimiter };

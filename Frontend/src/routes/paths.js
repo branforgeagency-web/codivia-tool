@@ -4,13 +4,16 @@ export const PATHS = {
   // student
   dashboard: '/dashboard',
   charts: '/charts',
+  chooseCharts: '/choose-charts',
+  buyCharts: '/buy-charts', // the Buy charts tab of the Choose Charts page
   progress: '/progress',
   codeSearch: '/code-search',
   guidelines: '/guidelines',
   drugReference: '/drug-reference',
   certificate: '/certificate',
   myCertificates: '/my-certificates',
-  myPurchases: '/my-purchases',
+  myPurchases: '/my-purchases', // what the student bought
+  myPurchasesBuy: '/my-purchases/buy', // its Buy charts tab
   resume: '/resume',
   // admin
   adminOverview: '/admin/overview',
@@ -22,6 +25,7 @@ export const PATHS = {
   adminActivity: '/admin/activity',
   adminAudit: '/admin/audit',
   adminPackages: '/admin/packages',
+  adminCoupons: '/admin/coupons',
   adminPurchases: '/admin/purchases',
   adminGuidelineLibrary: '/admin/guideline-library',
   // auditor

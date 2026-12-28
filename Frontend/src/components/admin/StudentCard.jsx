@@ -2,7 +2,8 @@
  * completed / allocated / accuracy / departments, allocated department ranges, and the
  * "View performance" and "Manage access" actions. Same look as AdminDeptCard (.dc-* styles).
  * Props: student (a GET /admin/students card: { uid, id, name, email, status, progress: { worked, allocated, avg },
- *        departments: [{ key, name, start, end, assigned, worked, complete }] }), onPerf(student), onAllocate(student),
+ *        departments: [{ key, name, start, end, assigned, bought, worked, complete }], balance: { total, picked, left } }),
+ *        onPerf(student), onAllocate(student),
  *        onEdit(student) / onToggleStatus(student) — optional, show the pencil / disable-enable buttons.
  *        student.accountStatus 'disabled' dims the card and shows the Disabled badge.
  * Styles: .dc-* and .sc-* in styles/refinements.css
@@ -30,12 +31,14 @@ export const STUDENT_STATUS = Object.freeze({
 });
 
 // One chip per allocated department: "Cardiology · 1–50 · 12/50", or with a level
-// "Cardiology · Beginner 1–20 · 3/20" (student.departments from the API).
+// "Cardiology · Beginner 1–20 · 3/20"; charts the student bought: "Cardiology · 5 bought · 3/5".
 const levelText = (level) => (level && level !== 'all' ? level.charAt(0).toUpperCase() + level.slice(1) + ' ' : '');
 function deptChips(student) {
   return (student.departments || []).map((d) => ({
     dk: d.key,
-    text: d.name + ' · ' + levelText(d.level) + d.start + '–' + d.end + ' · ' + d.worked + '/' + d.assigned,
+    text: [d.name, d.start != null && levelText(d.level) + d.start + '–' + d.end, d.bought && d.bought + ' bought', d.worked + '/' + d.assigned]
+      .filter(Boolean)
+      .join(' · '),
     complete: d.complete,
   }));
 }
@@ -120,8 +123,11 @@ export function StudentCard({ student, onPerf, onAllocate, onEdit, onToggleStatu
       )}
 
       <div className="sc-depts">
+        {student.balance && student.balance.total > 0 && (
+          <span className="sc-chip">{`Bought ${student.balance.total} · chosen ${student.balance.picked} · left ${student.balance.left}`}</span>
+        )}
         {chips.length === 0 ? (
-          <span className="sc-none">No departments allocated yet.</span>
+          <span className="sc-none">{student.balance && student.balance.total > 0 ? 'No charts chosen yet.' : 'No departments allocated yet.'}</span>
         ) : (
           <>
             {shown.map((c) => (

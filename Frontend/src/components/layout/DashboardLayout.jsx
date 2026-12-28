@@ -51,7 +51,7 @@ export function DashboardLayout({
     return () => window.removeEventListener('keydown', onKey);
   }, [navOpen]);
   const currentPage = navItems.find(
-    (item) => pathname === item.path || pathname.startsWith(item.path + '/'),
+    (item) => [item.path, ...(item.also || [])].some((p) => pathname === p || pathname.startsWith(p + '/')),
   );
   return (
     <div className={'dashboard-layout ' + (navOpen ? 'nav-open' : 'nav-closed')}>

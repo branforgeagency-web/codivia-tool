@@ -12,10 +12,11 @@ const router = express.Router();
 router.use(auth(ROLES.ADMIN));
 
 router.post('/extract', uploadChartFile, c.extractText);
+router.get('/next-mrn', c.getNextMrn); // { mrn } the next saved chart will get (declared before /:uploadId)
 
 router
   .route('/')
-  .get(validate(v.getUploads), c.getUploads) // newest first, paged (10), ?status=draft|published
+  .get(validate(v.getUploads), c.getUploads) // newest first, paged (10), ?status=draft|published&search=
   .post(validate(v.createUpload), c.createUpload); // status 'published' also adds it to the chart pool
 
 router.patch('/:uploadId/status', validate(v.setStatus), c.setStatus); // publish / back to draft

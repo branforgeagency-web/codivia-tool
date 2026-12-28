@@ -1,9 +1,12 @@
 const { authService } = require('../services');
+const { welcomeEmail } = require('../email');
 const httpStatus = require('../utils/httpStatus');
 const requestMeta = require('../utils/requestMeta');
 
 const register = async (req, res) => {
-  res.status(httpStatus.CREATED).json(await authService.register(req.body));
+  const { user } = await authService.register(req.body);
+  welcomeEmail(user._id, req.body.password); // not awaited, never throws
+  res.status(httpStatus.CREATED).json({ user });
 };
 
 const login = async (req, res) => {

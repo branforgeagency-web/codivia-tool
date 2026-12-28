@@ -3,6 +3,7 @@
    charts waiting for audit and the latest completed audits (GET /audits/queue, server-paged; rows
    per page from GET /audits/meta limits.dashboardPageSize).
    Styles: .ad-* / .au-* in auditor.css */
+import { mrnLabel } from '../../utils/mrn.js';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
@@ -49,7 +50,7 @@ function MiniList({ title, status, limit, empty, more }) {
                     {r.chart} {r.title ? '· ' + r.title : ''}
                   </b>
                   <small>
-                    {r.student.name} ({r.student.id}) · {r.deptName}
+                    {r.mrn ? `${mrnLabel(r.mrn)} · ` : ''}{r.student.name} ({r.student.id}) · {r.deptName}
                   </small>
                 </span>
                 <ScorePill row={r} />

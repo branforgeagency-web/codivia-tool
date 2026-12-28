@@ -249,7 +249,8 @@ function Field({ label, children, span }) {
 // inpatient = inpatient hospital (facility) claim: POA, disposition, DRG validation work.
 // ip = inpatient encounter (facility or professional): admit / discharge / LOS banner fields.
 // encounterNote: shown under the encounter type (e.g. the chart has student work, so a change needs confirming).
-export function CaseFields({ value: c, onChange, inpatient, ip = inpatient, lists, onError, errors, encounterNote }) {
+// mrn = the chart's number, given by the server (shown, never typed).
+export function CaseFields({ value: c, onChange, mrn, inpatient, ip = inpatient, lists, onError, errors, encounterNote }) {
   const [busyDoc, setBusyDoc] = useState(false);
   // Fields with a problem (paths from caseIssues) get a red border; data-field lets the page jump to them.
   const flag = (path) => ({ 'data-field': path, 'aria-invalid': errors && errors.has(path) ? true : undefined });
@@ -397,9 +398,11 @@ export function CaseFields({ value: c, onChange, inpatient, ip = inpatient, list
       {/* encounter banner */}
       <div style={sec}>
         <h4 style={h4}>Encounter (patient banner)</h4>
-        <p style={hint}>Shown at the top of the workspace and in the queue. Leave blank to read MRN, date, payer and provider from the record header.</p>
+        <p style={hint}>Shown at the top of the workspace and in the queue. Leave blank to read date, payer and provider from the record header. The MRN is given automatically.</p>
         <div style={grid(4)}>
-          <Field label="MRN">{text('encounter.mrn')}</Field>
+          <Field label="MRN (automatic)">
+            <input value={mrn || ''} placeholder="Given when saved" readOnly style={{ ...inp, background: 'var(--bg)' }} />
+          </Field>
           <Field label="Account">{text('encounter.acct')}</Field>
           <Field label="Encounter ID">{text('encounter.encounterId')}</Field>
           {ip ? <Field label="LOS (days)">{text('encounter.los')}</Field> : <Field label="Date of service">{text('encounter.dos', 'MM/DD/YYYY')}</Field>}

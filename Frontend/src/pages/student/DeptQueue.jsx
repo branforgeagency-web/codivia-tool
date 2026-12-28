@@ -14,7 +14,6 @@ import { post } from '../../services/apiHelper.js';
 import { MY_CHART_REDO, MY_DEPT_CHARTS } from '../../services/endpoints.js';
 import { errorText } from '../../utils/apiError.js';
 import { useReference, workTypeInfo } from '../../hooks/useReference.js';
-import { PackStrip } from '../../components/purchases/PackStrip.jsx';
 
 // ---- Student: one department's chart queue ----
 // Data: GET /my-charts/:dept/charts — the signed-in student's allocated charts, 10 per page.
@@ -229,9 +228,8 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
       </button>
       <div className="page-head">
         <h1>{d.name}</h1>
-        <p>{(sum.allAssigned ?? sum.assigned) + ' charts allocated to you · ' + (d.elements || []).map((x) => ELEMENT_LABELS[x] || x).join(' · ')}</p>
+        <p>{(sum.allAssigned ?? sum.assigned) + ' charts in your list · ' + (d.elements || []).map((x) => ELEMENT_LABELS[x] || x).join(' · ')}</p>
       </div>
-      <PackStrip packs={sum.packs} />
       <div className="stat-row">
         {/* Tiles per coding setting come from the backend (config/codingSettings.js). */}
         {(sum.tiles || []).map((t, i) => (
@@ -322,8 +320,8 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
         </div>
         {list.total === 0 ? (
           <div style={{ textAlign: 'center', padding: '14px', color: 'var(--muted)', fontSize: 13 }}>
-            <strong>{!sum.assigned ? 'No charts allocated yet' : status === 'deferred' ? 'Nothing deferred' : status === 'done' ? 'No completed charts yet' : 'No matching charts'}</strong>
-            <p>{!sum.assigned ? 'Your trainer can assign charts to this department.' : search || type !== 'all' ? 'Try a different search.' : status === 'todo' ? 'Everything in this allocation is worked. Nice!' : ''}</p>
+            <strong>{!sum.assigned ? 'No open charts here' : status === 'deferred' ? 'Nothing deferred' : status === 'done' ? 'No completed charts yet' : 'No matching charts'}</strong>
+            <p>{!sum.assigned ? 'Choose charts for this department on the Choose Charts page, or ask your trainer.' : search || type !== 'all' ? 'Try a different search.' : status === 'todo' ? 'Everything in this list is worked. Nice!' : ''}</p>
             {sum.assigned > 0 && (search || type !== 'all') && (
               <button
                 className="btn btn-ghost"
@@ -369,7 +367,7 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   );
 }
 
-// route: /charts/:dept — only departments allocated to the student
+// route: /charts/:dept — only departments the student has charts in
 export default function DeptQueuePage() {
   const { dept } = useParams();
   const { stu, results, forgetResult } = useStudent();

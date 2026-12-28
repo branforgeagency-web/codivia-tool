@@ -7,6 +7,7 @@ const { CHART_STATUS_FILTERS } = require('../config/adminCharts');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
+const { mrnOf, MRN_EXPR, mrnSearch, withMrn } = require('../utils/chartMrn');
 
 const SORT = {
   position: { dept: 1, position: 1 },
@@ -17,7 +18,7 @@ const SORT = {
 
 // A chart as the frontend holds it (window.CHART_DATA entries): id, dept, ..., answerKey, handwritten,
 // plus uploaded / source. `record` (the long clinical note) only comes with GET /:chartId.
-const toChart = ({ _id, levelRank, source, createdAt, updatedAt, __v, ...c }) => ({ id: _id, ...c, uploaded: source === 'upload', source });
+const toChart = ({ _id, levelRank, source, createdAt, updatedAt, __v, ...c }) => ({ id: _id, ...c, mrn: c.mrn ?? mrnOf(c), uploaded: source === 'upload', source });
 
 // { all, beginner, moderate, advanced, handwritten } for the charts matching `match`.
 const countStatuses = async (match) => {
@@ -113,7 +114,7 @@ const queryCharts = async ({ dept, status = 'all', search, sortBy = 'position', 
   else if (status !== 'all') match.difficulty = status;
   if (search) {
     const pattern = new RegExp(escapeRegex(search), 'i');
-    match.$or = [{ _id: pattern }, { title: pattern }, { 'patient.name': pattern }, { 'answerKey.code': pattern }];
+    match.$or = [{ _id: pattern }, { title: pattern }, { 'patient.name': pattern }, { 'answerKey.code': pattern }, ...mrnSearch(search)];
   }
 
   const dir = order === 'asc' ? 1 : -1;
@@ -123,7 +124,7 @@ const queryCharts = async ({ dept, status = 'all', search, sortBy = 'position', 
       { $match: match },
       { $addFields: { levelRank: { $indexOfArray: [DIFFICULTIES, '$difficulty'] } } },
       { $sort: sort },
-      { $facet: { rows: [{ $skip: (page - 1) * limit }, { $limit: limit }, { $project: { record: 0 } }], total: [{ $count: 'n' }] } },
+      { $facet: { rows: [{ $skip: (page - 1) * limit }, { $limit: limit }, { $addFields: { mrn: MRN_EXPR } }, { $project: { record: 0 } }], total: [{ $count: 'n' }] } },
     ]),
     countStatuses(scope),
   ]);
@@ -152,10 +153,11 @@ const getChart = async (chartId) => {
 // the edit are graded against the new answer key. An uploaded chart's upload record is kept in step.
 // Changing the encounter / billing type of a chart students have worked needs confirmEncounterChange
 // (see chartUpload.service applyChartFields); the change is returned for the audit log.
-const updateChart = async (chartId, { confirmEncounterChange, ...body }, actor) => {
+const updateChart = async (chartId, { confirmEncounterChange, ...edits }, actor) => {
   const chart = await Chart.findById(chartId);
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found');
   const cur = chart.toObject();
+  const body = withMrn(edits, mrnOf(cur)); // the MRN never changes
   const next = {
     encounterType: body.encounterType ?? cur.encounterType,
     billingType: body.billingType !== undefined ? body.billingType : cur.billingType,

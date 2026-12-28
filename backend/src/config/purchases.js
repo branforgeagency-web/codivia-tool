@@ -1,4 +1,4 @@
-// Package purchases made on the home site (Razorpay). The home app writes `home_payments`; we only read it.
+// Purchases of packages, made on the website or on Buy Charts (Razorpay). The home app writes `home_payments`; we only read it.
 
 const PAYMENT_STATUS = Object.freeze({ CAPTURED: 'captured', REFUNDED: 'refunded' });
 
@@ -23,9 +23,9 @@ const PAYMENT_METHODS = Object.freeze({ upi: 'UPI', card: 'Card', netbanking: 'N
 
 const PURCHASE_TEXT = Object.freeze({
   title: 'Purchases',
-  subtitle: 'Packages bought on the Codivia website. Read-only — payments are recorded by the website.',
-  myTitle: 'My Purchases',
-  mySubtitle: 'Packages you bought on the Codivia website.',
+  subtitle: 'Packages and charts bought on the website or in this software. Read-only: payments are recorded by the website.',
+  myTitle: 'What you bought',
+  mySubtitle: 'Your packages, here and on the website.',
   empty: 'No purchases yet.',
   neverExpires: 'No expiry',
   notUnlocked: 'Unlocks at next sign-in', // purchase not turned into charts yet (student hasn't opened their charts since)

@@ -17,7 +17,7 @@ const GRANT_STATES = Object.freeze({
 const CHART_LOCKS = Object.freeze({
   expired: {
     label: 'Access expired',
-    hint: 'Your {pack} access ended on {date}. Your saved work and scores are kept; buy the pack again to continue.',
+    hint: 'Your {pack} access ended on {date}. Your saved work and scores are kept; buy a package in My Purchases to get this chart again.',
   },
   refunded: {
     label: 'Refunded',

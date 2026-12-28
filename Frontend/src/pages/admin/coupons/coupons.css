@@ -1,0 +1,13 @@
+/* Admin Coupons page (.co-*). Table cells and status chips: components/purchases/purchases.css */
+.co-page .ad-toolbar { align-items: center; }
+.co-code { font-family: var(--font-mono); letter-spacing: 0.03em; }
+.co-acts { display: inline-flex; gap: 6px; }
+.co-acts button { width: 34px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font-size: 15px; cursor: pointer; }
+.co-acts button:hover { border-color: #f26722; color: #f26722; background: #fff7f1; }
+.co-acts button.danger:hover { border-color: #dc2626; color: #dc2626; background: #fef2f2; }
+.co-acts .bi-toggle-on { color: #15a06a; }
+.co-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.co-row.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 640px) {
+  .co-row, .co-row.three { grid-template-columns: 1fr; }
+}

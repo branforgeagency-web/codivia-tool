@@ -9,7 +9,8 @@ const AUDIT_CATEGORIES = Object.freeze([
   { key: 'departments', label: 'Departments' },
   { key: 'work', label: 'Chart work' },
   { key: 'auditors', label: 'Auditors & audits' },
-  { key: 'packages', label: 'Packages' },
+  { key: 'packages', label: 'Packages & prices' },
+  { key: 'coupons', label: 'Coupons' },
   { key: 'guidelines', label: 'Guideline library' },
 ]);
 const AUDIT_CATEGORY_KEYS = Object.freeze(AUDIT_CATEGORIES.map((c) => c.key));
@@ -62,6 +63,12 @@ const AUDIT_ACTIONS = Object.freeze({
   'package.disable': { category: 'packages', label: 'Disabled package' },
   'package.enable': { category: 'packages', label: 'Enabled package' },
   'package.delete': { category: 'packages', label: 'Deleted package' },
+
+  'coupon.create': { category: 'coupons', label: 'Created coupon' },
+  'coupon.update': { category: 'coupons', label: 'Edited coupon' },
+  'coupon.disable': { category: 'coupons', label: 'Disabled coupon' },
+  'coupon.enable': { category: 'coupons', label: 'Enabled coupon' },
+  'coupon.delete': { category: 'coupons', label: 'Deleted coupon' },
 
   'guideline.folder.create': { category: 'guidelines', label: 'Created guideline folder' },
   'guideline.folder.rename': { category: 'guidelines', label: 'Renamed guideline folder' },

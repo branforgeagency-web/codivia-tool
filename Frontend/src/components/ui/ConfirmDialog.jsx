@@ -83,6 +83,7 @@ export function ConfirmDialog({
           )}
           {onConfirm && (
             <button type="button" className={'dc-action cf-btn ' + tone} onClick={confirm} disabled={busy || !matches} autoFocus={!typeToConfirm}>
+              {busy && <i className="bi bi-arrow-repeat cf-spin" aria-hidden="true" />}
               {busy ? busyLabel : confirmLabel}
             </button>
           )}

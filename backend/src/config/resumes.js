@@ -3,6 +3,8 @@
 
 const DEFAULT_RESUME_TEMPLATE = 'header-band-teal';
 
+const RESUME_PHOTO_FOLDER = 'resumePhotos'; // config/media.js
+
 const RESUME_LIMITS = Object.freeze({
   perUser: 20, // saved resumes per user
   title: 100,
@@ -10,7 +12,8 @@ const RESUME_LIMITS = Object.freeze({
   url: 300,
   summary: 2000,
   text: 1000, // a bullet / project line
-  photo: 700 * 1024, // data URL length (~500 KB image); the builder shrinks photos before saving
+  photo: 700 * 1024, // older resumes hold the image itself (data URL); new ones hold a short S3 key
+  photoUploadsPerHour: 40, // per user
   highlights: 3,
   items: 20, // entries per list (experience, education ...)
   bullets: 20,
@@ -45,6 +48,7 @@ const RESUME_CONTENT_FIELDS = Object.freeze([
 
 module.exports = {
   DEFAULT_RESUME_TEMPLATE,
+  RESUME_PHOTO_FOLDER,
   RESUME_LIMITS,
   RESUME_SORT_FIELDS,
   RESUME_CONTENT_FIELDS,

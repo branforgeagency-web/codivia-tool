@@ -16,13 +16,13 @@ const SETTING_INFO = Object.freeze({
   OP: {
     label: 'Outpatient / Professional',
     codeSets: ['E/M', 'CPT', 'HCPCS', 'ICD-10-CM'],
-    empty: 'No outpatient / professional charts allocated yet',
+    empty: 'No outpatient / professional charts yet',
     // Stat tiles on the department page, in order (values: myChart.service getMyQueue).
     tiles: [
-      { key: 'assigned', label: 'Allocated', sub: 'assigned to you' },
-      { key: 'worked', label: 'Worked', sub: 'in this allocation' },
+      { key: 'assigned', label: 'Charts', sub: 'in your list' },
+      { key: 'worked', label: 'Worked', sub: 'of your charts' },
       { key: 'avg', label: 'Avg Accuracy', sub: 'across worked' },
-      { key: 'percent', label: 'Progress', sub: 'of allocated charts worked' },
+      { key: 'percent', label: 'Progress', sub: 'of your charts worked' },
     ],
     columns: [
       { key: 'mrn', label: 'MRN · Chart' },
@@ -37,10 +37,10 @@ const SETTING_INFO = Object.freeze({
   IP: {
     label: 'Inpatient (IPDRG)',
     codeSets: ['ICD-10-CM', 'ICD-10-PCS', 'POA', 'MS-DRG'],
-    empty: 'No inpatient charts allocated yet',
+    empty: 'No inpatient charts yet',
     tiles: [
-      { key: 'assigned', label: 'Allocated', sub: 'assigned to you' },
-      { key: 'worked', label: 'Worked', sub: 'in this allocation' },
+      { key: 'assigned', label: 'Charts', sub: 'in your list' },
+      { key: 'worked', label: 'Worked', sub: 'of your charts' },
       { key: 'drgMatch', label: 'DRG match rate', sub: 'your MS-DRG = audited MS-DRG' },
       { key: 'cmi', label: 'CMI', sub: 'your case mix index · audited {cmiKey}' },
     ],

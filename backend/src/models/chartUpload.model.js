@@ -47,6 +47,9 @@ const uploadDocumentSchema = new mongoose.Schema(
 
 const chartUploadSchema = new mongoose.Schema(
   {
+    // Given by the server on the first save, never changed or reused (services/chartMrn.service.js); shown as
+    // encounter.mrn. Uploads from before 2026-12-28 only have the encounter.mrn of their file.
+    mrn: { type: String, immutable: true },
     dept: { type: String, required: true, uppercase: true, trim: true },
     title: { type: String, required: true, trim: true },
     record: { type: String, required: true },
@@ -91,6 +94,7 @@ const chartUploadSchema = new mongoose.Schema(
 );
 
 chartUploadSchema.index({ status: 1, createdAt: -1 });
+chartUploadSchema.index({ mrn: 1 }, { unique: true, partialFilterExpression: { mrn: { $type: 'string' } } });
 chartUploadSchema.plugin(toJSON);
 
 module.exports = mongoose.model('ChartUpload', chartUploadSchema);

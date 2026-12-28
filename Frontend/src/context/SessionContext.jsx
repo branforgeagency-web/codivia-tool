@@ -50,12 +50,13 @@ async function loadResults(issues) {
 }
 
 // A student's allocated departments from GET /my-charts (one page of 100 covers every department):
-// depts = { DEPT: { start, end } } for route checks, and the cards (name, pool, assigned…) for the dashboard.
+// depts = { DEPT: { start, end } | {} } for route checks ({} = bought charts, which have no range), and
+// the cards (name, pool, assigned…) for the dashboard.
 async function loadAllocations(issues) {
   try {
     const { results } = await get(MY_CHARTS, { params: { limit: 100 } });
     const cards = results || [];
-    return { depts: Object.fromEntries(cards.map((d) => [d.key, d.range])), cards };
+    return { depts: Object.fromEntries(cards.map((d) => [d.key, d.range || {}])), cards };
   } catch (e) {
     console.error('load allocations', e);
     issues.push('your allocated departments');
@@ -133,6 +134,13 @@ export function SessionProvider({ children }) {
     setSession(apiUser ? await toSession(apiUser) : null);
   }, []);
 
+  // The student added or removed charts (Choose Charts): their departments may have changed.
+  const refreshAllocations = useCallback(async () => {
+    const issues = [];
+    const { depts, cards } = await loadAllocations(issues);
+    if (!issues.length) setSession((s) => s && { ...s, user: { ...s.user, depts, deptCards: cards } });
+  }, []);
+
   // The refresh token was rejected (expired, revoked, account disabled): sign out.
   useEffect(() => {
     const onExpired = () => setSession(null);
@@ -170,6 +178,7 @@ export function SessionProvider({ children }) {
     bootError,
     retryBoot,
     reloadSession,
+    refreshAllocations,
     session,
     setSession,
     startSession,

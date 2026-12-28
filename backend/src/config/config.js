@@ -34,6 +34,7 @@ const config = {
     appUrl: (env.APP_URL || '').replace(/\/+$/, ''),
   },
   integration: { apiKey: env.INTEGRATION_API_KEY || '' },
+  home: { apiUrl: (env.HOME_API_URL || '').replace(/\/+$/, ''), apiKey: env.HOME_API_KEY || '', timeoutMs: env.HOME_API_TIMEOUT_MS },
 };
 
 module.exports = Object.freeze(config);

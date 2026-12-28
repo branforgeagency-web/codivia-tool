@@ -414,6 +414,17 @@
   text-transform: uppercase;
   pointer-events: none;
 }
+.pk-cta button.live {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.pk-card.featured .pk-cta button.live + small {
+  color: #c8cdd8;
+}
+.pk-cta button.live:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .pk-card.featured .pk-cta button {
   background: var(--pk-accent);
 }

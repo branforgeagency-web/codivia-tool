@@ -20,8 +20,9 @@
 }
 .pu-select:focus { outline: none; border-color: #f26722; box-shadow: 0 0 0 4px rgba(242, 103, 34, 0.12); }
 .pu-section { margin-top: 18px; }
+.pu-buy { text-decoration: none; }
 
-/* Bought packs strip (PackStrip): chart list header and My Charts card */
+/* Bought packs strip (PackStrip): Choose Charts */
 .pu-packs { list-style: none; margin: 10px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .pu-pack { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; }
 .pu-pack .bi { color: #f26722; }
@@ -30,7 +31,21 @@
 .pu-pack-name { font-weight: 600; color: var(--ink); }
 .pu-pack-name small { font-weight: 500; color: var(--muted); }
 .pu-pack-meta { color: var(--muted); flex: 1 1 auto; }
-.pu-packs.compact { margin: 8px 0 0; }
-.pu-packs.compact .pu-pack { padding: 6px 8px; font-size: 12px; gap: 6px; }
+/* Package details: the eye button on a My Charts card and its panel (PackDetails) */
+.pu-eye { display: inline-flex; align-items: center; align-self: flex-start; gap: 7px; margin: 10px 0 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.pu-eye .bi { font-size: 15px; color: #f26722; }
+.pu-eye:hover { border-color: #f26722; background: #fff3ea; }
+.pu-eye:focus-visible { outline: 2px solid #f26722; outline-offset: 2px; }
+.pu-details { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.pu-details li { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.pu-details header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 15px; }
+.pu-details header .bi { color: #f26722; }
+.pu-details header .dc-badge { margin-left: auto; }
+.pu-details li.expired, .pu-details li.refunded { background: #f7f7f8; }
+.pu-details li.expired .bi, .pu-details li.refunded .bi { color: var(--muted); }
+.pu-details dl { margin: 0; }
+.pu-details dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13.5px; }
+.pu-details dt { color: var(--muted); }
+.pu-details dd { margin: 0; font-weight: 600; color: var(--ink); }
 /* Chart row closed because its pack ended */
 .pu-lock { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; }

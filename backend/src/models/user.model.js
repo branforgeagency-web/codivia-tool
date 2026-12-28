@@ -25,6 +25,7 @@ const userSchema = new mongoose.Schema(
     status: { type: String, enum: ALL_USER_STATUSES, default: USER_STATUS.ACTIVE },
     passwordChangedAt: { type: Date, default: null, private: true },
     lastLoginAt: { type: Date, default: null },
+    welcomeEmailedAt: { type: Date, default: null, private: true }, // email/account.js
     createdBy: { type: ObjectId, ref: 'User', default: null },
     // Soft delete: hidden, but old references stay readable.
     deletedAt: { type: Date, default: null, private: true },

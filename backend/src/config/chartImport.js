@@ -4,6 +4,7 @@
 // Only the CHART block (or the whole file when it has no markers) becomes the record students read.
 const { DEMOGRAPHICS } = require('./demographics');
 const { CASE_LIMITS } = require('./chartUploads');
+const { MRN_LABELS } = require('./chartMrn');
 
 const CHART_IMPORT = Object.freeze({
   blocks: {
@@ -40,7 +41,7 @@ const CHART_IMPORT = Object.freeze({
       age: ['Age'],
     },
     encounter: {
-      mrn: ['MRN', 'Med Rec Num', 'Medical Record Number'],
+      mrn: MRN_LABELS,
       acct: ['Account #', 'Account', 'Account Number', 'HAR'],
       priority: ['Priority', 'Account Priority'], // workqueue priority (e.g. High, Routine)
       encounterId: ['Encounter ID', 'CSN'],

@@ -1,10 +1,11 @@
-const { Allocation, ChartResult, Department, User } = require('../models');
+const { Allocation, ChartResult, Department, PurchaseGrant, User } = require('../models');
 const { STUDENT_STATUS_FILTERS, BULK_ALLOCATION } = require('../config/adminStudents');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
 const { LIVE_STUDENT, countCharts, countLevels, poolOf, levelOf, rangeCount } = require('./allocation.service');
 const { ALL_LEVELS, ALLOCATION_LEVELS } = require('../config/allocations');
+const { balanceOf, chartsOf, grantsOf, isGrantOpen, syncGrants, syncNewPurchases } = require('./purchaseGrant.service');
 const userService = require('./user.service');
 const { ROLES } = require('../config/roles');
 const { USER_STATUS } = require('../config/userStatus');
@@ -57,8 +58,10 @@ const studentView = (s) => ({
 const buildCards = async () => {
   const students = await User.find(LISTED_STUDENT).select(STUDENT_FIELDS).sort({ name: 1, _id: 1 }).lean();
   const ids = students.map((s) => s._id);
-  const [allocations, scores, levels, departments] = await Promise.all([
+  await syncNewPurchases();
+  const [allocations, grants, scores, levels, departments] = await Promise.all([
     Allocation.find({ student: { $in: ids } }).select('student dept start end level').lean(),
+    PurchaseGrant.find({ student: { $in: ids } }).select('student mode chartCount charts.dept expiresAt revokedAt').lean(),
     ChartResult.aggregate([
       { $match: { student: { $in: ids } } },
       { $group: { _id: { student: '$student', dept: '$dept' }, n: { $sum: 1 }, sum: { $sum: '$accuracy' } } },
@@ -69,6 +72,8 @@ const buildCards = async () => {
   const nameOf = new Map(departments.map((d) => [d._id, d.name]));
   const orderOf = new Map(departments.map((d) => [d._id, d.order]));
   const allocBy = groupBy(allocations, 'student');
+  const grantsBy = groupBy(grants, 'student');
+  const now = new Date();
   const scoresBy = groupBy(scores.map((s) => ({ ...s._id, n: s.n, sum: s.sum })), 'student');
 
   return students.map((s) => {
@@ -92,6 +97,21 @@ const buildCards = async () => {
           complete: assigned > 0 && worked >= assigned,
         };
       });
+    // Bought charts (open packs): added to the department's card, or a card of their own.
+    const packs = grantsBy.get(String(s._id)) || [];
+    const bought = {};
+    packs.filter((g) => isGrantOpen(g, now)).forEach((g) => chartsOf(g).forEach((c) => (bought[c.dept] = (bought[c.dept] || 0) + 1)));
+    Object.entries(bought).forEach(([key, n]) => {
+      let d = depts.find((x) => x.key === key);
+      if (!d) {
+        d = { key, name: nameOf.get(key) || key, start: null, end: null, level: ALL_LEVELS, assigned: 0, worked: workedIn[key] || 0 };
+        depts.push(d);
+      }
+      d.bought = n;
+      d.assigned += n;
+      d.complete = d.worked >= d.assigned;
+    });
+    const balance = balanceOf(packs, now);
     const worked = myScores.reduce((n, x) => n + x.n, 0);
     const progress = {
       worked,
@@ -99,8 +119,8 @@ const buildCards = async () => {
       avg: average(myScores.reduce((n, x) => n + x.sum, 0), worked),
     };
     const view = studentView(s);
-    const status = view.accountStatus === USER_STATUS.DISABLED ? 'disabled' : !depts.length ? 'unallocated' : worked > 0 ? 'active' : 'idle';
-    return { ...view, status, progress, departments: depts };
+    const status = view.accountStatus === USER_STATUS.DISABLED ? 'disabled' : !depts.length && !balance.total ? 'unallocated' : worked > 0 ? 'active' : 'idle';
+    return { ...view, status, progress, departments: depts, balance };
   });
 };
 
@@ -150,6 +170,8 @@ const getStudent = async (userId) => {
 // other students' ranges there (so the form can flag overlaps while typing).
 const getStudentAllocations = async (userId) => {
   const s = await findStudent(userId);
+  await syncGrants(s);
+  const grants = await grantsOf(s._id);
   const [departments, levels, liveIds] = await Promise.all([
     Department.find({ isActive: true }).select('name icon group elements order').sort({ order: 1, _id: 1 }).lean(),
     countLevels(),
@@ -166,6 +188,7 @@ const getStudentAllocations = async (userId) => {
   return {
     student: studentView(s),
     levels: ALLOCATION_LEVELS, // the level choices (config/allocations.js)
+    balance: balanceOf(grants), // bought charts: { total, picked, left }; separate from this allocation
     departments: withCharts.map((d) => {
       const rows = byDept.get(d._id) || [];
       const mine = rows.find((a) => String(a.student) === String(s._id));
@@ -177,6 +200,7 @@ const getStudentAllocations = async (userId) => {
         elements: d.elements,
         pool: levels[d._id][ALL_LEVELS],
         pools: levels[d._id], // charts per level: { all, beginner, moderate, advanced }
+        bought: grants.filter((g) => isGrantOpen(g)).reduce((n, g) => n + chartsOf(g).filter((c) => c.dept === d._id).length, 0),
         range: mine ? { start: mine.start, end: mine.end, level: levelOf(mine) } : null,
         others: rows.filter((a) => a !== mine).map((a) => ({ name: nameOf.get(String(a.student)) || '', start: a.start, end: a.end, level: levelOf(a) })),
       };
@@ -218,17 +242,19 @@ const setStudentAllocations = async (userId, depts) => {
 };
 
 // ---------- Bulk allocate starter charts ----------
-// Every active student with NO allocation gets BULK_ALLOCATION.size charts in each starter department.
-// Ranges cycle through each pool so students start at different charts. Students who already have
-// any allocation are never touched.
+// Every active student with NO allocation and no open bought pack gets BULK_ALLOCATION.size charts in
+// each starter department. Ranges cycle through each pool so students start at different charts.
+// Students who already have any allocation are never touched.
 const bulkPlan = async () => {
-  const [students, allocated, departments, pools] = await Promise.all([
+  await syncNewPurchases();
+  const [students, allocated, buyers, departments, pools] = await Promise.all([
     User.find(LIVE_STUDENT).select('_id').sort({ name: 1, _id: 1 }).lean(),
     Allocation.distinct('student'),
+    PurchaseGrant.find().select('student expiresAt revokedAt').lean(),
     Department.find({ _id: { $in: BULK_ALLOCATION.depts } }).select('name').lean(),
     countCharts(BULK_ALLOCATION.depts),
   ]);
-  const has = new Set(allocated.map(String));
+  const has = new Set([...allocated, ...buyers.filter((g) => isGrantOpen(g)).map((g) => g.student)].map(String));
   const targets = students.filter((s) => !has.has(String(s._id)));
   const depts = BULK_ALLOCATION.depts
     .map((key) => ({ key, name: departments.find((d) => d._id === key)?.name || key, pool: pools[key] || 0 }))
