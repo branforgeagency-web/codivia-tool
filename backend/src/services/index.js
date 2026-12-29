@@ -11,6 +11,7 @@ module.exports.codingGuidelineService = require('./codingGuideline.service');
 module.exports.guidelineLibraryService = require('./guidelineLibrary.service');
 module.exports.resumeService = require('./resume.service');
 module.exports.certificateService = require('./certificate.service');
+module.exports.studentCertificateService = require('./studentCertificate.service');
 module.exports.chartResultService = require('./chartResult.service');
 module.exports.chartWorkService = require('./chartWork.service');
 module.exports.referenceService = require('./reference.service');

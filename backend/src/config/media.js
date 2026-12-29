@@ -43,6 +43,18 @@ const MEDIA_FOLDERS = Object.freeze({
     maxBytes: 2 * 1024 * 1024,
     types: Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }),
   }),
+  // My Certificates: a student's own files, private, only sent through GET /my-certificates/:id/file.
+  studentCertificates: Object.freeze({
+    label: 'Student certificates',
+    maxBytes: 10 * 1024 * 1024,
+    types: Object.freeze({
+      '.pdf': 'application/pdf',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+    }),
+  }),
   // Reference PDFs in the Coding Guidelines library (admin uploads, students view / download).
   guidelineFiles: Object.freeze({
     label: 'Coding guideline PDFs',
