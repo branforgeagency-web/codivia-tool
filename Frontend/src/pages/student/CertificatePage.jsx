@@ -79,7 +79,7 @@ export default function CertificatePage() {
       const info = deptInfo(departments, dept);
       previewCertificate = {
         id: 'test-preview',
-        certificateNo: 'TEST PREVIEW — NOT ISSUED',
+        certificateNo: 'NOT ISSUED',
         studentName: stu.name,
         deptName: info.name,
         elements: info.elements || [],

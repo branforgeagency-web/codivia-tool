@@ -5457,3 +5457,16 @@ tbody tr:hover {
   .cg-ch-body { padding: 0 12px 14px 14px; }
   .cg-sec-head { flex-wrap: wrap; gap: 4px 8px; }
 }
+
+/* Sidebar: Sign out, last item, scrolls with the list */
+.sidebar .side-signout { margin-top: auto; padding-top: 8px; border-top: 1px solid #f6d5c0; }
+.sidebar .side-foot + .side-signout { margin-top: 0; }
+.dashboard-layout.nav-closed .side-foot + .side-signout { margin-top: auto; }
+
+/* Header: user icon + name, opens My Profile (students). Phones show the icon only. */
+.profile-link { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: #fff; font-size: 12px; text-decoration: none; }
+.profile-link i { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 50%; background: rgba(255, 255, 255, 0.08); font-size: 18px; }
+.profile-link b { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-link:hover i, .profile-link.active i { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-ink); }
+.profile-link:hover b { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 520px) { .profile-link b { display: none; } }

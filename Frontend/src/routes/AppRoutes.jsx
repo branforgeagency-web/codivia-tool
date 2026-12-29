@@ -27,6 +27,7 @@ const DrugReference = lazy(() => import('../pages/student/DrugReference.jsx'));
 const Certificate = lazy(() => import('../pages/student/CertificatePage.jsx'));
 const MyCertificates = lazy(() => import('../pages/student/MyCertificates.jsx'));
 const ResumeBuilder = lazy(() => import('../pages/student/resume/ResumeBuilder.jsx'));
+const MyProfile = lazy(() => import('../pages/student/MyProfile.jsx'));
 // admin pages
 const AdminOverview = lazy(() => import('../pages/admin/Overview.jsx'));
 const AdminDepartments = lazy(() => import('../pages/admin/Departments.jsx'));
@@ -91,6 +92,7 @@ function StudentRoutes() {
           <Route path={PATHS.myPurchases} element={<MyPurchases />} />
           <Route path={PATHS.myPurchasesBuy} element={<MyPurchases tab="buy" />} />
           <Route path={PATHS.resume} element={<ResumeBuilder />} />
+          <Route path={PATHS.profile} element={<MyProfile />} />
           {billing && <Route path={PATHS.billingClaims} element={<BillingClaims />} />}
         </Route>
         <Route path={PATHS.charts + '/:dept/:chartId'} element={<Coder />} />

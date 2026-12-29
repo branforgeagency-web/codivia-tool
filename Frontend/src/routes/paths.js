@@ -15,6 +15,7 @@ export const PATHS = {
   myPurchases: '/my-purchases', // what the student bought
   myPurchasesBuy: '/my-purchases/buy', // its Buy charts tab
   resume: '/resume',
+  profile: '/profile',
   // admin
   adminOverview: '/admin/overview',
   adminDepartments: '/admin/departments',

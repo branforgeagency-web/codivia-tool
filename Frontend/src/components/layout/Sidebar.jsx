@@ -1,5 +1,6 @@
 /* CODIVIA platform — sidebar menu. Each item navigates to its route; the item whose
-   path matches the current URL is highlighted. Extra content (score, footer) goes in children. */
+   path matches the current URL is highlighted. Extra content (score, footer) goes in children.
+   Sign out is the last item and scrolls with the list. */
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NavIcon } from '../ui/NavIcon.jsx';
 
@@ -22,7 +23,7 @@ export function SidebarTile({ item, active, onClick }) {
   );
 }
 
-export function Sidebar({ items, children, open, onToggle }) {
+export function Sidebar({ items, children, open, onToggle, onLogout }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isActive = ({ path, also = [] }) => [path, ...also].some((p) => pathname === p || pathname.startsWith(p + '/'));
@@ -53,6 +54,14 @@ export function Sidebar({ items, children, open, onToggle }) {
         />
       ))}
       {children}
+      {onLogout && (
+        <div className="side-signout">
+          <button type="button" className="side-tile" onClick={onLogout} title="Sign out" aria-label="Sign out">
+            <span className="ic"><NavIcon name="signout" /></span>
+            <span className="lbl">Sign out</span>
+          </button>
+        </div>
+      )}
     </nav>
   );
 }
