@@ -16,6 +16,7 @@ module.exports.ChartResult = require('./chartResult.model');
 module.exports.ChartWork = require('./chartWork.model');
 module.exports.ReferenceList = require('./referenceList.model');
 module.exports.Certificate = require('./certificate.model');
+module.exports.StudentCertificate = require('./studentCertificate.model'); // files students upload themselves
 module.exports.Allocation = require('./allocation.model');
 module.exports.ChartUpload = require('./chartUpload.model');
 module.exports.AuditLog = require('./auditLog.model');

@@ -12,6 +12,7 @@ const codingGuidelineRoute = require('./codingGuideline.route');
 const resumeRoute = require('./resume.route');
 const chartResultRoute = require('./chartResult.route');
 const certificateRoute = require('./certificate.route');
+const myCertificateRoute = require('./myCertificate.route');
 const myChartRoute = require('./myChart.route');
 const myProgressRoute = require('./myProgress.route');
 const adminStudentRoute = require('./adminStudent.route');
@@ -67,6 +68,7 @@ const routes = [
   { path: '/resumes', route: resumeRoute },
   { path: '/chart-results', route: chartResultRoute },
   { path: '/certificates', route: certificateRoute },
+  { path: '/my-certificates', route: myCertificateRoute }, // files the student uploads (private)
   { path: '/my-charts', route: myChartRoute },
   { path: '/my-progress', route: myProgressRoute },
   { path: '/my-purchases', route: myPurchaseRoute },

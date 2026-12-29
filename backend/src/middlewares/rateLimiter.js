@@ -2,6 +2,7 @@ const { rateLimit } = require('express-rate-limit');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 const { RESUME_LIMITS } = require('../config/resumes');
+const { STUDENT_CERTIFICATE_LIMITS } = require('../config/studentCertificates');
 
 const limiter = (windowMs, limit, message, extra = {}) =>
   rateLimit({
@@ -26,4 +27,8 @@ const photoLimiter = limiter(60 * 60 * 1000, RESUME_LIMITS.photoUploadsPerHour, 
   keyGenerator: (req) => String(req.user._id),
 });
 
-module.exports = { loginLimiter, refreshLimiter, registerLimiter, verifyLimiter, photoLimiter };
+const certificateUploadLimiter = limiter(60 * 60 * 1000, STUDENT_CERTIFICATE_LIMITS.uploadsPerHour, 'Too many uploads. Try again in an hour.', {
+  keyGenerator: (req) => String(req.user._id),
+});
+
+module.exports = { loginLimiter, refreshLimiter, registerLimiter, verifyLimiter, photoLimiter, certificateUploadLimiter };

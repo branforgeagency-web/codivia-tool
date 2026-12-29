@@ -55,6 +55,10 @@ export const MY_PROGRESS = '/my-progress';
 export const CHART_RESULTS = '/chart-results';
 export const CHART_RESULT = (chartId) => `${CHART_RESULTS}/${encodeURIComponent(chartId)}`; // PUT: submit a coded chart (server scores it)
 export const CERTIFICATES = '/certificates';
+// Files the student uploads (AAPC, educational): GET list + limits, POST multipart "file".
+export const MY_CERTIFICATES = '/my-certificates';
+export const MY_CERTIFICATE = (id) => `${MY_CERTIFICATES}/${encodeURIComponent(id)}`; // DELETE
+export const MY_CERTIFICATE_FILE = (id) => `${MY_CERTIFICATE(id)}/file`; // GET the file (blob)
 // Student chart queue + one chart to code (no answer keys)
 export const MY_DEPT_CHARTS = (deptKey) => `/my-charts/${encodeURIComponent(deptKey)}/charts`;
 export const MY_CHART = (deptKey, chartId) => `${MY_DEPT_CHARTS(deptKey)}/${encodeURIComponent(chartId)}`;
