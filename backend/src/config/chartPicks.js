@@ -26,7 +26,7 @@ const PICK_FILTERS = Object.freeze([{ key: 'all', label: 'All charts' }, ...PICK
 
 const PICK_TEXT = Object.freeze({
   title: 'Choose Charts',
-  subtitle: 'Use your chart balance on any department, disease and difficulty.',
+  subtitle: 'Use your chart balance on any department, system, disease and difficulty.',
   lockNote: 'Choose carefully: a chart you add cannot be removed or changed for another one.',
   expiredNote: 'You had this chart before. Adding it again uses 1 chart; your saved work and scores are kept.',
   noneTitle: 'No chart balance yet',

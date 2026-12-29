@@ -4,6 +4,7 @@
    Data: GET /audits/queue (server-paged). Styles: .ad-* / .au-* in refinements.css */
 import { mrnLabel } from '../../utils/mrn.js';
 import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../../components/ui/DataTable.jsx';
@@ -153,6 +154,12 @@ export default function AuditQueue() {
             ))}
           </select>
         </label>
+        {((data && data.diseases) || []).length > 1 ? (
+          <label>
+            <span>System</span>
+            <SystemSelect diseases={data.diseases} value={disease} onChange={(v) => setParam('disease', v === data.diseases[0].key ? '' : v)} />
+          </label>
+        ) : null}
         {((data && data.diseases) || []).length > 1 || disease ? (
           <label>
             <span>Disease</span>

@@ -13,9 +13,9 @@ const createDisease = async (req, res) => {
   res.status(httpStatus.CREATED).json(out);
 };
 
-const renameDisease = async (req, res) => {
-  const { before, ...out } = await diseaseService.renameDisease(req.params.diseaseId, req.body.name, req.user);
-  if (before !== out.name) await audit.record(req.user, 'disease.update', { target: target(out), summary: `${before} → ${out.name}` });
+const updateDisease = async (req, res) => {
+  const { before, ...out } = await diseaseService.updateDisease(req.params.diseaseId, req.body, req.user);
+  if (before !== out.label) await audit.record(req.user, 'disease.update', { target: target(out), summary: `${before} → ${out.label}` });
   res.status(httpStatus.OK).json(out);
 };
 
@@ -25,4 +25,4 @@ const deleteDisease = async (req, res) => {
   res.status(httpStatus.NO_CONTENT).send();
 };
 
-module.exports = { getDiseases, createDisease, renameDisease, deleteDisease };
+module.exports = { getDiseases, createDisease, updateDisease, deleteDisease };

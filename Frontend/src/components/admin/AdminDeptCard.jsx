@@ -2,7 +2,7 @@
  * allocated (ring), pool / allocated / available / students, and the "Manage allocation" action.
  * Built on the shared DeptCard shell.
  * Props: deptKey, dept ({ name, icon, group, elements, isActive }), pool, allocated, students, onManage(deptKey),
- *        onDiseases(dept) — optional, shows the Diseases button
+ *        onDiseases(dept) — optional, shows the Systems button (systems + diseases)
  *        onEdit(dept) / onDelete(dept) — optional, show the pencil / bin buttons
  */
 import { DeptCard } from '../ui/DeptCard.jsx';
@@ -54,7 +54,7 @@ export function AdminDeptCard({ deptKey, dept, pool, allocated, students, brand 
         <>
           {onDiseases && (
             <button type="button" className="sc-ghost" style={{ marginRight: 8 }} onClick={() => onDiseases({ key: deptKey, ...dept })}>
-              Diseases
+              Systems
             </button>
           )}
           <button type="button" className="dc-action" onClick={() => onManage(deptKey)} disabled={!pool} title={pool ? '' : 'Upload and publish charts to this department first'}>

@@ -1,6 +1,7 @@
 import { mrnLabel } from '../../utils/mrn.js';
 import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
@@ -446,6 +447,12 @@ export default function ActivityPage() {
             ))}
           </select>
         </label>
+        {(data.diseases || []).length > 1 && (
+          <label className="wa-select">
+            <span>System</span>
+            <SystemSelect diseases={data.diseases} value={disease} onChange={(v) => setDisease(v === data.diseases[0].key ? '' : v)} />
+          </label>
+        )}
         {(data.diseases || []).length > 1 && (
           <label className="wa-select">
             <span>Disease</span>

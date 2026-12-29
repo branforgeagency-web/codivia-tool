@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
 import { DiseasesForm } from './components/DiseasesForm.jsx';
 import { DataTable } from '../../components/ui/DataTable.jsx';
 import { DeptCard } from '../../components/ui/DeptCard.jsx';
@@ -323,7 +324,7 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
           <ElementTiles dept={dept} setting={dept.group === 'setting'} />
         </div>
         <button type="button" className="sc-ghost" onClick={() => setManage(true)}>
-          Manage diseases
+          Systems & diseases
         </button>
       </div>
 
@@ -336,6 +337,7 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
             </button>
           ))}
         </div>
+        <SystemSelect className="ma-level ma-disease" aria-label="Filter charts by system" diseases={diseases} value={disease} onChange={setDisease} />
         <DiseaseSelect className="ma-level ma-disease" aria-label="Filter charts by disease" diseases={diseases} value={disease} onChange={setDisease} />
         <SearchBox value={query} onChange={setQuery} placeholder="Search MRN, title, ID, code, patient…" label="Search charts" />
       </div>

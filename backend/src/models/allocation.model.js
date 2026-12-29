@@ -16,7 +16,7 @@ const allocationSchema = new mongoose.Schema(
     start: { type: Number, required: true, min: 1 },
     end: { type: Number, required: true, min: 1 },
     level: { type: String, enum: ALLOCATION_LEVEL_KEYS, default: ALL_LEVELS },
-    disease: { type: String, default: ALL_DISEASES }, // all | none (charts without a disease) | a disease id
+    disease: { type: String, default: ALL_DISEASES }, // all | none (charts without a disease) | a disease id | sys:<system id> or sys:none (a whole system)
   },
   { timestamps: true }
 );

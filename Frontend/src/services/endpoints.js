@@ -97,8 +97,10 @@ export const ADMIN_DEPARTMENTS = '/admin/departments';
 export const DEPARTMENT_ALLOCATIONS = (deptKey) => `${ADMIN_DEPARTMENTS}/${encodeURIComponent(deptKey)}/allocations`;
 export const DEPARTMENT_ALLOCATION = (deptKey, userId) =>
   `${DEPARTMENT_ALLOCATIONS(deptKey)}/${encodeURIComponent(userId)}`;
-// Diseases inside a department: GET ?dept= · POST { dept, name } · PATCH { name } · DELETE (admin only)
+// Systems + diseases inside a department: GET ?dept= (both) · POST { dept, name, system } · PATCH { name, system } · DELETE (admin only)
 export const ADMIN_DISEASES = '/admin/diseases';
+export const ADMIN_SYSTEMS = '/admin/systems'; // POST { dept, name }
+export const ADMIN_SYSTEM = (systemId) => `${ADMIN_SYSTEMS}/${encodeURIComponent(systemId)}`; // PATCH { name } · DELETE
 export const ADMIN_DISEASE = (diseaseId) => `${ADMIN_DISEASES}/${encodeURIComponent(diseaseId)}`;
 // Admin Browse Charts (admin only)
 export const ADMIN_CHARTS = '/admin/charts';

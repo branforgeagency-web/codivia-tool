@@ -1,4 +1,4 @@
-const { Allocation, Chart, Department, User } = require('../models');
+const { Allocation, Chart, Department, Disease, User } = require('../models');
 const { ROLES } = require('../config/roles');
 const { USER_STATUS } = require('../config/userStatus');
 const ApiError = require('../utils/ApiError');
@@ -6,7 +6,7 @@ const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
 const { ALL_LEVELS, ALLOCATION_LEVELS } = require('../config/allocations');
 const { ALL_DISEASES } = require('../config/diseases');
-const { diseaseChoices, diseaseKeyOf, diseaseMatch, diseasesByDept } = require('./disease.service');
+const { diseaseChoices, diseaseKeyOf, diseaseMatch, diseasesByDept, diseaseTest, systemKeyOf } = require('./disease.service');
 
 // Only active, not-deleted students count and can be allocated charts.
 const LIVE_STUDENT = Object.freeze({ role: ROLES.STUDENT, status: USER_STATUS.ACTIVE, deletedAt: null });
@@ -28,8 +28,10 @@ const addTo = (pools, level, n) => {
 };
 
 // { CARDIO: { all: 600, beginner: 200, moderate: 250, advanced: 150, diseases: { <disease key>: { all, … } } }, ... }:
-// charts per department and difficulty, also per disease. An allocation's pool = poolOf(levels, allocation).
+// charts per department and difficulty, also per disease and per system ('sys:…'). An allocation's pool = poolOf(levels, allocation).
 const countLevels = async (depts) => {
+  const inSystems = await Disease.find({ system: { $ne: null } }).select('system').lean();
+  const systemOf = new Map(inSystems.map((d) => [String(d._id), d.system]));
   const rows = await Chart.aggregate([
     ...(depts ? [{ $match: { dept: { $in: depts } } }] : []),
     { $group: { _id: { dept: '$dept', level: '$difficulty', disease: { $ifNull: ['$disease', null] } }, n: { $sum: 1 } } },
@@ -38,7 +40,7 @@ const countLevels = async (depts) => {
   rows.forEach(({ _id, n }) => {
     const d = (out[_id.dept] ||= { ...emptyPools(), diseases: {} });
     addTo(d, _id.level, n);
-    addTo((d.diseases[diseaseKeyOf(_id)] ||= emptyPools()), _id.level, n);
+    [diseaseKeyOf(_id), systemKeyOf(systemOf.get(String(_id.disease)))].forEach((key) => addTo((d.diseases[key] ||= emptyPools()), _id.level, n));
   });
   return out;
 };
@@ -56,7 +58,7 @@ const poolOf = (levels, a) => {
   return (pools || {})[levelOf(a)] || 0;
 };
 // Chart filter of an allocation's disease + level, and whether that is the whole department.
-const subsetOf = (a) => ({ ...diseaseMatch(diseaseOf(a)), ...(levelOf(a) === ALL_LEVELS ? {} : { difficulty: levelOf(a) }) });
+const subsetOf = async (a) => ({ ...(await diseaseMatch(diseaseOf(a))), ...(levelOf(a) === ALL_LEVELS ? {} : { difficulty: levelOf(a) }) });
 const sameSubset = (a, b) => diseaseOf(a) === diseaseOf(b) && levelOf(a) === levelOf(b);
 const isWholeDept = (a) => diseaseOf(a) === ALL_DISEASES && levelOf(a) === ALL_LEVELS;
 
@@ -78,7 +80,7 @@ const allocationScope = async (a, pool) => {
     };
   }
   const ids = (
-    await Chart.find({ dept: a.dept, ...subsetOf(a) }).sort({ position: 1 }).skip(range.start - 1).limit(assigned).select('_id').lean()
+    await Chart.find({ dept: a.dept, ...(await subsetOf(a)) }).sort({ position: 1 }).skip(range.start - 1).limit(assigned).select('_id').lean()
   ).map((c) => c._id);
   const set = new Set(ids);
   return { range, assigned, level, match: { dept: a.dept, _id: { $in: ids } }, has: (c) => set.has(c._id) };
@@ -89,8 +91,8 @@ const inAllocation = async (a, chart) => {
   if (!a) return false;
   if (isWholeDept(a)) return chart.position >= a.start && chart.position <= a.end;
   if (levelOf(a) !== ALL_LEVELS && chart.difficulty !== levelOf(a)) return false;
-  if (diseaseOf(a) !== ALL_DISEASES && diseaseKeyOf(chart) !== diseaseOf(a)) return false;
-  const nth = (await Chart.countDocuments({ dept: chart.dept, ...subsetOf(a), position: { $lt: chart.position } })) + 1;
+  if (!(await diseaseTest(diseaseOf(a)))(chart)) return false;
+  const nth = (await Chart.countDocuments({ dept: chart.dept, ...(await subsetOf(a)), position: { $lt: chart.position } })) + 1;
   return nth >= a.start && nth <= a.end;
 };
 

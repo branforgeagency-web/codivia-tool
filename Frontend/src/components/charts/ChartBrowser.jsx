@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import { DiseaseSelect } from '../diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../diseases/SystemSelect.jsx';
 import { ErrorState } from '../ui/ErrorState.jsx';
 import { ListLoading } from '../ui/ListLoading.jsx';
 import { PageLoader } from '../ui/PageLoader.jsx';
 import { Pagination } from '../ui/Pagination.jsx';
 import './chart-browser.css';
 
-// ---- Browse charts by department, disease, difficulty and MRN or chart ID (Choose Charts).
+// ---- Browse charts by department, system, disease, difficulty and MRN or chart ID (Choose Charts).
 // endpoint: GET ?dept=&disease=&level=&state=&search=&page=&limit= → { results, filters, … }
 // info:     { departments (each with diseases [{ key, name }], "all" first), levels, states, limits } from the page's own API
 // version:  change it to load the list again · expiredNote: shown on the "access ended" filter
@@ -61,6 +62,12 @@ export function ChartBrowser({ endpoint, info, version, busy = false, expiredNot
         </label>
         {diseases.length > 1 && (
           <label className="cc-field">
+            System
+            <SystemSelect diseases={diseases} value={disease} onChange={setDisease} />
+          </label>
+        )}
+        {diseases.length > 1 && (
+          <label className="cc-field">
             Disease
             <DiseaseSelect diseases={diseases} value={disease} onChange={setDisease} />
           </label>
@@ -101,7 +108,7 @@ export function ChartBrowser({ endpoint, info, version, busy = false, expiredNot
             {list.total === 0 ? (
               <div className="charts-empty">
                 <h3>No charts found</h3>
-                <p>Try another department, disease, difficulty or filter.</p>
+                <p>Try another department, system, disease, difficulty or filter.</p>
               </div>
             ) : (
               <ul className={'cc-list' + (busy ? ' fading' : '')} aria-busy={busy}>

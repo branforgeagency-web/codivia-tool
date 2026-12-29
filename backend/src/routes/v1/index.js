@@ -48,6 +48,7 @@ const routes = [
   { path: '/departments', route: departmentRoute },
   { path: '/department-pools', route: departmentPoolRoute },
   { path: '/admin/departments', route: adminDepartmentRoute },
+  { path: '/admin/systems', route: require('./adminSystem.route') },
   { path: '/admin/diseases', route: adminDiseaseRoute },
   { path: '/admin/charts', route: adminChartRoute },
   { path: '/admin/students', route: adminStudentRoute },

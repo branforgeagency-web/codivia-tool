@@ -1,4 +1,4 @@
-const { Allocation, Chart, ChartUpload, Department, Disease } = require('../models');
+const { Allocation, Chart, ChartUpload, Department, Disease, System } = require('../models');
 const { MANAGER_ROLES } = require('../config/roles');
 const { CODE_ELEMENTS, DEPARTMENT_GROUP_LABELS, DEPARTMENT_LIMITS } = require('../config/departments');
 const { deleteFile } = require('./media.service');
@@ -102,6 +102,7 @@ const deleteDepartment = async (key) => {
   }
   await Allocation.deleteMany({ dept: dept._id }); // no charts left, so these ranges point at nothing
   await Disease.deleteMany({ dept: dept._id }); // empty as well
+  await System.deleteMany({ dept: dept._id });
   const imageKey = dept.image && dept.image.key;
   await dept.deleteOne();
   if (imageKey) await deleteFile(imageKey).catch(() => {});

@@ -4,6 +4,7 @@ import { PageLoader } from '../../../components/ui/PageLoader.jsx';
 import { ListLoading } from '../../../components/ui/ListLoading.jsx';
 import { Pagination } from '../../../components/ui/Pagination.jsx';
 import { DiseaseSelect } from '../../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../../components/diseases/SystemSelect.jsx';
 import { diseaseChoices, emptyRange, poolsOf, subsetName } from '../../../utils/allocationPool.js';
 import { useApiList } from '../../../hooks/useApiList.js';
 import { useDebounced } from '../../../hooks/useDebounced.js';
@@ -75,7 +76,7 @@ export function DeptAllocateForm({ deptKey, onSave, onClose }) {
           <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3 }}>
             {'Assign a chart RANGE from this department (pool 1–' +
               pool +
-              ') to each student. Pick a disease or level to count only its charts. Blank = no access.'}
+              ') to each student. Pick a system, disease or level to count only its charts. Blank = no access.'}
           </p>
         </div>
       </div>
@@ -105,11 +106,18 @@ export function DeptAllocateForm({ deptKey, onSave, onClose }) {
               const bc = bad ? 'var(--err)' : showOverlaps ? 'var(--tone-fbbf24)' : 'var(--line)';
               return (
                 <div key={row.student.id} style={{ padding: '9px 0', borderBottom: '1px solid var(--line-soft)' }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                    <span style={{ flex: 1, minWidth: 110, fontSize: 13, fontWeight: 600 }}>
+                  <div className="ma-range">
+                    <span style={{ flex: '1 1 100%', fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>
                       {row.student.name}
                       <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', fontWeight: 500 }}>{row.student.studentId}</span>
                     </span>
+                    <SystemSelect
+                      className="ma-level ma-disease"
+                      aria-label={row.student.name + ' system'}
+                      diseases={diseaseChoices(dept, v.level)}
+                      value={v.disease}
+                      onChange={(disease) => edit(row, 'disease', disease)}
+                    />
                     <DiseaseSelect
                       className="ma-level ma-disease"
                       aria-label={row.student.name + ' disease'}

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { Allocation, Chart, ChartUpload, Department, Disease } = require('../src/models');
+const { Allocation, Chart, ChartUpload, Department, Disease, System } = require('../src/models');
 const { diseaseMatch, groupDiseases, createDisease, deleteDisease, assertInDepartment } = require('../src/services/disease.service');
 const { checkPublishable, chartFields, applyUploadEdits } = require('../src/services/chartUpload.service');
 const { diseaseFilter } = require('../src/validations/disease.validation');
@@ -9,6 +9,8 @@ const { createUpload } = require('../src/validations/chartUpload.validation');
 const HF = '6b334c6cb8a2724b10a36e01';
 const AF = '6b334c6cb8a2724b10a36e02';
 const actor = { _id: '6b334c6cb8a2724b10a36e09' };
+Disease.find = () => ({ select: () => ({ lean: async () => [] }) }); // nothing is in a system, unless a test says so
+System.find = Disease.find;
 const lean = (v) => ({ select: () => ({ lean: async () => v }), lean: async () => v });
 const upload = (extra) => ({ encounterType: 'OP', workType: 'code', difficulty: 'moderate', title: 'T', record: 'R', answerKey: [{ code: 'I50.9', type: 'PDx', desc: 'd', why: 'w' }], ...extra });
 
@@ -20,14 +22,14 @@ test('charts are counted by disease and level; charts without a disease are list
     { _id: { dept: 'EM', disease: null, level: 'moderate' }, n: 3 },
   ];
   const out = groupDiseases([{ _id: HF, dept: 'CARDIO', name: 'Heart failure' }, { _id: AF, dept: 'CARDIO', name: 'Atrial fibrillation' }], rows);
-  assert.deepEqual(out.CARDIO.map((d) => [d.name, d.pools.all, d.pools.beginner, d.pools.advanced]), [['Atrial fibrillation', 0, 0, 0], ['Heart failure', 3, 2, 1], ['General', 5, 5, 0]]);
-  assert.deepEqual(out.EM.map((d) => [d.key, d.pools.all]), [['none', 3]]);
+  assert.deepEqual(out.CARDIO.filter((d) => !d.isSystem).map((d) => [d.name, d.pools.all, d.pools.beginner, d.pools.advanced]), [['Atrial fibrillation', 0, 0, 0], ['Heart failure', 3, 2, 1], ['General', 5, 5, 0]]);
+  assert.deepEqual(out.EM.map((d) => [d.key, d.pools.all]), [['sys:none', 3], ['none', 3]]);
 });
 
-test('disease filter: all, none and an id', () => {
-  assert.deepEqual(diseaseMatch('all'), {});
-  assert.deepEqual(diseaseMatch('none'), { disease: null });
-  assert.equal(String(diseaseMatch(HF).disease), HF);
+test('disease filter: all, none and an id', async () => {
+  assert.deepEqual(await diseaseMatch('all'), {});
+  assert.deepEqual(await diseaseMatch('none'), { disease: null });
+  assert.equal(String((await diseaseMatch(HF)).disease), HF);
   assert.equal(diseaseFilter.validate(undefined).value, 'all');
   assert.ok(diseaseFilter.validate('x').error);
   assert.ok(diseaseFilter.validate({ $ne: null }).error);
@@ -132,4 +134,51 @@ test('deleting an empty disease also removes the allocations made for it', async
   Allocation.deleteMany = async (f) => (removed = f);
   await deleteDisease(HF);
   assert.deepEqual(removed, { dept: 'CARDIO', disease: HF });
+});
+
+// ---- systems: department → system → disease ----
+const SYS = '6b334c6cb8a2724b10a36f01';
+const { countedChoices, diseaseNames, diseaseTest } = require('../src/services/disease.service');
+const { deleteSystem, createSystem } = require('../src/services/system.service');
+
+test('systems come first with the charts of their diseases; the rest is in General', () => {
+  const out = groupDiseases(
+    [{ _id: HF, dept: 'CARDIO', name: 'Heart failure', system: SYS }, { _id: AF, dept: 'CARDIO', name: 'AF' }],
+    [{ _id: { dept: 'CARDIO', disease: HF, level: 'beginner' }, n: 2 }, { _id: { dept: 'CARDIO', disease: AF, level: 'beginner' }, n: 1 }, { _id: { dept: 'CARDIO', disease: null, level: 'moderate' }, n: 4 }],
+    [{ _id: SYS, dept: 'CARDIO', name: 'Pump' }]
+  );
+  assert.deepEqual(out.CARDIO.map((d) => [d.key, d.system, d.pools.all]), [['sys:' + SYS, undefined, 2], ['sys:none', undefined, 5], [AF, 'sys:none', 1], [HF, 'sys:' + SYS, 2], ['none', 'sys:none', 4]]);
+});
+
+test('a whole system as filter, allocation, name and choices', async () => {
+  const find = Disease.find;
+  const findSystem = System.find;
+  Disease.find = () => lean([{ _id: HF, name: 'Heart failure', system: SYS }]);
+  System.find = () => lean([{ _id: SYS, name: 'Pump' }]);
+  try {
+    assert.deepEqual(await diseaseMatch('sys:' + SYS), { disease: { $in: [HF] } });
+    assert.deepEqual(await diseaseMatch('sys:none'), { disease: { $nin: [HF] } });
+    const [inPump, inGeneral] = await Promise.all([diseaseTest('sys:' + SYS), diseaseTest('sys:none')]);
+    assert.deepEqual([{ disease: HF }, { disease: AF }, {}].map((c) => [inPump(c), inGeneral(c)]), [[true, false], [false, true], [false, true]]);
+    const names = await diseaseNames([HF, 'sys:' + SYS, 'sys:none']);
+    assert.deepEqual([HF, 'sys:' + SYS, 'sys:none'].map((k) => names.get(k)), ['Pump › Heart failure', 'Pump', 'General']);
+    assert.deepEqual((await countedChoices([[HF, 3], ['none', 1]])).map((d) => [d.name, d.count]), [['All diseases', 4], ['Pump', 3], ['General', 1], ['Heart failure', 3], ['General', 1]]);
+    Chart.aggregate = async () => [{ _id: { dept: 'CARDIO', disease: HF, level: 'beginner' }, n: 3 }, { _id: { dept: 'CARDIO', disease: null, level: 'beginner' }, n: 5 }];
+    const levels = await allocation.countLevels();
+    assert.equal(allocation.poolOf(levels, { dept: 'CARDIO', disease: 'sys:' + SYS }), 3);
+    assert.equal(allocation.poolOf(levels, { dept: 'CARDIO', disease: 'sys:none', level: 'beginner' }), 5);
+    assert.equal(diseaseFilter.validate('sys:' + SYS).error, undefined);
+    assert.ok(diseaseFilter.validate('sys:x').error);
+  } finally {
+    Disease.find = find;
+    System.find = findSystem;
+  }
+});
+
+test('a system with diseases stays; the name General is taken', async (t) => {
+  t.mock.method(System, 'findById', async () => ({ _id: SYS, dept: 'CARDIO', name: 'Pump' }));
+  t.mock.method(Disease, 'countDocuments', async () => 2);
+  await assert.rejects(deleteSystem(SYS), { statusCode: 409 });
+  t.mock.method(Department, 'findById', () => lean({ name: 'Cardiology' }));
+  await assert.rejects(createSystem({ dept: 'CARDIO', name: ' general ' }, actor), { statusCode: 400 });
 });

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useSingleFlight } from '../../hooks/useSingleFlight.js';
 import { post } from '../../services/apiHelper.js';
-import { ADMIN_DISEASES } from '../../services/endpoints.js';
+import { ADMIN_DISEASES, ADMIN_SYSTEMS } from '../../services/endpoints.js';
 import { errorText } from '../../utils/apiError.js';
 import './diseases.css';
 
 // ---- Name box with its buttons. Not a <form>: on the Upload page it sits inside other fields.
 // onSave(name) may reject; the message shows under the box. ----
-export function DiseaseNameBox({ initial = '', label, saveLabel, busyLabel, maxLength = 80, onSave, onCancel, autoFocus = true }) {
+export function DiseaseNameBox({ initial = '', word = 'disease', placeholder, label, saveLabel, busyLabel, maxLength = 80, onSave, onCancel, autoFocus = true }) {
   const [name, setName] = useState(initial);
   const [error, setError] = useState('');
   const [run, busy] = useSingleFlight();
@@ -20,7 +20,7 @@ export function DiseaseNameBox({ initial = '', label, saveLabel, busyLabel, maxL
         await onSave(value);
         setName('');
       } catch (e) {
-        setError(errorText(e, 'Could not save the disease. Please try again.'));
+        setError(errorText(e, `Could not save the ${word}. Please try again.`));
       }
     });
   return (
@@ -31,7 +31,7 @@ export function DiseaseNameBox({ initial = '', label, saveLabel, busyLabel, maxL
         autoFocus={autoFocus}
         aria-label={label}
         aria-invalid={error ? true : undefined}
-        placeholder="e.g. Heart failure"
+        placeholder={placeholder}
         disabled={busy}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
@@ -61,17 +61,35 @@ export function DiseaseNameBox({ initial = '', label, saveLabel, busyLabel, maxL
   );
 }
 
-// Creates a disease in a department. onCreated({ id, name, dept })
-export function NewDisease({ dept, limits, onCreated, onCancel, autoFocus }) {
+// Creates a system in a department. onCreated({ id, name, dept })
+export function NewSystem({ dept, limits, onCreated, onCancel, autoFocus }) {
   return (
     <DiseaseNameBox
-      label="New disease name"
+      label="New system name"
+      word="system"
+      placeholder="New system name"
       saveLabel="Create"
       busyLabel="Creating…"
       maxLength={limits && limits.name}
       autoFocus={autoFocus}
       onCancel={onCancel}
-      onSave={async (name) => onCreated(await post(ADMIN_DISEASES, { dept, name }))}
+      onSave={async (name) => onCreated(await post(ADMIN_SYSTEMS, { dept, name }))}
+    />
+  );
+}
+
+// Creates a disease in one of a department's systems (system: its id, 'none' = General).
+export function NewDisease({ dept, system, limits, onCreated, onCancel, autoFocus }) {
+  return (
+    <DiseaseNameBox
+      label="New disease name"
+      placeholder="New disease name"
+      saveLabel="Create"
+      busyLabel="Creating…"
+      maxLength={limits && limits.name}
+      autoFocus={autoFocus}
+      onCancel={onCancel}
+      onSave={async (name) => onCreated(await post(ADMIN_DISEASES, { dept, name, system }))}
     />
   );
 }

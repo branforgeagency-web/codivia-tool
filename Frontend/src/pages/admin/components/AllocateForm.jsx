@@ -3,6 +3,7 @@ import { DeptIcon } from '../../../components/ui/DeptIcon.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { PageLoader } from '../../../components/ui/PageLoader.jsx';
 import { DiseaseSelect } from '../../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../../components/diseases/SystemSelect.jsx';
 import { diseaseChoices, emptyRange, poolsOf, subsetName } from '../../../utils/allocationPool.js';
 import { get } from '../../../services/apiHelper.js';
 import { ADMIN_STUDENT_ALLOCATIONS } from '../../../services/endpoints.js';
@@ -105,7 +106,7 @@ export function AllocateForm({ student, onSave, onClose }) {
     >
       <p className="ma-note">
         Assign each student a CHART RANGE per department (e.g. 1–25). Pick a level to count only that difficulty's
-        charts (Beginner 1–20 = the first 20 beginner charts), or a disease to count only its charts. Leave blank for no access. Ranges that overlap another
+        charts (Beginner 1–20 = the first 20 beginner charts), or a system or disease to count only its charts. Leave blank for no access. Ranges that overlap another
         student at the same disease and level are flagged. Charts you give here are free and do not use the student's own balance.
       </p>
       {balance && balance.total > 0 && (
@@ -133,6 +134,13 @@ export function AllocateForm({ student, onSave, onClose }) {
                   <span>{'pool 1–' + poolOf(d) + (subset(d) ? ' ' + subset(d) : '') + (d.free ? ' · ' + d.free + ' free' : '') + (d.bought ? ' · ' + d.bought + ' bought' : '')}</span>
                 </div>
                 <div className="ma-range">
+                  <SystemSelect
+                    className="ma-level ma-disease"
+                    aria-label={d.name + ' system'}
+                    diseases={diseaseChoices(d, dr(d.key).level)}
+                    value={dr(d.key).disease}
+                    onChange={(disease) => setPart(d.key, { disease })}
+                  />
                   <DiseaseSelect
                     className="ma-level ma-disease"
                     aria-label={d.name + ' disease'}

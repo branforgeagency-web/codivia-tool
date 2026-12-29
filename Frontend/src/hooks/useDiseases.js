@@ -3,8 +3,8 @@ import { get } from '../services/apiHelper.js';
 import { ADMIN_DISEASES } from '../services/endpoints.js';
 import { errorText } from '../utils/apiError.js';
 
-// Admin: the diseases of one department (GET /admin/diseases?dept=).
-// { data: { department, results: [{ id, name, pools, drafts }], general, limits } | null, error, reload }
+// Admin: the systems and diseases of one department (GET /admin/diseases?dept=).
+// { data: { department, systems: [{ id, name, pools, isGeneral }], results: [{ id, name, system, pools, drafts }], general, limits } | null, error, reload }
 // data is null until the list of this department is here, so another department's list is never shown.
 export function useDiseases(dept, reloadKey) {
   const [state, setState] = useState({ dept: '', data: null, error: '' });

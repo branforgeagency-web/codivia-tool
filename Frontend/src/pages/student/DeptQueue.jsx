@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
@@ -252,6 +253,7 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
               placeholder="Search MRN, chart ID, payer…"
               onChange={(ev) => setQ(ev.target.value)}
             />
+            <SystemSelect aria-label="Filter charts by system" diseases={list.data.diseases} value={disease} onChange={setDisease} />
             <DiseaseSelect aria-label="Filter charts by disease" diseases={list.data.diseases} value={disease} onChange={setDisease} />
             {(list.data.sorts || []).length > 1 && (
               <select aria-label="Sort charts" value={sort} onChange={(ev) => setSort(ev.target.value)}>
@@ -316,8 +318,8 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
           </div>
           {list.total === 0 ? (
             <div style={{ textAlign: 'center', padding: '14px', color: 'var(--muted)', fontSize: 13 }}>
-              <strong>{!sum.assigned ? 'No open charts here' : picked ? 'No charts of this disease in this tab' : status === 'deferred' ? 'Nothing deferred' : status === 'done' ? 'No completed charts yet' : 'No matching charts'}</strong>
-              <p>{!sum.assigned ? 'Choose charts for this department on the Choose Charts page, or ask your trainer.' : picked ? 'Try another tab or disease.' : search || type !== 'all' ? 'Try a different search.' : status === 'todo' ? 'Everything in this list is worked. Nice!' : ''}</p>
+              <strong>{!sum.assigned ? 'No open charts here' : picked ? 'No charts of this system or disease in this tab' : status === 'deferred' ? 'Nothing deferred' : status === 'done' ? 'No completed charts yet' : 'No matching charts'}</strong>
+              <p>{!sum.assigned ? 'Choose charts for this department on the Choose Charts page, or ask your trainer.' : picked ? 'Try another tab, system or disease.' : search || type !== 'all' ? 'Try a different search.' : status === 'todo' ? 'Everything in this list is worked. Nice!' : ''}</p>
               {sum.assigned > 0 && (search || type !== 'all' || picked) && (
                 <button
                   className="btn btn-ghost"

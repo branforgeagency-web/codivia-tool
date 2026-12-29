@@ -1019,7 +1019,7 @@ export default function AuditReview() {
           ))}
         {chart.diseaseName && (
           <span>
-            <b>Disease</b> {chart.diseaseName}
+            <b>System / disease</b> {chart.diseaseName}
           </span>
         )}
         <span>

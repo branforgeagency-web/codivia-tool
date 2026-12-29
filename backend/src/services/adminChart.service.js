@@ -1,6 +1,6 @@
 const { Chart, ChartResult, ChartUpload, Department } = require('../models');
 const { applyChartFields, applyUploadEdits, chartFields, checkPublishable, deleteUpload, removeFromPool } = require('./chartUpload.service');
-const { assertInDepartment, diseaseChoices, diseaseMatch, diseaseNameOf, diseaseNames, diseasesByDept } = require('./disease.service');
+const { assertInDepartment, choiceOf, diseaseChoices, diseaseMatch, diseaseNameOf, diseaseNames, diseasesByDept } = require('./disease.service');
 const { DIFFICULTIES } = require('../models/chart.model');
 const { DEPARTMENT_GROUPS } = require('../config/departments');
 const { ALL_LEVELS, CHART_LEVELS } = require('../config/allocations');
@@ -103,8 +103,8 @@ const queryDepartments = async ({ group = 'all', search, page = 1, limit = 10 })
 // ---------- screen 2: charts ----------
 
 const deptDiseaseChoices = (groups = []) => {
-  const list = groups.map(({ key, name, pools }) => ({ key, name, count: pools[ALL_LEVELS] }));
-  return diseaseChoices(list, { count: list.reduce((n, d) => n + d.count, 0) });
+  const list = groups.map((d) => choiceOf(d, true));
+  return diseaseChoices(list, { count: list.filter((d) => !d.isSystem).reduce((n, d) => n + d.count, 0) });
 };
 
 // One department's charts (or all charts when no dept), with the status tabs and their counts.
@@ -117,7 +117,7 @@ const queryCharts = async ({ dept, disease, status = 'all', search, sortBy = 'po
     department = { key: d._id, name: d.name, group: d.group, elements: d.elements };
   }
 
-  const scope = { ...(dept && { dept }), ...diseaseMatch(disease) };
+  const scope = { ...(dept && { dept }), ...(await diseaseMatch(disease)) };
   const match = { ...scope };
   if (status === 'handwritten') match.handwritten = true;
   else if (status !== 'all') match.difficulty = status;

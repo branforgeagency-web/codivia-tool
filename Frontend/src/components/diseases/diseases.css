@@ -13,3 +13,13 @@
 .dz-acts { display: flex; gap: 6px; flex: none; }
 .dz-note { margin: 14px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
 .dz-card h3 { overflow-wrap: anywhere; }
+.dz-system { margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fcfbfa; }
+.dz-system header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dz-system header > div:first-child:not(.dz-new) { flex: 1 1 160px; min-width: 0; }
+.dz-system header b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.dz-system header span { font-size: 12px; color: var(--muted); }
+.dz-system header .dz-new { flex: 1 1 100%; }
+.dz-system > .dz-new, .dz-system .dz-list { margin-top: 12px; }
+.dz-system .dz-list { background: #fff; }
+.dz-list .ma-disease { flex: 0 1 170px; min-width: 0; text-overflow: ellipsis; }
+@media (max-width: 560px) { .dz-list li { flex-wrap: wrap; } .dz-list li > div:first-child { flex: 1 1 100%; } .dz-list .ma-disease { flex: 1 1 0; } }

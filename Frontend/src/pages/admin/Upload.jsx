@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
 import { SearchBox } from '../../components/ui/SearchBox.jsx';
 import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import { validateCode } from '../../utils/codes.js';
@@ -25,7 +26,7 @@ import {
   ADMIN_UPLOAD_STATUS,
   DEPARTMENTS,
 } from '../../services/endpoints.js';
-import { DiseasePicker } from '../../components/diseases/DiseasePicker.jsx';
+import { DiseasePicker, SystemPicker } from '../../components/diseases/DiseasePicker.jsx';
 import { useDiseases } from '../../hooks/useDiseases.js';
 import { useAdmin } from '../../context/AdminContext.jsx';
 import { CaseFields, caseIssues, emptyCase, fromCase, toCasePayload } from './UploadCase.jsx';
@@ -79,6 +80,7 @@ export function AdminUpload() {
   const [filled, setFilled] = useState([]); // what the server read from the file (config/chartImport.js)
   const [text, setText] = useState('');
   const [dept, setDept] = useState('GENSURG');
+  const [systemPick, setSystemPick] = useState(''); // system id: narrows the disease list, saved through the disease
   const [diseasePick, setDiseasePick] = useState(''); // disease id, chosen by the admin (never read from the file)
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState('');
@@ -137,6 +139,15 @@ export function AdminUpload() {
   // The department's diseases. A pick from another department does not count.
   const diseases = useDiseases(dept, version);
   const disease = !diseases.data || diseases.data.results.some((d) => d.id === diseasePick) ? diseasePick : '';
+  // The chosen disease decides the system; before that, the one picked in the list.
+  const picked = diseases.data && diseases.data.results.find((d) => d.id === disease);
+  // A department with one system needs no choice.
+  const systems = diseases.data ? diseases.data.systems : [];
+  const system = picked ? picked.system : systems.length === 1 ? systems[0].id : systems.some((s) => s.id === systemPick) ? systemPick : '';
+  const chooseSystem = (id) => {
+    setSystemPick(id);
+    setDiseasePick('');
+  };
   // Charts from before diseases existed may stay without one.
   const diseaseRequired = !editing || editing.diseaseRequired;
   const deptOf = (k) => departments.find((d) => d.key === k || d.id === k);
@@ -161,6 +172,7 @@ export function AdminUpload() {
     setStored(null);
     setFileNote('');
     setDept(src.dept);
+    setSystemPick('');
     setDiseasePick(src.disease || '');
     setTitle(src.title || '');
     setText(src.record || '');
@@ -341,7 +353,7 @@ export function AdminUpload() {
     else if (title.trim().length > 200) add('title', 'The chart title is too long (200 characters at most).');
     if (!text.trim()) add('record', 'The record text is empty.');
     if (publishing) {
-      if (diseaseRequired && !disease) add('disease', 'Choose the disease of this chart, or create it.');
+      if (diseaseRequired && !disease) add('disease', system ? 'Choose the disease of this chart, or create it.' : 'Choose the system of this chart, then its disease.');
       if (!key.length) add('key', 'Add at least one code to the answer key.');
       key.forEach((r, i) => {
         const row = 'Code ' + (i + 1) + (r.code.trim() ? ' (' + r.code.trim() + ')' : '');
@@ -640,9 +652,13 @@ export function AdminUpload() {
                 ))}
               </select>
             </div>
+            <div style={{ flex: '1 1 260px' }}>
+              <div style={lbl}>SYSTEM</div>
+              <SystemPicker dept={dept} diseases={diseases} value={system} onChange={chooseSystem} selectProps={{ style: { ...inp, minWidth: 0 } }} />
+            </div>
             <div style={{ flex: '1 1 290px' }}>
               <div style={lbl}>{'DISEASE' + (diseaseRequired ? '' : ' (optional)')}</div>
-              <DiseasePicker dept={dept} diseases={diseases} value={disease} onChange={setDiseasePick} required={diseaseRequired} selectProps={{ ...flag('disease'), style: { ...inp, minWidth: 0 } }} />
+              <DiseasePicker dept={dept} system={system} diseases={diseases} value={disease} onChange={setDiseasePick} required={diseaseRequired} selectProps={{ ...flag('disease'), style: { ...inp, minWidth: 0 } }} />
             </div>
             <div style={{ width: 150 }}>
               <div style={lbl}>DIFFICULTY</div>
@@ -1007,6 +1023,13 @@ export function AdminUpload() {
                 </option>
               ))}
             </select>
+            <SystemSelect
+              className="ma-level ma-disease"
+              aria-label="Filter uploaded charts by system"
+              diseases={listDept && uploads.data ? uploads.data.diseases : []}
+              value={listDisease}
+              onChange={setListDisease}
+            />
             <DiseaseSelect
               className="ma-level ma-disease"
               aria-label="Filter uploaded charts by disease"

@@ -6,7 +6,7 @@ const chartWorkService = require('./chartWork.service');
 const studentAuditService = require('./studentAudit.service');
 const { studentAuditState, studentAuditActions } = studentAuditService;
 const { toStudentResult } = require('../utils/studentResult');
-const { diseaseChoices, diseaseKeyOf, diseaseNames, diseasesByDept } = require('./disease.service');
+const { countedChoices, diseaseKeyOf, diseaseNames, diseaseTest } = require('./disease.service');
 const { ALL_DISEASES, GENERAL, NO_DISEASE } = require('../config/diseases');
 const { countLevels } = require('./allocation.service');
 const { buildAccess } = require('./studentAccess.service');
@@ -240,12 +240,11 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
   const { department, pool, scope, range } = await findMyRange(student, deptKey);
   const inRange = scope.match;
 
-  const [allCharts, results, works, audits, deptDiseases] = await Promise.all([
+  const [allCharts, results, works, audits] = await Promise.all([
     Chart.find(inRange).select('_id workType encounterType billingType disease').lean(),
     ChartResult.find({ student: student._id, dept: deptKey }).select('chart accuracy at audit.verdict audit.appeal.status audit.finalizedAt auditRequestedAt auditPausedAt ip.drg').lean(),
     ChartWork.find({ student: student._id, dept: deptKey }).select('chart status defer transfer updatedAt queries.answer queries.answeredAt').lean(),
     ChartAudit.find({ student: student._id, dept: deptKey }).select('chart status resultAt finalizedAt reportSentAt').lean(), // "Audit in progress"
-    diseasesByDept([deptKey]),
   ]);
   const scoreOf = new Map(results.map((r) => [r.chart, r]));
   const auditOf = new Map(audits.map((a) => [a.chart, a]));
@@ -255,14 +254,16 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
   settingById.forEach((k) => settingCounts[k]++);
   const setting = pickSetting(settingCounts);
   const rangeCharts = allCharts;
-  // The student's own charts per disease, for the filter.
-  const diseaseCounts = {};
-  allCharts.forEach((c) => (diseaseCounts[diseaseKeyOf(c)] = (diseaseCounts[diseaseKeyOf(c)] || 0) + 1));
-  const mine = (deptDiseases[deptKey] || []).filter((d) => diseaseCounts[d.key]).map(({ key, name }) => ({ key, name, count: diseaseCounts[key] }));
-  const diseases = diseaseChoices(mine, { count: allCharts.length });
-  const diseaseName = new Map(mine.filter((d) => d.key !== NO_DISEASE).map((d) => [d.key, d.name]));
+  // The student's own charts per system and disease, for the filters.
+  const diseaseCounts = new Map();
+  allCharts.forEach((c) => diseaseCounts.set(diseaseKeyOf(c), (diseaseCounts.get(diseaseKeyOf(c)) || 0) + 1));
+  const [diseases, diseaseName, inDisease] = await Promise.all([
+    countedChoices([...diseaseCounts]),
+    diseaseNames(allCharts.map((c) => c.disease)),
+    diseaseTest(disease),
+  ]);
   const byTab = { todo: [], deferred: [], done: [] };
-  const shownCharts = disease === ALL_DISEASES ? rangeCharts : rangeCharts.filter((c) => diseaseKeyOf(c) === disease);
+  const shownCharts = rangeCharts.filter(inDisease);
   shownCharts.forEach((c) => byTab[tabOf(workOf.get(c._id), scoreOf.has(c._id))].push(c));
   const inTab = status === 'all' ? shownCharts : byTab[status];
   const typeCounts = WORK_TYPE_LIST.map((t) => ({ key: t, count: inTab.filter((c) => (c.workType || WORK_TYPES.CODE) === t).length }));

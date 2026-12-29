@@ -49,7 +49,7 @@ function DeptSelect({ reloadKey, onSelect }) {
       {left > 0 && (
         <div className="cc-banner" role="status">
           <span>
-            You have <b>{left}</b> of {total} {total === free ? 'free ' : ''}charts left to choose, from any department, disease and difficulty.
+            You have <b>{left}</b> of {total} {total === free ? 'free ' : ''}charts left to choose, from any department, system, disease and difficulty.
           </span>
           <Link className="btn btn-teal" to={PATHS.chooseCharts}>
             Choose charts

@@ -16,7 +16,7 @@ import { BuyCharts } from './store/BuyCharts.jsx';
 import './choose-charts.css';
 
 // ---- Student: Choose Charts, two tabs: /choose-charts and /buy-charts (store/BuyCharts.jsx). Spends the free + bought balance on any department,
-// disease and difficulty. Wording, states, levels and limits come from GET /my-picks. ----
+// system, disease and difficulty. Wording, states, levels and limits come from GET /my-picks. ----
 
 const plural = (n) => `${n} chart${n === 1 ? '' : 's'}`;
 
@@ -31,7 +31,7 @@ export default function ChooseChartsPage({ tab = 'choose' }) {
     <div className="my-charts">
       <div className="page-head">
         <h1>Choose Charts</h1>
-        <p>Use your chart balance on any department, disease and difficulty, or buy more charts.</p>
+        <p>Use your chart balance on any department, system, disease and difficulty, or buy more charts.</p>
       </div>
       <PageTabs tabs={TABS} value={tab} label="Choose or buy charts">
         {tab === 'buy' ? <BuyCharts /> : <ChooseTab chosen={chosen} setChosen={setChosen} />}
@@ -123,7 +123,7 @@ function ChooseTab({ chosen, setChosen }) {
     askAdd(
       n,
       <p className="cc-ask">
-        The next available charts of <b>{department?.name}</b>{group && <>, disease: <b>{group.name}</b></>}, difficulty: <b>{info.levels.find((l) => l.key === level)?.label}</b>. You will have{' '}
+        The next available charts of <b>{department?.name}</b>{group && <>, {group.isSystem ? 'system' : 'disease'}: <b>{group.name}</b></>}, difficulty: <b>{info.levels.find((l) => l.key === level)?.label}</b>. You will have{' '}
         <b>{left - n}</b> left to choose.
       </p>,
       () => post(MY_PICK_NEXT, { dept, disease, level, count: n, left }),

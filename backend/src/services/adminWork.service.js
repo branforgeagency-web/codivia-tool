@@ -8,8 +8,8 @@ const { escapeRegex } = require('../utils/codeText');
 const { MRN_EXPR } = require('../utils/chartMrn');
 const { answeredAtOf } = require('./chartWork.service');
 const { ALL_DEPARTMENTS_CHOICE } = require('../config/departments');
-const { ALL_DISEASES, GENERAL, NO_DISEASE } = require('../config/diseases');
-const { diseaseChoices, diseaseMatch, diseaseNames } = require('./disease.service');
+const { ALL_DISEASES, NO_DISEASE } = require('../config/diseases');
+const { countedChoices, diseaseMatch, diseaseNames } = require('./disease.service');
 
 // ---------- Admin: Chart Activity ----------
 // What students do inside charts (ChartWork): in progress, deferred (with reason), transferred to a
@@ -140,7 +140,7 @@ const queryWork = async ({ status = 'attention', dept, disease = ALL_DISEASES, q
   // The department filter applies to everything except the department choices themselves, so the
   // dropdown keeps listing every department; the same for the disease, inside its department.
   const inDept = dept ? [{ $match: { dept } }] : [];
-  const deptMatch = [...inDept, ...(disease === ALL_DISEASES ? [] : [{ $match: { 'chartDoc.disease': diseaseMatch(disease).disease } }])];
+  const deptMatch = [...inDept, ...(disease === ALL_DISEASES ? [] : [{ $match: { 'chartDoc.disease': (await diseaseMatch(disease)).disease } }])];
 
   const rowMatch = {};
   if (tab.statuses) rowMatch.status = { $in: tab.statuses };
@@ -204,10 +204,7 @@ const queryWork = async ({ status = 'attention', dept, disease = ALL_DISEASES, q
     return t.openOnly ? n - resolvedTransfers : n;
   };
   const totalResults = out.total[0] ? out.total[0].n : 0;
-  const diseases = await diseaseNames(out.rows.map((r) => (r.chartDoc || {}).disease).concat(out.diseases.map((d) => d._id)));
-  const choices = out.diseases
-    .map((d) => ({ key: d._id ? String(d._id) : NO_DISEASE, name: d._id ? diseases.get(String(d._id)) || '' : GENERAL.name, count: d.n }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const diseases = await diseaseNames(out.rows.map((r) => (r.chartDoc || {}).disease));
   return {
     results: out.rows.map((r) => toRow(r, now, diseases)),
     page,
@@ -215,7 +212,7 @@ const queryWork = async ({ status = 'attention', dept, disease = ALL_DISEASES, q
     totalPages: Math.max(1, Math.ceil(totalResults / limit)),
     totalResults,
     filters: TABS.map((t) => ({ key: t.key, label: t.label, count: tabCount(t) })),
-    diseases: dept ? diseaseChoices(choices, { count: total(out.diseases) }) : [], // they belong to a department
+    diseases: dept ? await countedChoices(out.diseases.map((d) => [d._id ? String(d._id) : NO_DISEASE, d.n])) : [], // they belong to a department
     queues: [{ ...ALL_QUEUES, count: total(out.queues) }, ...out.queues.filter((q) => q._id).map((q) => ({ value: q._id, label: q._id, count: q.n }))],
     departments: [{ value: ALL_DEPARTMENTS_CHOICE.key, label: ALL_DEPARTMENTS_CHOICE.name, count: total(out.depts) }, ...out.depts.map((d) => ({ value: d._id, label: d.name || d._id, count: d.n }))],
   };

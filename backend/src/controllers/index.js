@@ -33,4 +33,5 @@ module.exports.websiteController = require('./website.controller');
 module.exports.aiReviewController = require('./aiReview.controller');
 module.exports.integrationController = require('./integration.controller');
 module.exports.billingController = require('./billing.controller');
+module.exports.systemController = require('./system.controller');
 module.exports.diseaseController = require('./disease.controller');

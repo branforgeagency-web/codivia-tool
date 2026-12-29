@@ -9,7 +9,7 @@ const { BILLING_TYPE_LABELS, DX_CLASSES, ENCOUNTER_TYPES, ENCOUNTER_TYPE_LIST, e
 const counterService = require('./counter.service');
 const chartMrnService = require('./chartMrn.service');
 const { publicUrl, deleteFile, getFile } = require('./media.service');
-const { diseaseChoices, diseaseMatch, diseasesByDept, assertInDepartment, diseaseNames, sameDiseaseIn } = require('./disease.service');
+const { choiceOf, diseaseChoices, diseaseMatch, diseasesByDept, assertInDepartment, diseaseNames, sameDiseaseIn } = require('./disease.service');
 const { DISEASE_ERRORS } = require('../config/diseases');
 const { dropChart, moveChart, pinDepartment } = require('./purchaseGrant.service');
 const ApiError = require('../utils/ApiError');
@@ -377,7 +377,7 @@ const unpublish = async (upload) => {
 // Newest first, paged; search: title, chart ID, MRN, file name. `filters` counts cover every
 // upload of the chosen department and disease.
 const listUploads = async ({ status = 'all', dept, disease, search, page = 1, limit = 10 } = {}) => {
-  const scope = { ...(dept ? { dept } : {}), ...diseaseMatch(disease) };
+  const scope = { ...(dept ? { dept } : {}), ...(await diseaseMatch(disease)) };
   const match = status === 'all' ? { ...scope } : { ...scope, status };
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
@@ -400,7 +400,7 @@ const listUploads = async ({ status = 'all', dept, disease, search, page = 1, li
     totalPages: Math.max(1, Math.ceil(totalResults / limit)),
     totalResults,
     departments: [ALL_DEPARTMENTS_CHOICE, ...departments.map((d) => ({ key: d._id, name: d.name }))],
-    diseases: dept ? diseaseChoices((deptDiseases[dept] || []).map(({ key, name }) => ({ key, name }))) : [], // they belong to a department
+    diseases: dept ? diseaseChoices((deptDiseases[dept] || []).map((d) => choiceOf(d))) : [], // they belong to a department
     filters: [
       { key: 'all', label: 'All', count: (countOf.draft || 0) + (countOf.published || 0) },
       { key: UPLOAD_STATUS.DRAFT, label: 'Drafts', count: countOf.draft || 0 },
