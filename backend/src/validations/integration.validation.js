@@ -1,6 +1,7 @@
 const Joi = require('joi');
 const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
 const { ALL_LEVELS, ALLOCATION_LEVEL_KEYS } = require('../config/allocations');
+const { diseaseFilter } = require('./disease.validation');
 const { INTEGRATION } = require('../config/integration');
 const { strongPassword } = require('./custom.validation');
 
@@ -11,6 +12,7 @@ const range = Joi.object({
   start: chart.required(),
   end: chart.min(Joi.ref('start')).required().messages({ 'number.min': 'end must be the same as or after start' }),
   level: Joi.string().valid(...ALLOCATION_LEVEL_KEYS).default(ALL_LEVELS),
+  disease: diseaseFilter, // count only this disease's charts (all | none | id)
 });
 
 const linkStudent = {

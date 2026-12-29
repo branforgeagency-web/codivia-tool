@@ -23,14 +23,12 @@ export const BILLING_TYPES = [
   ['professional', 'Professional (CPT / HCPCS)'],
 ];
 
-// Chart difficulty levels (same as the backend's chart DIFFICULTIES); also the Uploaded charts list dropdown.
-export const DIFFICULTIES = ['beginner', 'moderate', 'advanced'];
 
 export const emptyCase = () => ({
   encounterType: '',
   billingType: '',
   workType: 'code',
-  difficulty: 'moderate',
+  difficulty: '', // '' = the server's default level (lists.chartLevelDefault)
   patient: { name: '', sex: 'F', age: '' },
   documents: [],
   encounter: { mrn: '', acct: '', encounterId: '', dos: '', admit: '', discharge: '', los: '', provider: '', specialty: '', visitType: '', pos: '', facility: '', payer: '', plan: '', member: '', ptype: '', lastSeen: '', allergy: '', episode: '', arrival: '', departure: '', acuity: '', disposition: '' },
@@ -54,7 +52,7 @@ export function fromCase(src = {}) {
     encounterType: src.encounterType || '',
     billingType: src.billingType || '',
     workType: src.workType || 'code',
-    difficulty: src.difficulty || 'moderate',
+    difficulty: src.difficulty || '',
     patient: { name: str(src.patient && src.patient.name), sex: (src.patient && src.patient.sex) || 'F', age: str(src.patient && src.patient.age), details: (src.patient && src.patient.details) || {} },
     // note: the note's details (type, author, specialty, date, status) from NOTE blocks, kept as they are.
     documents: (src.documents || []).map((x, i) => ({ key: x.key || 'd' + (i + 1), title: str(x.title), sub: str(x.sub), body: str(x.body), note: NOTE_FIELDS.reduce((m, k) => (x[k] ? { ...m, [k]: x[k] } : m), {}) })),
@@ -117,7 +115,7 @@ export function toCasePayload(c, { inpatient }) {
     ...(c.encounterType ? { encounterType: c.encounterType } : {}),
     // The form always sends the whole chart: a blank billing type clears it (OP charts have none).
     billingType: c.encounterType === 'IP' ? c.billingType : '',
-    difficulty: c.difficulty,
+    difficulty: c.difficulty || undefined,
     // Blank name / age are left out, so the server's defaults apply.
     // details: demographics read from the uploaded file (DOB, address, employer …), kept as they are.
     patient: compact({ name: c.patient.name.trim(), sex: c.patient.sex, age: num(c.patient.age), details: c.patient.details && Object.keys(c.patient.details).length ? c.patient.details : undefined }),
@@ -320,7 +318,7 @@ export function CaseFields({ value: c, onChange, mrn, inpatient, ip = inpatient,
         </div>
       </div>
 
-      {/* work type, difficulty, patient */}
+      {/* work type, patient */}
       <div style={{ padding: '14px 20px' }}>
         <div style={grid(4)}>
           <Field label="Encounter type (required)">
@@ -363,7 +361,7 @@ export function CaseFields({ value: c, onChange, mrn, inpatient, ip = inpatient,
                 : 'Decides the diagnosis terms (primary vs principal), procedure code set and scrubber rules.'}
             {encounterNote ? <div style={{ color: 'var(--tone-b4232a, #b4232a)', marginTop: 3 }}>{encounterNote}</div> : null}
           </div>
-          <Field label="Work type" span={2}>
+          <Field label="Work type" span={4}>
             <select value={type} onChange={(e) => set((n) => (n.workType = e.target.value))} style={inp}>
               {opts(lists, 'workTypes')
                 .filter((t) => inpatient || !(t.meta || {}).inpatientOnly)
@@ -374,14 +372,6 @@ export function CaseFields({ value: c, onChange, mrn, inpatient, ip = inpatient,
                 ))}
             </select>
           </Field>
-          <Field label="Difficulty">
-            <select value={c.difficulty} onChange={(e) => set((n) => (n.difficulty = e.target.value))} style={inp}>
-              {DIFFICULTIES.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </select>
-          </Field>
-          <div />
           <Field label="Patient name (fictional)" span={2}>
             {text('patient.name', 'e.g. Sharon Iyer')}
           </Field>

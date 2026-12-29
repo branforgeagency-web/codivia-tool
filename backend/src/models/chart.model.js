@@ -59,6 +59,7 @@ const chartSchema = new mongoose.Schema(
     deptName: { type: String, required: true },
     position: { type: Number, required: true, min: 1 },
     difficulty: { type: String, enum: DIFFICULTIES, required: true },
+    disease: { type: mongoose.Schema.Types.ObjectId, ref: 'Disease', default: undefined }, // none on charts from before 2026-12-29 (config/diseases.js)
     title: { type: String, required: true },
     patient: {
       name: { type: String, required: true },

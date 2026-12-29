@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { useSearchParams } from 'react-router-dom';
 import { StudentCard } from '../../components/admin/StudentCard.jsx';
 import { AdminAuditors } from './Auditors.jsx';
@@ -89,42 +90,44 @@ export function AdminStudents({ reloadKey, onAllocate, onRefresh, onPerf, onBulk
         </label>
       </div>
 
-      {list.error ? (
-        <div className="cvx-msg err" role="alert">
-          {list.error}
-        </div>
-      ) : !list.data ? (
-        <PageLoader variant="inline" label="Loading students" />
-      ) : list.results.length ? (
-        <>
-          <div className="ad-grid">
-            {list.results.map((s) => (
-              <StudentCard key={s.uid} student={s} onPerf={onPerf} onAllocate={onAllocate} onEdit={onEdit} onToggleStatus={onToggleStatus} />
-            ))}
+      <ListLoading list={list} label="Loading students…">
+        {list.error ? (
+          <div className="cvx-msg err" role="alert">
+            {list.error}
           </div>
-          <Pagination {...list.pagerProps} itemLabel="students" />
-        </>
-      ) : (
-        <div className="pg-empty">
-          <span>
-            <Svg d={ICON.inbox} size={24} />
-          </span>
-          {stats.students === 0 ? (
-            <>
-              <h3>No students yet</h3>
-              <p>Add a student with “Add student”, or ask students to sign up — then they appear here.</p>
-              <button type="button" className="dc-action" onClick={onAdd} style={{ marginTop: 12 }}>
-                <Svg d={ICON.userPlus} size={16} /> Add user
-              </button>
-            </>
-          ) : (
-            <>
-              <h3>No students found</h3>
-              <p>Try another search or switch the filter.</p>
-            </>
-          )}
-        </div>
-      )}
+        ) : !list.data ? (
+          <PageLoader variant="inline" label="Loading students" />
+        ) : list.results.length ? (
+          <>
+            <div className="ad-grid">
+              {list.results.map((s) => (
+                <StudentCard key={s.uid} student={s} onPerf={onPerf} onAllocate={onAllocate} onEdit={onEdit} onToggleStatus={onToggleStatus} />
+              ))}
+            </div>
+            <Pagination {...list.pagerProps} itemLabel="students" />
+          </>
+        ) : (
+          <div className="pg-empty">
+            <span>
+              <Svg d={ICON.inbox} size={24} />
+            </span>
+            {stats.students === 0 ? (
+              <>
+                <h3>No students yet</h3>
+                <p>Add a student with “Add student”, or ask students to sign up — then they appear here.</p>
+                <button type="button" className="dc-action" onClick={onAdd} style={{ marginTop: 12 }}>
+                  <Svg d={ICON.userPlus} size={16} /> Add user
+                </button>
+              </>
+            ) : (
+              <>
+                <h3>No students found</h3>
+                <p>Try another search or switch the filter.</p>
+              </>
+            )}
+          </div>
+        )}
+      </ListLoading>
     </div>
   );
 }

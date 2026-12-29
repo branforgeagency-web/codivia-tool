@@ -1,7 +1,10 @@
 import { mrnLabel } from '../../utils/mrn.js';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
+import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { DiseasesForm } from './components/DiseasesForm.jsx';
 import { DataTable } from '../../components/ui/DataTable.jsx';
 import { DeptCard } from '../../components/ui/DeptCard.jsx';
 import { DeptIcon } from '../../components/ui/DeptIcon.jsx';
@@ -17,7 +20,7 @@ import { del, get } from '../../services/apiHelper.js';
 import { ADMIN_CHART, ADMIN_CHARTS, ADMIN_CHART_DEPARTMENTS } from '../../services/endpoints.js';
 import { PATHS } from '../../routes/paths.js';
 
-// ---- Admin: Browse Charts. Department cards (DeptCard), then the department's charts (DataTable).
+// ---- Admin: Browse Charts. Department cards (DeptCard), then the department's charts (DataTable) with a disease filter.
 // Data: GET /admin/charts/departments (cards + statistics), GET /admin/charts (one department's
 // charts, paged / sorted / filtered by the server), GET /admin/charts/:id (full record for View).
 // Styles: .ad-* / .dc-* / .bc-* ----
@@ -25,9 +28,6 @@ import { PATHS } from '../../routes/paths.js';
 // Table column -> API sortBy.
 const SORT_FIELD = { title: 'position', patient: 'patient', difficulty: 'difficulty' };
 
-const LEVELS = ['beginner', 'moderate', 'advanced'];
-const LEVEL_LABEL = { beginner: 'Beginner', moderate: 'Moderate', advanced: 'Advanced' };
-const GROUP_LABEL = { specialty: 'Specialty track', setting: 'Setting domain' };
 const MAX_KEY_CODES = 4;
 
 const ICON = {
@@ -57,18 +57,18 @@ function Empty({ title, text }) {
   );
 }
 
-// Beginner / moderate / advanced split as one stacked bar.
-function LevelBar({ counts, total }) {
+// Difficulty split as one stacked bar. levels: [{ key, label }] from the server.
+function LevelBar({ levels = [], counts, total }) {
   return (
     <div className="bc-levels">
       <div className="bc-bar" aria-hidden="true">
-        {LEVELS.map((l) => (counts[l] ? <span key={l} className={l} style={{ width: (counts[l] / total) * 100 + '%' }} /> : null))}
+        {levels.map(({ key }) => (counts[key] ? <span key={key} className={key} style={{ width: (counts[key] / total) * 100 + '%' }} /> : null))}
       </div>
       <div className="bc-legend">
-        {LEVELS.map((l) => (
-          <span key={l}>
-            <i className={l} />
-            {LEVEL_LABEL[l] + ' ' + counts[l]}
+        {levels.map(({ key, label }) => (
+          <span key={key}>
+            <i className={key} />
+            {label + ' ' + counts[key]}
           </span>
         ))}
       </div>
@@ -115,39 +115,41 @@ function DepartmentList({ reloadKey, onOpen }) {
         <SearchBox value={query} onChange={setQuery} placeholder="Search by name or key…" label="Search departments" />
       </div>
 
-      {list.results.length ? (
-        <>
-          <div className="ad-grid">
-            {/* Alternating cards like the Departments page: orange project theme, then plain white. */}
-            {list.results.map((d, i) => (
-              <DeptCard
-                key={d.key}
-                className={i % 2 === 0 ? 'dc-brand' : ''}
-                deptKey={d.key}
-                name={d.name}
-                meta={d.key + ' · ' + (GROUP_LABEL[d.group] || d.group)}
-                badge={{ label: d.charts.toLocaleString() + ' charts', tone: 'brand' }}
-                footer={
-                  <button type="button" className="dc-action" onClick={() => onOpen(d)}>
-                    Browse charts <span aria-hidden="true">→</span>
-                  </button>
-                }
-              >
-                <ElementTiles dept={d} setting={d.group === 'setting'} />
-                <LevelBar counts={d.levels} total={d.charts} />
-              </DeptCard>
-            ))}
-          </div>
-          <Pagination {...list.pagerProps} itemLabel="departments" />
-        </>
-      ) : (
-        <Empty title="No departments found" text="Try another search or switch the group." />
-      )}
+      <ListLoading list={list} label="Loading departments…">
+        {list.results.length ? (
+          <>
+            <div className="ad-grid">
+              {/* Alternating cards like the Departments page: orange project theme, then plain white. */}
+              {list.results.map((d, i) => (
+                <DeptCard
+                  key={d.key}
+                  className={i % 2 === 0 ? 'dc-brand' : ''}
+                  deptKey={d.key}
+                  name={d.name}
+                  meta={d.key + ' · ' + d.groupLabel}
+                  badge={{ label: d.charts.toLocaleString() + ' charts', tone: 'brand' }}
+                  footer={
+                    <button type="button" className="dc-action" onClick={() => onOpen(d)}>
+                      Browse charts <span aria-hidden="true">→</span>
+                    </button>
+                  }
+                >
+                  <ElementTiles dept={d} setting={d.group === 'setting'} />
+                  <LevelBar levels={list.data.levels} counts={d.levels} total={d.charts} />
+                </DeptCard>
+              ))}
+            </div>
+            <Pagination {...list.pagerProps} itemLabel="departments" />
+          </>
+        ) : (
+          <Empty title="No departments found" text="Try another search or switch the group." />
+        )}
+      </ListLoading>
     </div>
   );
 }
 
-// ---------- screen 2: one department's charts ----------
+// ---------- screen 2: one department's charts, all of them or one disease's ----------
 const CHART_COLUMNS = (onView, onEdit, onDelete) => [
   {
     key: 'title',
@@ -160,6 +162,7 @@ const CHART_COLUMNS = (onView, onEdit, onDelete) => [
         <span>
           {c.id}
           {c.mrn ? ' · ' + mrnLabel(c.mrn) : ''}
+          {c.diseaseName ? ' · ' + c.diseaseName : ''}
           {c.handwritten ? <em className="bc-tag hw">Handwritten</em> : null}
           {c.uploaded ? <em className="bc-tag up">Uploaded</em> : null}
         </span>
@@ -197,7 +200,7 @@ const CHART_COLUMNS = (onView, onEdit, onDelete) => [
     key: 'difficulty',
     header: 'Level',
     sortable: true,
-    sortValue: (c) => LEVELS.indexOf(c.difficulty),
+    sortValue: (c) => c.difficulty, // sorted by the server
     render: (c) => <span className={'badge ' + c.difficulty}>{c.difficulty}</span>,
   },
   {
@@ -249,6 +252,8 @@ const CHART_COLUMNS = (onView, onEdit, onDelete) => [
 ];
 
 function DepartmentCharts({ dept, onBack, onView, onEdit }) {
+  const [disease, setDisease] = useState(''); // '' = all of them, the server's first choice
+  const [manage, setManage] = useState(false);
   const dk = dept.key;
   const [level, setLevel] = useState('all');
   const [query, setQuery] = useState('');
@@ -266,7 +271,7 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
   const columns = useMemo(() => CHART_COLUMNS(onView, onEdit, setToDelete), [onView, onEdit]);
 
   // New filter or search: back to page 1.
-  useEffect(() => setPage(1), [level, search]);
+  useEffect(() => setPage(1), [level, disease, search]);
 
   useEffect(() => {
     let cancelled = false;
@@ -275,6 +280,7 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
     get(ADMIN_CHARTS, {
       params: {
         dept: dk,
+        disease: disease || undefined,
         status: level,
         search: search || undefined,
         sortBy: sort ? SORT_FIELD[sort.key] : 'position',
@@ -289,15 +295,22 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
     return () => {
       cancelled = true;
     };
-  }, [dk, level, search, sort, page, pageSize, reload]);
+  }, [dk, disease, level, search, sort, page, pageSize, reload]);
 
-  // Tab counts cover the whole department; hide empty level tabs.
-  const tabs = (data ? data.filters : [{ key: 'all', label: 'All', count: dept.charts }]).filter((f) => f.key === 'all' || f.count > 0);
+  // The chosen disease was deleted: back to all.
+  const diseases = data ? data.diseases : [];
+  useEffect(() => {
+    if (disease && data && !data.diseases.some((d) => d.key === disease)) setDisease('');
+  }, [disease, data]);
+
+  // Tab counts cover the whole disease; hide empty level tabs (the first one is "All").
+  const tabs = (data ? data.filters : []).filter((f, i) => i === 0 || f.count > 0);
+  const total = tabs[0] ? tabs[0].count : dept.charts;
 
   return (
     <div className="ad">
       <button type="button" className="bc-back" onClick={onBack}>
-        <Svg d={ICON.back} size={16} /> All departments
+        <Svg d={ICON.back} size={16} /> Browse Charts
       </button>
 
       <div className="bc-head">
@@ -306,9 +319,12 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
         </span>
         <div>
           <h1>{dept.name}</h1>
-          <p>{dk + ' · ' + (GROUP_LABEL[dept.group] || dept.group) + ' · ' + dept.charts.toLocaleString() + ' charts'}</p>
+          <p>{dk + ' · ' + dept.groupLabel + ' · ' + total.toLocaleString() + (total === 1 ? ' chart' : ' charts')}</p>
           <ElementTiles dept={dept} setting={dept.group === 'setting'} />
         </div>
+        <button type="button" className="sc-ghost" onClick={() => setManage(true)}>
+          Manage diseases
+        </button>
       </div>
 
       <div className="ad-toolbar">
@@ -320,6 +336,7 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
             </button>
           ))}
         </div>
+        <DiseaseSelect className="ma-level ma-disease" aria-label="Filter charts by disease" diseases={diseases} value={disease} onChange={setDisease} />
         <SearchBox value={query} onChange={setQuery} placeholder="Search MRN, title, ID, code, patient…" label="Search charts" />
       </div>
 
@@ -340,9 +357,19 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
           onPageSizeChange={setPageSize}
           onSortChange={setSort}
           onRowClick={onView}
-          emptyMessage={dept.charts ? 'No charts match your search.' : 'This department has no charts yet.'}
+          emptyMessage={total ? 'No charts match your search.' : 'There are no charts here yet.'}
         />
       </div>
+      {manage && (
+        <DiseasesForm
+          dept={dept}
+          onClose={() => setManage(false)}
+          onChanged={() => {
+            setReload((n) => n + 1);
+            refreshAll();
+          }}
+        />
+      )}
       {toDelete && (
         <ConfirmDialog
           title="Delete this chart?"
@@ -371,7 +398,7 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
 export function AdminCharts({ onView, onEdit, version }) {
   const [dept, setDept] = useState(null); // the department card that was opened
   return dept ? (
-    <DepartmentCharts key={dept.key} dept={dept} onBack={() => setDept(null)} onView={onView} onEdit={onEdit} />
+    <DepartmentCharts dept={dept} onBack={() => setDept(null)} onView={onView} onEdit={onEdit} />
   ) : (
     <DepartmentList reloadKey={version} onOpen={setDept} />
   );

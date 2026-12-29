@@ -5,6 +5,7 @@ import { AssignStudentsForm } from './AssignStudentsForm.jsx';
 import { AllocateForm } from './AllocateForm.jsx';
 import { BulkAllocateForm } from './BulkAllocateForm.jsx';
 import { DeleteDepartmentForm } from './DeleteDepartmentForm.jsx';
+import { DiseasesForm } from './DiseasesForm.jsx';
 import { DepartmentForm } from './DepartmentForm.jsx';
 import { EditStudentForm } from './EditStudentForm.jsx';
 import { StudentStatusForm } from './StudentStatusForm.jsx';
@@ -28,6 +29,9 @@ export function AdminModal({ modal, onClose }) {
   }
   if (modal.type === 'addDepartment' || modal.type === 'editDepartment') {
     return <DepartmentForm dept={modal.type === 'editDepartment' ? modal.dept : null} onClose={onClose} onSaved={departmentsChanged} />;
+  }
+  if (modal.type === 'diseases') {
+    return <DiseasesForm dept={modal.dept} onClose={onClose} onChanged={refreshAll} />;
   }
   if (modal.type === 'deleteDepartment') {
     return <DeleteDepartmentForm dept={modal.dept} onClose={onClose} onDone={departmentsChanged} />;
@@ -60,7 +64,7 @@ export function AdminModal({ modal, onClose }) {
         if (ev.target.className === 'result-overlay') onClose();
       }}
     >
-      <div className="result-card" style={{ maxWidth: 560 }}>
+      <div className="result-card" style={{ maxWidth: modal.type === 'deptAllocate' ? 760 : 560 }}>
         {modal.type === 'deptAllocate' && <DeptAllocateForm deptKey={modal.dept} onSave={allocateDept} onClose={onClose} />}
         {modal.type === 'bulkAllocate' && <BulkAllocateForm onApply={bulkAllocate} onClose={onClose} />}
       </div>

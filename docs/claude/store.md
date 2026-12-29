@@ -11,6 +11,7 @@ Read before any work on packages, purchases, chart picking, coupons or the link 
 
 ## Decisions (user, 2026-12-28; don't undo)
 
+- **5 free charts per student account, once** (2026-12-29): `FREE_CHARTS` in `config/chartPicks.js`; a `PurchaseGrant` with `free: true` whose `payment` is the student's own id (unique index), made by `giveFreeCharts` in `syncGrants` (student visit) and `syncNewPurchases` (admin pages), existing accounts too. Chosen on Choose Charts like a bought balance, no expiry, not a purchase (no email, not in Purchases). `balance.free` = the free part of `total`; free charts alone don't count as allocated (admin status, bulk allocate).
 - **Only packages are sold.** Single charts, the cart and prices per chart were built, then switched off at the user's request. Kept but not wired: `CartPanel.jsx`, `cart.css`, `hooks/useCart.js`, `ChartPriceForm.jsx`, `chartPrice.*`, `adminChartPrice.route.js`, `config/chartPrices.js`.
 - The welcome email holds the **login email, the password as typed at sign-up** and the sign-in link (changed by the user the same day; before: no password). It is only passed through from the sign-up request, never stored or logged; the website sends it to `/website/users/:userId/welcome`, so use https between the servers.
 - **Failed payment email**: only for a failure Razorpay confirms, one per order however many tries. Closing the window without trying sends nothing. The website claims it (`home_payments.failureNotice`) and calls `/website/users/:userId/payment-failed`.

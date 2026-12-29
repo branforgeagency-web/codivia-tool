@@ -24,7 +24,8 @@ const grantChartSchema = new mongoose.Schema(
 const purchaseGrantSchema = new mongoose.Schema(
   {
     student: { type: ObjectId, ref: 'User', required: true },
-    payment: { type: ObjectId, required: true }, // home_payments _id
+    payment: { type: ObjectId, required: true }, // home_payments _id; free charts: the student's own _id, so the unique index gives them once per account
+    free: { type: Boolean, default: false }, // the free charts every account starts with (FREE_CHARTS)
     package: { type: ObjectId, ref: 'Package', default: null },
     name: { type: String, default: '' }, // package name as bought
     mode: { type: String, enum: Object.values(GRANT_MODE), default: GRANT_MODE.RANGE },

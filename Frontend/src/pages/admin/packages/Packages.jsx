@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ListLoading } from '../../../components/ui/ListLoading.jsx';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { PageLoader } from '../../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../../components/ui/Pagination.jsx';
@@ -122,50 +123,52 @@ export default function PackagesPage() {
         </div>
       </div>
 
-      {list.error ? (
-        <div className="cvx-msg err" role="alert">
-          {list.error}
-        </div>
-      ) : !list.data ? (
-        <PageLoader variant="inline" label="Loading packages" />
-      ) : list.results.length ? (
-        <>
-          <div className={'pa-grid' + (list.pagerProps.loading ? ' fading' : '')}>
-            {list.results.map((p) => (
-              <PackageAdminCard
-                key={p.id}
-                pkg={p}
-                currency={meta.currency}
-                onPreview={(pkg) => setModal({ type: 'preview', pkg })}
-                onEdit={(pkg) => setModal({ type: 'form', pkg })}
-                onToggleStatus={(pkg) => setModal({ type: 'status', pkg })}
-                onDelete={(pkg) => setModal({ type: 'delete', pkg })}
-              />
-            ))}
+      <ListLoading list={list} label="Loading packages…">
+        {list.error ? (
+          <div className="cvx-msg err" role="alert">
+            {list.error}
           </div>
-          <Pagination {...list.pagerProps} itemLabel="packages" />
-        </>
-      ) : (
-        <div className="pg-empty">
-          <span>
-            <Svg d={ICON.inbox} size={24} />
-          </span>
-          {stats.packages === 0 ? (
-            <>
-              <h3>No packages yet</h3>
-              <p>Create the first pack for the website and My Purchases.</p>
-              <button type="button" className="dc-action" onClick={add} style={{ marginTop: 12 }}>
-                <Svg d={ICON.plus} size={16} /> New package
-              </button>
-            </>
-          ) : (
-            <>
-              <h3>No packages found</h3>
-              <p>Try another search or switch the filter.</p>
-            </>
-          )}
-        </div>
-      )}
+        ) : !list.data ? (
+          <PageLoader variant="inline" label="Loading packages" />
+        ) : list.results.length ? (
+          <>
+            <div className={'pa-grid' + (list.pagerProps.loading ? ' fading' : '')}>
+              {list.results.map((p) => (
+                <PackageAdminCard
+                  key={p.id}
+                  pkg={p}
+                  currency={meta.currency}
+                  onPreview={(pkg) => setModal({ type: 'preview', pkg })}
+                  onEdit={(pkg) => setModal({ type: 'form', pkg })}
+                  onToggleStatus={(pkg) => setModal({ type: 'status', pkg })}
+                  onDelete={(pkg) => setModal({ type: 'delete', pkg })}
+                />
+              ))}
+            </div>
+            <Pagination {...list.pagerProps} itemLabel="packages" />
+          </>
+        ) : (
+          <div className="pg-empty">
+            <span>
+              <Svg d={ICON.inbox} size={24} />
+            </span>
+            {stats.packages === 0 ? (
+              <>
+                <h3>No packages yet</h3>
+                <p>Create the first pack for the website and My Purchases.</p>
+                <button type="button" className="dc-action" onClick={add} style={{ marginTop: 12 }}>
+                  <Svg d={ICON.plus} size={16} /> New package
+                </button>
+              </>
+            ) : (
+              <>
+                <h3>No packages found</h3>
+                <p>Try another search or switch the filter.</p>
+              </>
+            )}
+          </div>
+        )}
+      </ListLoading>
 
       {modal && modal.type === 'preview' && (
         <Modal title="Home-page preview" subtitle={modal.pkg.name} onClose={close}>

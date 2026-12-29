@@ -1,6 +1,8 @@
 // Everything an email shows: brand, colours, wording, formats. {name} placeholders are filled by src/email.
 // Set `enabled: false` on a kind to stop that email.
 
+const { FREE_CHARTS } = require('./chartPicks');
+
 const EMAIL_BRAND = {
   name: 'Codivia',
   signoff: 'Regards,',
@@ -28,6 +30,7 @@ const EMAIL_LABELS = {
   title: 'Chart name',
   chartId: 'Chart ID',
   department: 'Department',
+  disease: 'Disease',
   level: 'Level',
   submitted: 'Submitted on',
   actionAt: 'Reviewed on',
@@ -50,7 +53,7 @@ const EMAIL_LABELS = {
 const EMAIL_VERDICTS = { agree: 'Agreed with the automatic score', adjusted: 'Score adjusted by the auditor' };
 
 // Each email: wording, then which detail rows and text blocks it shows (in order). Rows without a value are left out.
-const CHART_ROWS = ['title', 'chartId', 'department', 'level', 'submitted', 'actionAt'];
+const CHART_ROWS = ['title', 'chartId', 'department', 'disease', 'level', 'submitted', 'actionAt'];
 const AUDIT_EMAILS = {
   audited: {
     enabled: true,
@@ -114,7 +117,7 @@ const ACCOUNT_EMAILS = {
     subject: 'Welcome to Codivia: your sign-in details',
     heading: 'Your Codivia account is ready',
     intro: 'Hello {student}, thank you for signing up. Use these details to sign in to the Codivia website and the Codivia practice software.',
-    next: 'Keep this email private and do not share your password. If you forget it, contact your administrator.',
+    next: `${FREE_CHARTS.count ? `Your account starts with ${FREE_CHARTS.count} free charts: open Choose Charts to pick them. ` : ''}Keep this email private and do not share your password. If you forget it, contact your administrator.`,
     rows: ['signInEmail', 'password', 'studentId'],
     labels: { signInEmail: 'Sign-in email', password: 'Password', studentId: 'Student ID', button: 'Sign in to Codivia' },
     passwordText: 'The one you chose when you signed up', // only when the password did not reach us
@@ -125,7 +128,7 @@ const ACCOUNT_EMAILS = {
     subject: 'Codivia – Payment received: {item}',
     heading: 'Your charts are ready',
     intro: 'Hello {student}, we received your payment. Thank you.',
-    nextPicks: 'Sign in and open Choose Charts to pick your charts, from any department and any difficulty.',
+    nextPicks: 'Sign in and open Choose Charts to pick your charts, from any department, disease and difficulty.',
     nextReady: 'Sign in and open My Charts to start. Your charts are already there.',
     rows: ['item', 'charts', 'price', 'discount', 'amount', 'paidAt', 'expiresAt', 'orderId', 'paymentId'],
     labels: { item: 'Item', charts: 'Charts', price: 'Price', discount: 'Coupon', amount: 'Amount paid', paidAt: 'Paid on', expiresAt: 'Access until', orderId: 'Order ID', paymentId: 'Payment ID', button: 'Open Codivia' },

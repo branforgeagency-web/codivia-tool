@@ -9,8 +9,11 @@ const { BILLING_TYPE_LABELS, DX_CLASSES, ENCOUNTER_TYPES, ENCOUNTER_TYPE_LIST, e
 const counterService = require('./counter.service');
 const chartMrnService = require('./chartMrn.service');
 const { publicUrl, deleteFile, getFile } = require('./media.service');
+const { diseaseChoices, diseaseMatch, diseasesByDept, assertInDepartment, diseaseNames, sameDiseaseIn } = require('./disease.service');
+const { DISEASE_ERRORS } = require('../config/diseases');
 const { dropChart, moveChart, pinDepartment } = require('./purchaseGrant.service');
 const ApiError = require('../utils/ApiError');
+const { ALL_DEPARTMENTS_CHOICE } = require('../config/departments');
 const { mrnOf, mrnSearch, withMrn } = require('../utils/chartMrn');
 const { escapeRegex } = require('../utils/codeText');
 const { readChartText } = require('../utils/readChartText');
@@ -39,6 +42,8 @@ const toView = (u, deptName) => ({
   record: u.record,
   answerKey: u.answerKey,
   difficulty: u.difficulty,
+  disease: u.disease ? String(u.disease) : null,
+  diseaseRequired: Boolean(u.diseaseRequired),
   patient: u.patient,
   encounterType: u.encounterType || null,
   billingType: u.billingType || null,
@@ -171,6 +176,7 @@ const checkPublishable = (upload) => {
   const bad = (msg, field) => {
     throw new ApiError(httpStatus.BAD_REQUEST, msg, field ? [{ field, message: msg }] : undefined);
   };
+  if (upload.diseaseRequired && !upload.disease) bad(DISEASE_ERRORS.required, 'disease');
   // Encounter type: OP or IP; an inpatient chart also says how it is billed (procedure code set).
   if (!ENCOUNTER_TYPE_LIST.includes(upload.encounterType)) bad('Choose the encounter type (OP – Outpatient or IP – Inpatient)', 'encounterType');
   if (upload.encounterType === ENCOUNTER_TYPES.IP && !upload.billingType) bad('Choose the billing type of this inpatient chart (hospital facility or professional)', 'billingType');
@@ -220,6 +226,7 @@ const chartFields = (u) => {
     encounterType,
     billingType: encounterType === ENCOUNTER_TYPES.IP ? u.billingType || undefined : undefined,
     difficulty: u.difficulty,
+    disease: u.disease || undefined,
     title: u.title,
     patient: u.patient,
     record: u.record,
@@ -245,6 +252,7 @@ const KEPT_WHEN_ABSENT = ['previousRecords', 'episodes', 'clinical']; // the edi
 const applyUploadEdits = (upload, body) => {
   REQUIRED_EDITS.forEach((k) => body[k] !== undefined && upload.set(k, body[k]));
   OPTIONAL_EDITS.forEach((k) => upload.set(k, body[k] === undefined || body[k] === '' ? undefined : body[k]));
+  if (body.disease !== undefined) upload.set('disease', body.disease || undefined); // left out = keep
   const filled = (v) => !!v && (Array.isArray(v) ? v.length > 0 : Object.keys(v).length > 0);
   KEPT_WHEN_ABSENT.forEach((k) => body[k] !== undefined && upload.set(k, filled(body[k]) ? body[k] : undefined));
   if (body.patient) upload.set('patient', { ...(upload.toObject().patient || {}), ...body.patient });
@@ -366,27 +374,33 @@ const unpublish = async (upload) => {
   upload.status = UPLOAD_STATUS.DRAFT;
 };
 
-// Newest first, paged; search: title, chart ID, MRN, file name. `filters` counts cover every upload.
-const listUploads = async ({ status = 'all', search, page = 1, limit = 10 } = {}) => {
-  const match = status === 'all' ? {} : { status };
+// Newest first, paged; search: title, chart ID, MRN, file name. `filters` counts cover every
+// upload of the chosen department and disease.
+const listUploads = async ({ status = 'all', dept, disease, search, page = 1, limit = 10 } = {}) => {
+  const scope = { ...(dept ? { dept } : {}), ...diseaseMatch(disease) };
+  const match = status === 'all' ? { ...scope } : { ...scope, status };
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
     match.$or = [{ title: rx }, { chart: rx }, { sourceName: rx }, ...mrnSearch(search)];
   }
-  const [uploads, totalResults, counts, departments] = await Promise.all([
+  const [uploads, totalResults, counts, departments, deptDiseases] = await Promise.all([
     ChartUpload.find(match).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     ChartUpload.countDocuments(match),
-    ChartUpload.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
-    Department.find().select('name').lean(),
+    ChartUpload.aggregate([{ $match: scope }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
+    Department.find().select('name').sort({ order: 1, _id: 1 }).lean(),
+    dept ? diseasesByDept([dept]) : {},
   ]);
   const names = new Map(departments.map((d) => [d._id, d.name]));
+  const diseases = await diseaseNames(uploads.map((u) => u.disease));
   const countOf = Object.fromEntries(counts.map((c) => [c._id, c.n]));
   return {
-    results: uploads.map((u) => toView(u, names.get(u.dept))),
+    results: uploads.map((u) => ({ ...toView(u, names.get(u.dept)), diseaseName: diseases.get(String(u.disease)) || null })),
     page,
     limit,
     totalPages: Math.max(1, Math.ceil(totalResults / limit)),
     totalResults,
+    departments: [ALL_DEPARTMENTS_CHOICE, ...departments.map((d) => ({ key: d._id, name: d.name }))],
+    diseases: dept ? diseaseChoices((deptDiseases[dept] || []).map(({ key, name }) => ({ key, name }))) : [], // they belong to a department
     filters: [
       { key: 'all', label: 'All', count: (countOf.draft || 0) + (countOf.published || 0) },
       { key: UPLOAD_STATUS.DRAFT, label: 'Drafts', count: countOf.draft || 0 },
@@ -399,8 +413,10 @@ const createUpload = async ({ status = UPLOAD_STATUS.DRAFT, ...body }, actor) =>
   const dept = await findDepartment(body.dept);
   // Outpatient charts send billingType '' (only IP has one); '' is not a valid enum value.
   if (!body.billingType) delete body.billingType;
+  if (!body.disease) delete body.disease;
+  await assertInDepartment(body.disease, dept._id);
   const publishNow = status === UPLOAD_STATUS.PUBLISHED;
-  const build = (mrn) => new ChartUpload({ ...withMrn(body, mrn), mrn, createdBy: actor._id });
+  const build = (mrn) => new ChartUpload({ ...withMrn(body, mrn), mrn, diseaseRequired: true, createdBy: actor._id });
   // Everything that can be refused is checked before a number is taken.
   const draft = build('');
   await draft.validate();
@@ -453,7 +469,9 @@ const updateUpload = async (id, { dept: newDept, sourceName, sourceFile, confirm
     }
     await findDepartment(newDept);
     upload.dept = newDept;
+    if (body.disease === undefined) upload.disease = undefined; // it belonged to the old department
   }
+  await assertInDepartment(body.disease, upload.dept);
   if (sourceName !== undefined) upload.sourceName = sourceName || undefined;
   // A replaced file is removed from S3 after the save succeeds.
   const oldKey = upload.sourceFile && upload.sourceFile.key;
@@ -493,15 +511,16 @@ const setDepartment = async (id, deptKey) => {
   const dept = await findDepartment(deptKey);
   if (upload.dept === dept._id) return toView(upload.toObject(), dept.name);
   const chart = upload.chart && (await Chart.findById(upload.chart).select('dept position').lean());
+  if (chart && (await ChartResult.exists({ chart: chart._id }))) {
+    throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay in its department');
+  }
+  const disease = await sameDiseaseIn(upload.disease, dept._id);
   if (chart) {
-    if (await ChartResult.exists({ chart: chart._id })) {
-      throw new ApiError(httpStatus.CONFLICT, 'Students have already submitted this chart, so it must stay in its department');
-    }
     await pinDepartment(chart.dept);
     for (let attempt = 0; ; attempt += 1) {
       const last = await Chart.findOne({ dept: dept._id }).sort({ position: -1 }).select('position').lean();
       try {
-        await Chart.updateOne({ _id: chart._id }, { $set: { dept: dept._id, deptName: dept.name, position: (last?.position || 0) + 1 } });
+        await Chart.updateOne({ _id: chart._id }, { $set: { dept: dept._id, deptName: dept.name, position: (last?.position || 0) + 1, ...(disease && { disease }) } });
         break;
       } catch (err) {
         if (err.code !== DUPLICATE_KEY || attempt === 2) throw err; // position taken at the same moment
@@ -513,6 +532,7 @@ const setDepartment = async (id, deptKey) => {
     await moveChart(chart._id, dept._id);
   }
   upload.dept = dept._id;
+  upload.disease = disease;
   await upload.save();
   return toView(upload.toObject(), dept.name);
 };

@@ -12,11 +12,13 @@ import { get } from '../services/apiHelper.js';
  * - The pager uses the API's own `limit`, `totalPages` and `totalResults`.
  * - Starts on `initialPage` (e.g. from the address bar), else page 1.
  * - Goes back to page 1 when `params` change; empty / undefined params are left out of the URL.
+ * - list.switching: true while the rows of a new filter / page are on their way.
  * - Re-fetches when `reloadKey` changes, or on list.reload().
  */
 export function useApiList(endpoint, { params = {}, limit = 10, initialPage = 1, reloadKey, enabled = true } = {}) {
   const [page, setPage] = useState(Math.max(1, Number(initialPage) || 1));
-  const [data, setData] = useState(null);
+  const [data, setRows] = useState(null);
+  const [shown, setShown] = useState(''); // the filters + page `data` belongs to
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
@@ -32,6 +34,11 @@ export function useApiList(endpoint, { params = {}, limit = 10, initialPage = 1,
   const cache = useRef(new Map());
   const generation = useRef(0); // bumped on reload, so a late background fetch can't refill old data
   const keyOf = (p) => JSON.stringify([endpoint, paramsKey, p, limit]);
+  const current = keyOf(page);
+  const setData = (key, r) => {
+    setRows(r);
+    setShown(key);
+  };
   useEffect(() => {
     cache.current.clear();
     generation.current += 1;
@@ -59,7 +66,7 @@ export function useApiList(endpoint, { params = {}, limit = 10, initialPage = 1,
             .catch(() => {}),
         );
     const cached = cache.current.get(keyOf(page));
-    if (cached) setData(cached);
+    if (cached) setData(current, cached);
     setLoading(!cached);
     setError('');
     fetchPage(page)
@@ -68,7 +75,7 @@ export function useApiList(endpoint, { params = {}, limit = 10, initialPage = 1,
         // Past the last page (rows were removed): jump back to the last one.
         if (r.totalPages && page > r.totalPages) return setPage(r.totalPages);
         cache.current.set(keyOf(page), r);
-        setData(r);
+        setData(current, r);
         prefetch(r);
       })
       .catch((e) => !cancelled && !cached && setError(e.message || 'Could not load data.'))
@@ -81,8 +88,12 @@ export function useApiList(endpoint, { params = {}, limit = 10, initialPage = 1,
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
+  const stale = !!data && shown !== current; // the rows are still the ones of the filter before
+
   return {
     data,
+    stale,
+    switching: stale && !error, // a new filter, search or page is loading (components/ui/ListLoading.jsx)
     results: (data && data.results) || [],
     total: (data && data.totalResults) || 0,
     loading,

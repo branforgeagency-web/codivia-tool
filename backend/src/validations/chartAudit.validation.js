@@ -2,6 +2,7 @@ const Joi = require('joi');
 const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
 const { CHART_ID_PATTERN } = require('../config/certificates');
 const { AUDIT_LIMITS: L, AUDIT_QUEUE_TAB_KEYS, AUDIT_VERDICT_LIST, FINDING_TYPE_KEYS, APPEAL_DECISION_KEYS, APPEAL_RULES } = require('../config/auditors');
+const { diseaseFilter } = require('./disease.validation');
 const { objectId } = require('./custom.validation');
 
 const page = Joi.number().integer().min(1).default(1);
@@ -20,6 +21,7 @@ const getQueue = {
     status: Joi.string().valid(...AUDIT_QUEUE_TAB_KEYS).default('pending'),
     student: Joi.string().custom(objectId),
     dept,
+    disease: diseaseFilter,
     priority: Joi.boolean(),
     search,
     page,

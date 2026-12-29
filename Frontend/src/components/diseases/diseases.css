@@ -1,0 +1,15 @@
+/* Diseases inside a department: create box, list in the manage popup, picker on the Upload page */
+.dz-new { display: flex; gap: 8px; flex-wrap: wrap; }
+.dz-new input { flex: 1 1 200px; min-width: 0; box-sizing: border-box; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 13px; color: var(--ink); }
+.dz-new button { min-height: 40px; }
+.dz-err { flex: 1 1 100%; margin: 0; font-size: 12px; color: var(--err); }
+.dz-list { list-style: none; margin: 16px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.dz-list li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line-soft); }
+.dz-list li:first-child { border-top: 0; }
+.dz-list li > div:first-child { flex: 1 1 auto; min-width: 0; }
+.dz-list b { display: block; font-size: 13.5px; overflow-wrap: anywhere; }
+.dz-list span { font-size: 12px; color: var(--muted); }
+.dz-list .dz-new { flex: 1 1 100%; }
+.dz-acts { display: flex; gap: 6px; flex: none; }
+.dz-note { margin: 14px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.dz-card h3 { overflow-wrap: anywhere; }

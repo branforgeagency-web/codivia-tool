@@ -146,7 +146,7 @@ export function PackageForm({ pkg, meta, onClose, onSaved }) {
           <label className="as-field">
             <span>Number of charts</span>
             <input type="number" min={1} max={L.chartCount} value={f.chartCount} onChange={set('chartCount')} placeholder="50" aria-invalid={!!errs.chartCount} />
-            <small>The buyer chooses this many charts in Codivia, from any department and any difficulty.</small>
+            <small>The buyer chooses this many charts in Codivia, from any department, disease and difficulty.</small>
             <Err k="chartCount" />
           </label>
 

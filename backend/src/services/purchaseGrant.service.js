@@ -1,8 +1,10 @@
-const { Allocation, Chart, Payment, PurchaseGrant } = require('../models');
+const { Allocation, Chart, Payment, PurchaseGrant, User } = require('../models');
 const { PAYMENT_STATUS, PURCHASE_STATUSES } = require('../config/purchases');
 const { ALL_LEVELS, ALLOCATION_LEVEL_KEYS } = require('../config/allocations');
+const { ALL_DISEASES } = require('../config/diseases');
 const { GRANT_STATE, GRANT_STATES, CHART_LOCKS } = require('../config/purchaseGrants');
-const { GRANT_MODE } = require('../config/chartPicks');
+const { FREE_CHARTS, GRANT_MODE } = require('../config/chartPicks');
+const { ROLES } = require('../config/roles');
 const { levelLabel } = require('../config/packages');
 const { expiryOf, daysLeft } = require('../utils/purchaseExpiry');
 const { purchaseEmails } = require('../email');
@@ -38,7 +40,8 @@ const planGrants = ({ student, payments, grants, allocations, now = new Date() }
   const byPayment = new Map(grants.map((g) => [String(g.payment), g]));
   const lastEnd = new Map();
   const bump = (k, end) => lastEnd.set(k, Math.max(lastEnd.get(k) || 0, end));
-  allocations.forEach((a) => bump(keyOf(a.dept, a.level), a.end));
+  // An allocation for one disease counts other chart numbers, so it doesn't move a pack's start.
+  allocations.filter((a) => (a.disease || ALL_DISEASES) === ALL_DISEASES).forEach((a) => bump(keyOf(a.dept, a.level), a.end));
   grants.forEach((g) => bump(keyOf(g.dept, g.level), g.end));
 
   const creates = [];
@@ -73,6 +76,19 @@ const planGrants = ({ student, payments, grants, allocations, now = new Date() }
   return { creates, updates };
 };
 
+// The free charts every student account starts with, once: `payment` (unique) holds the student's own id.
+// match = which students; without it every student who has not received them yet.
+const giveFreeCharts = async (match = {}) => {
+  if (!FREE_CHARTS.count) return;
+  const given = match._id ? [] : await PurchaseGrant.distinct('student', { free: true });
+  const students = await User.find({ role: ROLES.STUDENT, deletedAt: null, ...(given.length && { _id: { $nin: given } }), ...match }).select('_id').lean();
+  if (!students.length) return;
+  const rows = students.map(({ _id }) => ({ student: _id, payment: _id, free: true, name: FREE_CHARTS.name, mode: GRANT_MODE.PICKS, chartCount: FREE_CHARTS.count }));
+  await PurchaseGrant.insertMany(rows, { ordered: false }).catch((e) => {
+    if (!onlyDuplicates(e)) throw e; // another request gave them first
+  });
+};
+
 // Grants any new captured purchase and keeps expiry / refund in step with the payment. Safe to run
 // on every student read: a payment is granted once (unique index), repeat calls change nothing.
 const syncGrants = async (student) => {
@@ -81,8 +97,9 @@ const syncGrants = async (student) => {
       .select('status package packageSnapshot paidAt createdAt accessExpiresAt refundedAt')
       .lean(),
     PurchaseGrant.find({ student: student._id }).lean(),
-    Allocation.find({ student: student._id }).select('dept end level').lean(),
+    Allocation.find({ student: student._id }).select('dept end level disease').lean(),
   ]);
+  if (!grants.some((g) => g.free)) await giveFreeCharts({ _id: student._id });
   const { creates, updates } = planGrants({ student: student._id, payments, grants, allocations });
   if (updates.length) {
     await PurchaseGrant.bulkWrite(updates.map(({ id, expiresAt, revokedAt }) => ({ updateOne: { filter: { _id: id }, update: { $set: { expiresAt, revokedAt } } } })), { ordered: false });
@@ -124,9 +141,10 @@ const grantsOf = async (studentId, dept) => {
   return dept ? grants.filter((g) => deptsOf(g).includes(dept)) : grants;
 };
 
-// Purchases of students who haven't opened Codivia since paying (or being refunded), so admin pages
-// are right without waiting for the student's next visit.
+// Free charts, and purchases of students who haven't opened Codivia since paying (or being refunded), so
+// admin pages are right without waiting for the student's next visit.
 const syncNewPurchases = async () => {
+  await giveFreeCharts();
   const [payments, grants] = await Promise.all([
     Payment.find({ status: { $in: PURCHASE_STATUSES }, 'packageSnapshot.chartCount': { $gte: 1 } }).select('user status').lean(),
     PurchaseGrant.find().select('payment revokedAt').lean(),
@@ -153,12 +171,13 @@ const dropChart = (chartId) => PurchaseGrant.updateMany({ 'charts.chart': chartI
 const moveChart = (chartId, dept) =>
   PurchaseGrant.updateMany({ 'charts.chart': chartId }, { $set: { 'charts.$[c].dept': dept } }, { arrayFilters: [{ 'c.chart': chartId }] });
 
-// Balance over the open packs: { total, picked, left }.
+// Balance over the open packs: { total, picked, left, free } (free = the part of total that was not bought).
 const balanceOf = (grants, now = new Date()) => {
   const open = grants.filter((g) => isPicks(g) && isGrantOpen(g, now));
   const total = open.reduce((n, g) => n + g.chartCount, 0);
   const picked = open.reduce((n, g) => n + chartsOf(g).length, 0);
-  return { total, picked, left: Math.max(0, total - picked) };
+  const free = open.filter((g) => g.free).reduce((n, g) => n + g.chartCount, 0);
+  return { total, picked, left: Math.max(0, total - picked), free };
 };
 
 const grantState = (g, now, available) => {
@@ -203,4 +222,4 @@ const lockOf = (ended) => {
   return { open: false, key, label: CHART_LOCKS[key].label, hint: CHART_LOCKS[key].hint.replace('{pack}', g.name || 'package').replace('{date}', date), at };
 };
 
-module.exports = { isPicks, chartsOf, deptsOf, pinDepartment, dropChart, moveChart, syncNewPurchases, balanceOf, planGrants, syncGrants, grantsOf, isGrantOpen, grantState, packView, lockOf };
+module.exports = { giveFreeCharts, isPicks, chartsOf, deptsOf, pinDepartment, dropChart, moveChart, syncNewPurchases, balanceOf, planGrants, syncGrants, grantsOf, isGrantOpen, grantState, packView, lockOf };

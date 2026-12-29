@@ -8,6 +8,8 @@ const { CODING_SETTING_LIST, QUEUE_SORTS } = require('../config/codingSettings')
 const { QUERY_TEMPLATES } = require('../config/queries');
 const { APPEAL_RULES, AUDIT_LIMITS } = require('../config/auditors');
 
+const { diseaseFilter } = require('./disease.validation');
+
 const page = Joi.number().integer().min(1).default(1);
 const limit = Joi.number().integer().min(1).max(100).default(10);
 const search = Joi.string().trim().max(100).allow('');
@@ -73,6 +75,7 @@ const getMyQueue = {
     search,
     status: Joi.string().valid('all', 'todo', 'deferred', 'done').default('todo'),
     type: Joi.string().valid('all', ...WORK_TYPE_LIST).default('all'),
+    disease: diseaseFilter,
     setting: Joi.string().trim().uppercase().valid(...CODING_SETTING_LIST), // none = the first setting with charts
     sort: Joi.string().valid(...QUEUE_SORTS.map((x) => x.key)).default('position'),
     page,

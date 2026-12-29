@@ -7,6 +7,9 @@ const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
 const { MRN_EXPR } = require('../utils/chartMrn');
 const { answeredAtOf } = require('./chartWork.service');
+const { ALL_DEPARTMENTS_CHOICE } = require('../config/departments');
+const { ALL_DISEASES, GENERAL, NO_DISEASE } = require('../config/diseases');
+const { diseaseChoices, diseaseMatch, diseaseNames } = require('./disease.service');
 
 // ---------- Admin: Chart Activity ----------
 // What students do inside charts (ChartWork): in progress, deferred (with reason), transferred to a
@@ -58,7 +61,7 @@ const summary = async () => {
 const tail = (arr, n) => (arr || []).slice(-n);
 
 // One work row as the page shows it.
-const toRow = (r, now) => {
+const toRow = (r, now, diseases) => {
   const s = r.studentDoc;
   const c = r.chartDoc || {};
   const queries = r.queries || [];
@@ -68,7 +71,7 @@ const toRow = (r, now) => {
     workId: String(r._id),
     status: r.status,
     student: { uid: String(s._id), id: s.studentId || String(s._id), name: s.name || s.email, email: s.email, disabled: s.status === 'disabled' },
-    chart: { id: r.chart, mrn: c.mrn || '', title: c.title || '', dept: c.dept || r.dept, deptName: c.deptName || c.dept || r.dept, workType: c.workType || 'code', position: c.position },
+    chart: { id: r.chart, mrn: c.mrn || '', title: c.title || '', dept: c.dept || r.dept, deptName: c.deptName || c.dept || r.dept, diseaseName: diseases.get(String(c.disease)) || '', workType: c.workType || 'code', position: c.position },
     defer: r.defer && r.defer.reason ? { reason: r.defer.reason, comment: r.defer.comment || '', at: r.defer.at } : null,
     transfer:
       r.transfer && r.transfer.queue
@@ -93,9 +96,13 @@ const toRow = (r, now) => {
   };
 };
 
-// The list: tab, department, transfer queue, search, pages; tab counts, the queue and department
+// First choice of the transfer queue filter.
+const ALL_QUEUES = Object.freeze({ value: '', label: 'All queues' });
+const total = (rows) => rows.reduce((n, r) => n + r.n, 0);
+
+// The list: tab, department, disease, transfer queue, search, pages; tab counts, the queue and department
 // choices and the statistics. Waiting tabs: oldest first (first in, first handled). Others: latest first.
-const queryWork = async ({ status = 'attention', dept, queue, search, page = 1, limit = L.defaultLimit }) => {
+const queryWork = async ({ status = 'attention', dept, disease = ALL_DISEASES, queue, search, page = 1, limit = L.defaultLimit }) => {
   const now = Date.now();
   const tab = TABS.find((t) => t.key === status) || TABS[0];
   const base = [
@@ -105,7 +112,7 @@ const queryWork = async ({ status = 'attention', dept, queue, search, page = 1, 
         from: Chart.collection.name,
         localField: 'chart',
         foreignField: '_id',
-        pipeline: [{ $project: { title: 1, dept: 1, deptName: 1, workType: 1, position: 1, mrn: MRN_EXPR } }],
+        pipeline: [{ $project: { title: 1, dept: 1, deptName: 1, disease: 1, workType: 1, position: 1, mrn: MRN_EXPR } }],
         as: 'chartDoc',
       },
     },
@@ -131,8 +138,9 @@ const queryWork = async ({ status = 'attention', dept, queue, search, page = 1, 
     });
   }
   // The department filter applies to everything except the department choices themselves, so the
-  // dropdown keeps listing every department.
-  const deptMatch = dept ? [{ $match: { dept } }] : [];
+  // dropdown keeps listing every department; the same for the disease, inside its department.
+  const inDept = dept ? [{ $match: { dept } }] : [];
+  const deptMatch = [...inDept, ...(disease === ALL_DISEASES ? [] : [{ $match: { 'chartDoc.disease': diseaseMatch(disease).disease } }])];
 
   const rowMatch = {};
   if (tab.statuses) rowMatch.status = { $in: tab.statuses };
@@ -166,6 +174,7 @@ const queryWork = async ({ status = 'attention', dept, queue, search, page = 1, 
         ],
         queues: [...deptMatch, { $match: { status: WORK_STATUS.TRANSFERRED } }, { $group: { _id: '$transfer.queue', n: { $sum: 1 } } }, { $sort: { _id: 1 } }],
         depts: [{ $group: { _id: '$dept', name: { $first: '$chartDoc.deptName' }, n: { $sum: 1 } } }, { $sort: { name: 1 } }],
+        diseases: [...inDept, { $group: { _id: { $ifNull: ['$chartDoc.disease', null] }, n: { $sum: 1 } } }],
         total: [...deptMatch, { $match: rowMatch }, { $count: 'n' }],
         rows: [
           ...deptMatch,
@@ -195,15 +204,20 @@ const queryWork = async ({ status = 'attention', dept, queue, search, page = 1, 
     return t.openOnly ? n - resolvedTransfers : n;
   };
   const totalResults = out.total[0] ? out.total[0].n : 0;
+  const diseases = await diseaseNames(out.rows.map((r) => (r.chartDoc || {}).disease).concat(out.diseases.map((d) => d._id)));
+  const choices = out.diseases
+    .map((d) => ({ key: d._id ? String(d._id) : NO_DISEASE, name: d._id ? diseases.get(String(d._id)) || '' : GENERAL.name, count: d.n }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   return {
-    results: out.rows.map((r) => toRow(r, now)),
+    results: out.rows.map((r) => toRow(r, now, diseases)),
     page,
     limit,
     totalPages: Math.max(1, Math.ceil(totalResults / limit)),
     totalResults,
     filters: TABS.map((t) => ({ key: t.key, label: t.label, count: tabCount(t) })),
-    queues: out.queues.filter((q) => q._id).map((q) => ({ value: q._id, label: q._id, count: q.n })),
-    departments: out.depts.map((d) => ({ value: d._id, label: d.name || d._id, count: d.n })),
+    diseases: dept ? diseaseChoices(choices, { count: total(out.diseases) }) : [], // they belong to a department
+    queues: [{ ...ALL_QUEUES, count: total(out.queues) }, ...out.queues.filter((q) => q._id).map((q) => ({ value: q._id, label: q._id, count: q.n }))],
+    departments: [{ value: ALL_DEPARTMENTS_CHOICE.key, label: ALL_DEPARTMENTS_CHOICE.name, count: total(out.depts) }, ...out.depts.map((d) => ({ value: d._id, label: d.name || d._id, count: d.n }))],
   };
 };
 

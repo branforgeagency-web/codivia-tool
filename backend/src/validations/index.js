@@ -31,3 +31,4 @@ module.exports.websiteValidation = require('./website.validation');
 module.exports.aiReviewValidation = require('./aiReview.validation');
 module.exports.integrationValidation = require('./integration.validation');
 module.exports.billingValidation = require('./billing.validation');
+module.exports.diseaseValidation = require('./disease.validation');

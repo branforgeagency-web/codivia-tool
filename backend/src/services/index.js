@@ -42,3 +42,4 @@ module.exports.storeService = require('./store.service');
 module.exports.aiReviewService = require('./aiReview.service');
 module.exports.integrationService = require('./integration.service');
 module.exports.billingService = require('./billing.service');
+module.exports.diseaseService = require('./disease.service');

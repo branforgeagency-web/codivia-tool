@@ -62,7 +62,7 @@ function summarize(results) {
 
 const chartColumns = (deptName) => [
   { key: 'id', header: 'Chart', sortable: true, render: (r) => <b className="pf-id">{r.id}</b> },
-  { key: 'dept', header: 'Department', sortable: true, sortValue: (r) => deptName(r.dept), render: (r) => deptName(r.dept) },
+  { key: 'dept', header: 'Department', sortable: true, sortValue: (r) => deptName(r.dept), render: (r) => deptName(r.dept) + (r.diseaseName ? ' · ' + r.diseaseName : '') },
   { key: 'at', header: 'Submitted', sortable: true, sortValue: (r) => r.at || 0, render: (r) => fmtDate(r.at) },
   { key: 'correct', header: 'Codes', align: 'right', render: (r) => (r.total ? (r.correct || 0) + ' / ' + r.total : '—') },
   {

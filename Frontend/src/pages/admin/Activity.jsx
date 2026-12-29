@@ -1,4 +1,6 @@
 import { mrnLabel } from '../../utils/mrn.js';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
+import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
@@ -150,6 +152,7 @@ function WorkCard({ w, open, onToggle, onChanged, typeLabel }) {
         <div className="pq-body" id={bodyId}>
           <div className="pq-chart">
             <span className="pq-dept">{w.chart.deptName}</span>
+            {w.chart.diseaseName && <span>{w.chart.diseaseName}</span>}
             <b>{w.chart.id}</b>
             {w.chart.mrn && <span>{mrnLabel(w.chart.mrn)}</span>}
             {w.chart.title && <span className="pq-title">{w.chart.title}</span>}
@@ -332,12 +335,13 @@ export default function ActivityPage() {
   const [urlParams, setUrlParams] = useSearchParams();
   const [status, setStatus] = useState(() => (TABS.includes(urlParams.get('status')) ? urlParams.get('status') : 'attention'));
   const [dept, setDept] = useState(() => urlParams.get('dept') || '');
+  const [disease, setDisease] = useState(() => urlParams.get('disease') || '');
   const [queue, setQueue] = useState(() => urlParams.get('queue') || '');
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim());
   const showQueue = ['attention', 'transferred', 'all'].includes(status);
   const list = useApiList(ADMIN_WORK, {
-    params: { status, dept, queue: showQueue ? queue : '', search },
+    params: { status, dept, disease, queue: showQueue ? queue : '', search },
     limit: PAGE_LIMIT,
     initialPage: Number(urlParams.get('page')) || 1,
     reloadKey: version,
@@ -350,10 +354,11 @@ export default function ActivityPage() {
     const next = new URLSearchParams();
     if (status !== 'attention') next.set('status', status);
     if (dept) next.set('dept', dept);
+    if (dept && disease) next.set('disease', disease);
     if (showQueue && queue) next.set('queue', queue);
     if (page > 1) next.set('page', String(page));
     if (next.toString() !== urlParams.toString()) setUrlParams(next, { replace: true });
-  }, [status, dept, queue, showQueue, page, urlParams, setUrlParams]);
+  }, [status, dept, disease, queue, showQueue, page, urlParams, setUrlParams]);
 
   useEffect(() => {
     const t = setInterval(() => document.visibilityState === 'visible' && reload(), LIST_POLL_MS);
@@ -366,7 +371,7 @@ export default function ActivityPage() {
   useEffect(() => {
     setTouched(false);
     setOpenIds(new Set());
-  }, [status, dept, queue, page]);
+  }, [status, dept, disease, queue, page]);
   const firstId = (list.results[0] || {}).workId;
   const isOpen = (id) => (touched ? openIds.has(id) : id === firstId);
   const toggle = (id) => {
@@ -403,7 +408,7 @@ export default function ActivityPage() {
     refreshAll(); // the list and the sidebar badge
   };
   const [title, text] = EMPTY[status] || EMPTY.all;
-  const filtered = search || dept || (showQueue && queue);
+  const filtered = search || dept || disease || (showQueue && queue);
 
   return (
     <div className="ad" ref={top}>
@@ -427,8 +432,13 @@ export default function ActivityPage() {
       <div className="ad-toolbar wa-filters">
         <label className="wa-select">
           <span>Department</span>
-          <select value={dept} onChange={(e) => setDept(e.target.value)}>
-            <option value="">All departments</option>
+          <select
+            value={dept}
+            onChange={(e) => {
+              setDept(e.target.value);
+              setDisease(''); // a disease belongs to one department
+            }}
+          >
             {(data.departments || []).map((d) => (
               <option key={d.value} value={d.value}>
                 {d.label} ({d.count})
@@ -436,11 +446,16 @@ export default function ActivityPage() {
             ))}
           </select>
         </label>
+        {(data.diseases || []).length > 1 && (
+          <label className="wa-select">
+            <span>Disease</span>
+            <DiseaseSelect diseases={data.diseases} value={disease} onChange={(v) => setDisease(v === data.diseases[0].key ? '' : v)} />
+          </label>
+        )}
         {showQueue && (
           <label className="wa-select">
             <span>Transfer queue</span>
             <select value={queue} onChange={(e) => setQueue(e.target.value)}>
-              <option value="">All queues</option>
               {(data.queues || []).map((q) => (
                 <option key={q.value} value={q.value}>
                   {q.label} ({q.count})
@@ -456,43 +471,45 @@ export default function ActivityPage() {
         </label>
       </div>
 
-      {list.error && !list.data ? (
-        <div className="cvx-msg err" role="alert">
-          {list.error}
-        </div>
-      ) : !list.data ? (
-        <PageLoader variant="inline" label="Loading chart activity" />
-      ) : list.results.length ? (
-        <>
-          <div className="pq-listbar">
-            <span>{list.results.length} on this page · click a card to open or close it</span>
-            <button type="button" className="sc-ghost" onClick={toggleAll}>
-              <i className={'bi ' + (allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand')} aria-hidden="true" /> {allOpen ? 'Collapse all' : 'Expand all'}
-            </button>
+      <ListLoading list={list} label="Loading chart activity…">
+        {list.error && !list.data ? (
+          <div className="cvx-msg err" role="alert">
+            {list.error}
           </div>
-          <div className="pq-list">
-            {list.results.map((w) => (
-              <WorkCard key={w.workId} w={w} open={isOpen(w.workId)} onToggle={() => toggle(w.workId)} onChanged={onChanged} typeLabel={typeLabel} />
-            ))}
+        ) : !list.data ? (
+          <PageLoader variant="inline" label="Loading chart activity" />
+        ) : list.results.length ? (
+          <>
+            <div className="pq-listbar">
+              <span>{list.results.length} on this page · click a card to open or close it</span>
+              <button type="button" className="sc-ghost" onClick={toggleAll}>
+                <i className={'bi ' + (allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand')} aria-hidden="true" /> {allOpen ? 'Collapse all' : 'Expand all'}
+              </button>
+            </div>
+            <div className="pq-list">
+              {list.results.map((w) => (
+                <WorkCard key={w.workId} w={w} open={isOpen(w.workId)} onToggle={() => toggle(w.workId)} onChanged={onChanged} typeLabel={typeLabel} />
+              ))}
+            </div>
+            <div className="pq-pager">
+              {totalPages > 1 && (
+                <span className="pq-pageof">
+                  Page <b>{page}</b> of <b>{totalPages}</b>
+                </span>
+              )}
+              <Pagination {...list.pagerProps} itemLabel="charts" />
+            </div>
+          </>
+        ) : (
+          <div className="pg-empty">
+            <span>
+              <i className="bi bi-inbox" aria-hidden="true" />
+            </span>
+            <h3>{title}</h3>
+            <p>{filtered ? 'Try another search or filter.' : text}</p>
           </div>
-          <div className="pq-pager">
-            {totalPages > 1 && (
-              <span className="pq-pageof">
-                Page <b>{page}</b> of <b>{totalPages}</b>
-              </span>
-            )}
-            <Pagination {...list.pagerProps} itemLabel="charts" />
-          </div>
-        </>
-      ) : (
-        <div className="pg-empty">
-          <span>
-            <i className="bi bi-inbox" aria-hidden="true" />
-          </span>
-          <h3>{title}</h3>
-          <p>{filtered ? 'Try another search or filter.' : text}</p>
-        </div>
-      )}
+        )}
+      </ListLoading>
     </div>
   );
 }

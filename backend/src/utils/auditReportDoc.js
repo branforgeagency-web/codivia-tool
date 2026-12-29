@@ -42,6 +42,7 @@ const buildReportDoc = ({ student = {}, chart, result = {}, audit, auditorName =
       ['chart', chart.title],
       ['chartId', chart._id],
       ['department', [chart.deptName || chart.dept, chart.position ? '#' + chart.position : ''].filter(Boolean).join(' · ')],
+      ['disease', chart.diseaseName],
       ['level', level.get(chart.difficulty) || chart.difficulty],
       ['student', student.name],
       ['studentId', student.studentId],

@@ -4,6 +4,7 @@ module.exports.RolePermission = require('./rolePermission.model');
 module.exports.Counter = require('./counter.model');
 module.exports.Chart = require('./chart.model');
 module.exports.Department = require('./department.model');
+module.exports.Disease = require('./disease.model'); // disease groups inside a department
 module.exports.Code = require('./code.model');
 module.exports.CodingGuideline = require('./codingGuideline.model');
 module.exports.GuidelineFolder = require('./guidelineFolder.model');

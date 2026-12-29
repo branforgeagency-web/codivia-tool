@@ -6,7 +6,7 @@ const studentTarget = (student) => ({ type: 'student', id: student.uid, label: `
 const changedFields = (body) => Object.keys(body).filter((k) => body[k] !== undefined);
 const rangesText = (depts) =>
   Object.entries(depts)
-    .map(([k, r]) => (r && r.start != null ? `${k} ${r.start}–${r.end}${r.level && r.level !== 'all' ? ' ' + r.level : ''}` : `${k} removed`))
+    .map(([k, r]) => (r && r.start != null ? `${k} ${r.start}–${r.end}${r.level && r.level !== 'all' ? ' ' + r.level : ''}${r.diseaseName ? ' ' + r.diseaseName : ''}` : `${k} removed`))
     .join(', ');
 
 const createStudent = async (req, res) => {
@@ -55,7 +55,7 @@ const setAllocations = async (req, res) => {
   const out = await s.setStudentAllocations(req.params.userId, req.body.depts);
   await audit.record(req.user, 'allocation.student', {
     target: { type: 'student', id: req.params.userId },
-    summary: rangesText(req.body.depts) || 'Removed all allocations',
+    summary: rangesText(out.depts) || 'Removed all allocations',
     details: { depts: req.body.depts },
   });
   res.status(httpStatus.OK).json(out);

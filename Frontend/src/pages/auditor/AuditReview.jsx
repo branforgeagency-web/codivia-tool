@@ -1017,6 +1017,11 @@ export default function AuditReview() {
               <b>{fieldLabel(k)}</b> {String(enc[k])}
             </span>
           ))}
+        {chart.diseaseName && (
+          <span>
+            <b>Disease</b> {chart.diseaseName}
+          </span>
+        )}
         <span>
           <b>Difficulty</b> {chart.difficulty}
         </span>

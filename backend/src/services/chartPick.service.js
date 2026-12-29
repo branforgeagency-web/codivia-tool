@@ -3,7 +3,8 @@ const { ALL_LEVELS, ALLOCATION_LEVELS } = require('../config/allocations');
 const { GRANT_MODE, PICK_ERRORS, PICK_FILTERS, PICK_LIMITS, PICK_STATE, PICK_STATES, PICK_TEXT, PICKS_REMOVABLE } = require('../config/chartPicks');
 const { WORK_TYPES } = require('../config/workQueue');
 const { encounterProfile } = require('../config/encounter');
-const { countLevels } = require('./allocation.service');
+const { diseaseChoices, diseaseMatch, diseaseNames, diseasesByDept } = require('./disease.service');
+const { countLevels, levelPools } = require('./allocation.service');
 const { buildAccess } = require('./studentAccess.service');
 const { balanceOf, chartsOf, deptsOf, grantsOf, isGrantOpen, isPicks, packView, syncGrants } = require('./purchaseGrant.service');
 const { idsByMrn, mrnsOf } = require('./chartMrn.service');
@@ -27,7 +28,7 @@ const spendable = (grants, now) =>
 // Everything the student already has in one department: open charts, ended ones, and the ones that can
 // still be taken back.
 const accessIn = async (student, dept, grants, levels, now) => {
-  const allocation = await Allocation.findOne({ student: student._id, dept }).select('dept start end level').lean();
+  const allocation = await Allocation.findOne({ student: student._id, dept }).select('dept start end level disease').lean();
   const acc = await buildAccess({ dept, allocation, grants: grants.filter((g) => deptsOf(g).includes(dept)), levels, now });
   const removable = new Set(
     grants.filter((g) => isPicks(g) && isGrantOpen(g, now)).flatMap((g) => chartsOf(g).filter((c) => !c.openedAt).map((c) => c.chart))
@@ -40,17 +41,20 @@ const accessIn = async (student, dept, grants, levels, now) => {
 const getOverview = async (student) => {
   await syncGrants(student);
   const now = new Date();
-  const [grants, departments, levels] = await Promise.all([
+  const [grants, departments, levels, diseases] = await Promise.all([
     grantsOf(student._id),
     Department.find({ isActive: true }).select('name icon group order').sort({ order: 1, _id: 1 }).lean(),
     countLevels(),
+    diseasesByDept(),
   ]);
+  // Disease filter: only the ones with charts.
+  const diseasesOf = (dept) => diseaseChoices((diseases[dept] || []).filter((d) => d.pools[ALL_LEVELS] > 0).map(({ key, name }) => ({ key, name })));
   return {
     balance: balanceOf(grants, now),
     packs: grants.filter(isPicks).map((g) => packView(g, now)),
     departments: departments
       .filter((d) => levels[d._id] && levels[d._id][ALL_LEVELS] > 0)
-      .map((d) => ({ key: d._id, name: d.name, icon: d.icon, group: d.group, pools: levels[d._id] })),
+      .map((d) => ({ key: d._id, name: d.name, icon: d.icon, group: d.group, pools: levelPools(levels, d._id), diseases: diseasesOf(d._id) })),
     levels: ALLOCATION_LEVELS,
     states: PICK_STATES,
     limits: PICK_LIMITS,
@@ -58,7 +62,7 @@ const getOverview = async (student) => {
   };
 };
 
-const levelMatch = (dept, level) => (level && level !== ALL_LEVELS ? { dept, difficulty: level } : { dept });
+const poolMatch = ({ dept, disease, level }) => ({ dept, ...diseaseMatch(disease), ...(level && level !== ALL_LEVELS && { difficulty: level }) });
 
 const findOpenDepartment = async (dept) => {
   const department = await Department.findOne({ _id: dept, isActive: true }).select('name elements').lean();
@@ -68,26 +72,28 @@ const findOpenDepartment = async (dept) => {
 
 // One department's charts with the student's state on each. Never the title, record or answer key:
 // these charts are not unlocked yet.
-const listCharts = async (student, { dept, level = ALL_LEVELS, state = 'all', search, page = 1, limit = PICK_LIMITS.defaultLimit }) => {
+const listCharts = async (student, { dept, disease, level = ALL_LEVELS, state = 'all', search, page = 1, limit = PICK_LIMITS.defaultLimit }) => {
   const now = new Date();
+  const match = poolMatch({ dept, disease, level });
   const [department, grants, levels, pool] = await Promise.all([
     findOpenDepartment(dept),
     grantsOf(student._id),
     countLevels([dept]),
-    Chart.find(levelMatch(dept, level)).sort({ position: 1 }).select('_id').lean(),
+    Chart.find(match).sort({ position: 1 }).select('_id').lean(),
   ]);
   const { stateOf, removable } = await accessIn(student, dept, grants, levels, now);
   const term = (search || '').toUpperCase();
-  const byMrn = term ? await idsByMrn(term, levelMatch(dept, level)) : null;
+  const byMrn = term ? await idsByMrn(term, match) : null;
   const all = pool.filter((c) => !term || c._id.toUpperCase().includes(term) || byMrn.has(c._id)).map((c) => ({ id: c._id, state: stateOf(c._id) }));
   const matched = state === 'all' ? all : all.filter((c) => c.state === state);
   const shown = matched.slice((page - 1) * limit, page * limit);
   const shownIds = shown.map((c) => c.id);
   const [rows, mrns] = await Promise.all([
-    Chart.find({ _id: { $in: shownIds } }).select('difficulty workType encounterType billingType patient.age patient.sex').lean(),
+    Chart.find({ _id: { $in: shownIds } }).select('difficulty disease workType encounterType billingType patient.age patient.sex').lean(),
     mrnsOf(shownIds),
   ]);
   const byId = new Map(rows.map((c) => [c._id, c]));
+  const names = await diseaseNames(rows.map((c) => c.disease));
   return {
     results: shown
       .filter((c) => byId.has(c.id))
@@ -98,6 +104,7 @@ const listCharts = async (student, { dept, level = ALL_LEVELS, state = 'all', se
           mrn: mrns.get(id) || '',
           state: s,
           difficulty: c.difficulty,
+          disease: names.get(String(c.disease)) || '',
           workType: c.workType || WORK_TYPES.CODE,
           encounterType: encounterProfile(c, department.elements).encounterType,
           patient: { age: c.patient.age, sex: c.patient.sex },
@@ -112,18 +119,19 @@ const listCharts = async (student, { dept, level = ALL_LEVELS, state = 'all', se
   };
 };
 
-// Map: chart id → { id, dept, deptName, difficulty, state } for the charts on offer (active departments);
+// Map: chart id → { id, dept, deptName, diseaseName, difficulty, state } for the charts on offer (active departments);
 // an id that is missing is gone.
 const resolveCharts = async (student, ids, grants, now) => {
-  const charts = await Chart.find({ _id: { $in: ids } }).select('dept difficulty').lean();
+  const charts = await Chart.find({ _id: { $in: ids } }).select('dept difficulty disease').lean();
   const depts = [...new Set(charts.map((c) => c.dept))];
   const [active, levels] = await Promise.all([Department.find({ _id: { $in: depts }, isActive: true }).select('name').lean(), countLevels(depts)]);
   const nameOf = new Map(active.map((d) => [d._id, d.name]));
+  const diseases = await diseaseNames(charts.map((c) => c.disease));
   const accessOf = new Map(await Promise.all(active.map(async ({ _id }) => [_id, await accessIn(student, _id, grants, levels, now)])));
   return new Map(
     charts
       .filter((c) => nameOf.has(c.dept))
-      .map((c) => [c._id, { id: c._id, dept: c.dept, deptName: nameOf.get(c.dept), difficulty: c.difficulty, state: accessOf.get(c.dept).stateOf(c._id) }])
+      .map((c) => [c._id, { id: c._id, dept: c.dept, deptName: nameOf.get(c.dept), diseaseName: diseases.get(String(c.disease)) || '', difficulty: c.difficulty, state: accessOf.get(c.dept).stateOf(c._id) }])
   );
 };
 
@@ -172,15 +180,15 @@ const pickCharts = async (student, chartIds, seenLeft) => {
   return { added: added.length, skipped: ids.length - wanted.length, balance, message: fill(PICK_TEXT.added, { n: added.length }) };
 };
 
-// "Add the next N": the first available charts of a department + level, in order.
-const pickNext = async (student, { dept, level = ALL_LEVELS, count, left }) => {
+// "Add the next N": the first available charts of a department + disease + level, in order.
+const pickNext = async (student, { dept, disease, level = ALL_LEVELS, count, left }) => {
   await syncGrants(student);
   const now = new Date();
   const [, grants, levels, pool] = await Promise.all([
     findOpenDepartment(dept),
     grantsOf(student._id),
     countLevels([dept]),
-    Chart.find(levelMatch(dept, level)).sort({ position: 1 }).select('_id').lean(),
+    Chart.find(poolMatch({ dept, disease, level })).sort({ position: 1 }).select('_id').lean(),
   ]);
   const { stateOf } = await accessIn(student, dept, grants, levels, now);
   const ids = pool.filter((c) => stateOf(c._id) === PICK_STATE.AVAILABLE).slice(0, count).map((c) => c._id);

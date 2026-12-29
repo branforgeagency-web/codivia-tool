@@ -50,7 +50,7 @@ export function Dashboard({ stu, reloadKey, onGoDept }) {
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--navy)', marginBottom: 6 }}>No charts yet</div>
                   <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6, maxWidth: 520, margin: '0 auto' }}>
                     {list.data.balance && list.data.balance.left > 0
-                      ? `You have ${list.data.balance.left} bought charts to choose, from any department and difficulty.`
+                      ? `You have ${list.data.balance.left} ${list.data.balance.total === list.data.balance.free ? 'free ' : ''}charts to choose, from any department, disease and difficulty.`
                       : 'Buy a chart pack and choose your charts, or ask your trainer to give you access to a department.'}
                   </div>
                   <Link

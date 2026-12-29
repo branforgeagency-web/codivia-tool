@@ -23,7 +23,7 @@ const MAX_TIME_SPENT = 24 * 60 * 60; // seconds
 
 // The chart if the student's allocation or one of their packs covers it (404 otherwise); a chart only
 // ended packs cover is closed (403 with the reason).
-const findChart = async (student, deptKey, chartId, select = '_id dept deptName position difficulty workType') => {
+const findChart = async (student, deptKey, chartId, select = '_id dept deptName position difficulty disease workType') => {
   const filter = { _id: chartId };
   if (deptKey) filter.dept = deptKey;
   const chart = await Chart.findOne(filter).select(select).lean();
@@ -176,7 +176,7 @@ const transferChart = async (student, deptKey, chartId, { queue, reason, comment
 
 // A physician query: the chart is on hold until an admin answers it (Physician Queries page).
 const sendQuery = async (student, deptKey, chartId, { to, indicators = '', question, options = [], template = '', drgBefore = '' }) => {
-  const chart = await findChart(student, deptKey, chartId, '_id dept deptName position difficulty');
+  const chart = await findChart(student, deptKey, chartId, '_id dept deptName position difficulty disease');
   const existing = await ChartWork.findOne({ student: student._id, chart: chartId }).select('queries').lean();
   if (existing && existing.queries.length >= WORK_LIMITS.queries) throw new ApiError(httpStatus.BAD_REQUEST, 'Too many queries on this chart');
   const number = QUERY_NUMBER.prefix + String(await counterService.nextSequence(QUERY_NUMBER.counter)).padStart(QUERY_NUMBER.digits, '0');
@@ -203,7 +203,7 @@ const closeQuery = async (student, deptKey, chartId, queryId, { drgAfter = '' })
 
 // Denial: accepting the charge correction opens a pending session. One number per student and chart.
 const openSession = async (student, deptKey, chartId) => {
-  const chart = await findChart(student, deptKey, chartId, '_id dept deptName position difficulty workType');
+  const chart = await findChart(student, deptKey, chartId, '_id dept deptName position difficulty disease workType');
   if (chart.workType !== WORK_TYPES.DENIAL) throw new ApiError(httpStatus.BAD_REQUEST, 'Only denials have a charge-correction session');
   const existing = await ChartWork.findOne({ student: student._id, chart: chartId }).select('session').lean();
   if (existing && existing.session) return toClientWork(await ChartWork.findOne({ student: student._id, chart: chartId }).lean());

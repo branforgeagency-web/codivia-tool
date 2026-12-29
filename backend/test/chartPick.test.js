@@ -23,7 +23,7 @@ test('balance counts open balance packs only', () => {
     pack('3', { revokedAt: day(-1) }),
     pack('4', { mode: GRANT_MODE.RANGE }),
   ];
-  assert.deepEqual(balanceOf(grants, now), { total: 5, picked: 2, left: 3 });
+  assert.deepEqual(balanceOf(grants, now), { total: 5, picked: 2, left: 3, free: 0 });
 });
 
 test('the pack that ends first is spent first; full and ended packs are skipped', () => {
@@ -38,4 +38,19 @@ test('one pack can reach into several departments', () => {
   assert.equal(grantScope(g, 'C'), null);
   const view = packView(g, now, 'A');
   assert.deepEqual([view.available, view.inDept, view.state, view.range], [3, 2, 'active', null]);
+});
+
+test('free charts: once per account, no expiry, used after packs that end', async (t) => {
+  const { giveFreeCharts } = require('../src/services/purchaseGrant.service');
+  const { FREE_CHARTS } = require('../src/config/chartPicks');
+  const { PurchaseGrant, User } = require('../src/models');
+  t.mock.method(User, 'find', (q) => ({ select: () => ({ lean: async () => (assert.equal(q.role, 'student'), [{ _id: 's1' }]) }) }));
+  let rows;
+  t.mock.method(PurchaseGrant, 'insertMany', async (r) => { rows = r; throw Object.assign(new Error('dup'), { code: 11000 }); });
+  await giveFreeCharts({ _id: 's1' }); // given by another request: not an error
+  assert.equal(rows[0].payment, 's1'); // unique index on payment = once per account
+  assert.equal(rows[0].chartCount, FREE_CHARTS.count);
+  assert.equal(rows[0].paidAt, undefined); // no purchase email
+  const free = pack('f', { free: true, expiresAt: null });
+  assert.deepEqual(balanceOf([free, pack('b')], now), { total: 10, picked: 0, left: 10, free: 5 });
 });

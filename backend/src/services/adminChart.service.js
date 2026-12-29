@@ -1,8 +1,10 @@
 const { Chart, ChartResult, ChartUpload, Department } = require('../models');
 const { applyChartFields, applyUploadEdits, chartFields, checkPublishable, deleteUpload, removeFromPool } = require('./chartUpload.service');
+const { assertInDepartment, diseaseChoices, diseaseMatch, diseaseNameOf, diseaseNames, diseasesByDept } = require('./disease.service');
 const { DIFFICULTIES } = require('../models/chart.model');
 const { DEPARTMENT_GROUPS } = require('../config/departments');
-const { DEPARTMENT_FILTERS } = require('../config/adminDepartments');
+const { ALL_LEVELS, CHART_LEVELS } = require('../config/allocations');
+const { DEPARTMENT_FILTERS, DEPARTMENT_GROUP_TAGS } = require('../config/adminDepartments');
 const { CHART_STATUS_FILTERS } = require('../config/adminCharts');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -65,6 +67,7 @@ const queryDepartments = async ({ group = 'all', search, page = 1, limit = 10 })
       name: d.name,
       icon: d.icon,
       group: d.group,
+      groupLabel: DEPARTMENT_GROUP_TAGS[d.group] || d.group,
       elements: d.elements,
       isActive: d.isActive,
       charts: byDept[d._id].charts,
@@ -85,6 +88,7 @@ const queryDepartments = async ({ group = 'all', search, page = 1, limit = 10 })
     totalPages: Math.max(1, Math.ceil(matched.length / limit)),
     totalResults: matched.length,
     filters: DEPARTMENT_FILTERS.map((f) => ({ ...f, count: inGroup(f.key).length })),
+    levels: CHART_LEVELS, // [{ key, label }] for the level bars
     statistics: {
       departments: all.length,
       specialty: inGroup(DEPARTMENT_GROUPS.SPECIALTY).length,
@@ -98,9 +102,14 @@ const queryDepartments = async ({ group = 'all', search, page = 1, limit = 10 })
 
 // ---------- screen 2: charts ----------
 
+const deptDiseaseChoices = (groups = []) => {
+  const list = groups.map(({ key, name, pools }) => ({ key, name, count: pools[ALL_LEVELS] }));
+  return diseaseChoices(list, { count: list.reduce((n, d) => n + d.count, 0) });
+};
+
 // One department's charts (or all charts when no dept), with the status tabs and their counts.
-// Tab counts cover the whole department; status, search, sort and page only change `results`.
-const queryCharts = async ({ dept, status = 'all', search, sortBy = 'position', order = 'asc', page = 1, limit = 10 }) => {
+// disease narrows everything to one disease of the department. Tab counts cover that whole scope; status, search, sort and page only change `results`.
+const queryCharts = async ({ dept, disease, status = 'all', search, sortBy = 'position', order = 'asc', page = 1, limit = 10 }) => {
   let department = null;
   if (dept) {
     const d = await Department.findById(dept).select('name group elements').lean();
@@ -108,7 +117,7 @@ const queryCharts = async ({ dept, status = 'all', search, sortBy = 'position', 
     department = { key: d._id, name: d.name, group: d.group, elements: d.elements };
   }
 
-  const scope = dept ? { dept } : {};
+  const scope = { ...(dept && { dept }), ...diseaseMatch(disease) };
   const match = { ...scope };
   if (status === 'handwritten') match.handwritten = true;
   else if (status !== 'all') match.difficulty = status;
@@ -119,7 +128,7 @@ const queryCharts = async ({ dept, status = 'all', search, sortBy = 'position', 
 
   const dir = order === 'asc' ? 1 : -1;
   const sort = Object.fromEntries([...Object.entries(SORT[sortBy]).map(([k, v]) => [k, v * dir]), ['_id', 1]]);
-  const [[facet], counts] = await Promise.all([
+  const [[facet], counts, deptDiseases] = await Promise.all([
     Chart.aggregate([
       { $match: match },
       { $addFields: { levelRank: { $indexOfArray: [DIFFICULTIES, '$difficulty'] } } },
@@ -127,17 +136,20 @@ const queryCharts = async ({ dept, status = 'all', search, sortBy = 'position', 
       { $facet: { rows: [{ $skip: (page - 1) * limit }, { $limit: limit }, { $addFields: { mrn: MRN_EXPR } }, { $project: { record: 0 } }], total: [{ $count: 'n' }] } },
     ]),
     countStatuses(scope),
+    dept ? diseasesByDept([dept]) : {},
   ]);
   const totalResults = facet.total[0]?.n || 0;
+  const names = await diseaseNames(facet.rows.map((c) => c.disease));
 
   return {
     department,
-    results: facet.rows.map(toChart),
+    results: facet.rows.map((c) => ({ ...toChart(c), diseaseName: names.get(String(c.disease)) || null })),
     page,
     limit,
     totalPages: Math.max(1, Math.ceil(totalResults / limit)),
     totalResults,
     filters: CHART_STATUS_FILTERS.map((f) => ({ ...f, count: counts[f.key] })),
+    diseases: dept ? deptDiseaseChoices(deptDiseases[dept]) : [], // disease filter with chart counts
   };
 };
 
@@ -145,7 +157,7 @@ const queryCharts = async ({ dept, status = 'all', search, sortBy = 'position', 
 const getChart = async (chartId) => {
   const chart = await Chart.findById(chartId).lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found');
-  return toChart(chart);
+  return { ...toChart(chart), diseaseName: (await diseaseNameOf(chart)) || null };
 };
 
 // Edit a chart in the pool (Browse Charts -> Edit), whether it was uploaded or built in. It keeps its
@@ -165,6 +177,8 @@ const updateChart = async (chartId, { confirmEncounterChange, ...edits }, actor)
     record: body.record ?? cur.record,
     answerKey: body.answerKey ?? cur.answerKey,
     difficulty: body.difficulty ?? cur.difficulty,
+    disease: body.disease !== undefined ? body.disease : cur.disease,
+    diseaseRequired: Boolean(cur.disease), // a chart that has one keeps one; older charts may stay without
     workType: body.workType ?? cur.workType,
     patient: { ...cur.patient, ...(body.patient || {}) },
     documents: body.documents,
@@ -176,6 +190,7 @@ const updateChart = async (chartId, { confirmEncounterChange, ...edits }, actor)
     cdiResponse: body.cdiResponse,
   };
   checkPublishable(next);
+  await assertInDepartment(body.disease, cur.dept);
   const encounterChange = await applyChartFields(chart, chartFields(next), { confirmed: confirmEncounterChange, actor });
 
   const upload = await ChartUpload.findOne({ chart: chartId });

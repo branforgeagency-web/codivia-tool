@@ -41,6 +41,9 @@ const AUDIT_ACTIONS = Object.freeze({
   'department.create': { category: 'departments', label: 'Created department' },
   'department.update': { category: 'departments', label: 'Edited department' },
   'department.delete': { category: 'departments', label: 'Deleted department' },
+  'disease.create': { category: 'departments', label: 'Created disease' },
+  'disease.update': { category: 'departments', label: 'Renamed disease' },
+  'disease.delete': { category: 'departments', label: 'Deleted disease' },
 
   'query.answer': { category: 'work', label: 'Answered physician query' },
   'work.return': { category: 'work', label: 'Returned chart to student' },

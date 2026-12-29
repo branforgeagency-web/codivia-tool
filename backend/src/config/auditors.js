@@ -271,6 +271,7 @@ const AUDIT_REPORT = Object.freeze({
       chart: 'Chart',
       chartId: 'Chart ID',
       department: 'Department',
+      disease: 'Disease',
       level: 'Level',
       student: 'Student',
       studentId: 'Student ID',

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChartBrowser } from '../../components/charts/ChartBrowser.jsx';
-import { PackStrip } from '../../components/purchases/PackStrip.jsx';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
@@ -16,8 +15,8 @@ import { errorText } from '../../utils/apiError.js';
 import { BuyCharts } from './store/BuyCharts.jsx';
 import './choose-charts.css';
 
-// ---- Student: Choose Charts, two tabs: /choose-charts and /buy-charts (store/BuyCharts.jsx). Spends a bought balance on any department and
-// difficulty. Wording, states, levels and limits come from GET /my-picks. ----
+// ---- Student: Choose Charts, two tabs: /choose-charts and /buy-charts (store/BuyCharts.jsx). Spends the free + bought balance on any department,
+// disease and difficulty. Wording, states, levels and limits come from GET /my-picks. ----
 
 const plural = (n) => `${n} chart${n === 1 ? '' : 's'}`;
 
@@ -32,7 +31,7 @@ export default function ChooseChartsPage({ tab = 'choose' }) {
     <div className="my-charts">
       <div className="page-head">
         <h1>Choose Charts</h1>
-        <p>Use your chart balance on any department and any difficulty, or buy more charts.</p>
+        <p>Use your chart balance on any department, disease and difficulty, or buy more charts.</p>
       </div>
       <PageTabs tabs={TABS} value={tab} label="Choose or buy charts">
         {tab === 'buy' ? <BuyCharts /> : <ChooseTab chosen={chosen} setChosen={setChosen} />}
@@ -118,27 +117,29 @@ function ChooseTab({ chosen, setChosen }) {
       () => post(MY_PICKS, { charts, left }),
     );
   };
-  const addNext = (dept, level, n) =>
+  const addNext = ({ dept, disease, level }, n) => {
+    const department = info.departments.find((d) => d.key === dept);
+    const group = department?.diseases?.find((d) => d.key === disease);
     askAdd(
       n,
       <p className="cc-ask">
-        The next available charts of <b>{info.departments.find((d) => d.key === dept)?.name}</b>, difficulty: <b>{info.levels.find((l) => l.key === level)?.label}</b>. You will have{' '}
+        The next available charts of <b>{department?.name}</b>{group && <>, disease: <b>{group.name}</b></>}, difficulty: <b>{info.levels.find((l) => l.key === level)?.label}</b>. You will have{' '}
         <b>{left - n}</b> left to choose.
       </p>,
-      () => post(MY_PICK_NEXT, { dept, level, count: n, left }),
+      () => post(MY_PICK_NEXT, { dept, disease, level, count: n, left }),
     );
+  };
   const askRemove = (id) => setAsk({ title: `Remove ${id}?`, confirmLabel: 'Remove', busyLabel: 'Removing…', send: () => del(MY_PICK(id)) });
 
-  const nextCount = Math.min(Number(count) || 0, most);
+  const nextCount = (available = most) => Math.min(Number(count) || 0, most, available);
 
   return (
     <>
       <div className="stat-row">
         <StatCard k="Left to choose" v={balance.left} s="charts in your balance" teal />
-        <StatCard k="Chosen" v={balance.picked} s="from your open packs" />
-        <StatCard k="Bought" v={balance.total} s="in your open packs" />
+        <StatCard k="Chosen" v={balance.picked} s="from your balance" />
+        <StatCard k="Total" v={balance.total} s={`${balance.free} free · ${balance.total - balance.free} bought`} />
       </div>
-      <PackStrip packs={info.packs} />
       {balance.total > 0 && <p className="cc-note">{text.lockNote}</p>}
 
       {notice && (
@@ -153,15 +154,15 @@ function ChooseTab({ chosen, setChosen }) {
         version={version}
         expiredNote={text.expiredNote}
         rowOn={(c) => chosen.has(c.id)}
-        tools={({ dept, level }) =>
+        tools={(where) =>
           balance.left > 0 && (
             <div className="cc-next">
               <label className="cc-field">
                 How many
                 <input inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, '').slice(0, 3))} />
               </label>
-              <button type="button" className="btn btn-ghost" disabled={!nextCount} onClick={() => addNext(dept, level, nextCount)}>
-                {nextCount ? `Add next ${nextCount}` : 'Add next'}
+              <button type="button" className="btn btn-ghost" disabled={!nextCount(where.available)} onClick={() => addNext(where, nextCount(where.available))}>
+                {nextCount(where.available) ? `Add next ${nextCount(where.available)}` : 'Add next'}
               </button>
             </div>
           )

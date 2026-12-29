@@ -2,6 +2,7 @@
  * allocated (ring), pool / allocated / available / students, and the "Manage allocation" action.
  * Built on the shared DeptCard shell.
  * Props: deptKey, dept ({ name, icon, group, elements, isActive }), pool, allocated, students, onManage(deptKey),
+ *        onDiseases(dept) — optional, shows the Diseases button
  *        onEdit(dept) / onDelete(dept) — optional, show the pencil / bin buttons
  */
 import { DeptCard } from '../ui/DeptCard.jsx';
@@ -21,7 +22,7 @@ function usageBadge(allocated, pool, isActive) {
 }
 
 // brand: true = the orange project-theme look (the Departments grid alternates brand / plain cards).
-export function AdminDeptCard({ deptKey, dept, pool, allocated, students, brand = false, onManage, onEdit, onDelete }) {
+export function AdminDeptCard({ deptKey, dept, pool, allocated, students, brand = false, onManage, onDiseases, onEdit, onDelete }) {
   const available = Math.max(0, pool - allocated);
   const used = pool ? Math.min(100, Math.round((allocated / pool) * 100)) : 0;
 
@@ -50,9 +51,16 @@ export function AdminDeptCard({ deptKey, dept, pool, allocated, students, brand 
         )
       }
       footer={
-        <button type="button" className="dc-action" onClick={() => onManage(deptKey)} disabled={!pool} title={pool ? '' : 'Upload and publish charts to this department first'}>
-          {pool ? 'Manage allocation' : 'No charts to allocate'} <span aria-hidden="true">→</span>
-        </button>
+        <>
+          {onDiseases && (
+            <button type="button" className="sc-ghost" style={{ marginRight: 8 }} onClick={() => onDiseases({ key: deptKey, ...dept })}>
+              Diseases
+            </button>
+          )}
+          <button type="button" className="dc-action" onClick={() => onManage(deptKey)} disabled={!pool} title={pool ? '' : 'Upload and publish charts to this department first'}>
+            {pool ? 'Manage allocation' : 'No charts to allocate'} <span aria-hidden="true">→</span>
+          </button>
+        </>
       }
     >
       <ElementTiles dept={dept} setting={dept.group === 'setting'} />

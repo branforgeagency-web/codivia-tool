@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { Link, useNavigate } from 'react-router-dom';
 import { DeptChartCard } from '../../components/charts/DeptChartCard.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
@@ -36,7 +37,7 @@ function DeptSelect({ reloadKey, onSelect }) {
   if (!list.data) return <PageLoader label="Loading your charts" />;
 
   const { assigned, worked, departments } = list.data.statistics;
-  const { left = 0, total = 0 } = list.data.balance || {};
+  const { left = 0, total = 0, free = 0 } = list.data.balance || {};
   return (
     <>
       <div className="stat-row">
@@ -48,7 +49,7 @@ function DeptSelect({ reloadKey, onSelect }) {
       {left > 0 && (
         <div className="cc-banner" role="status">
           <span>
-            You have <b>{left}</b> of {total} bought charts left to choose, from any department and difficulty.
+            You have <b>{left}</b> of {total} {total === free ? 'free ' : ''}charts left to choose, from any department, disease and difficulty.
           </span>
           <Link className="btn btn-teal" to={PATHS.chooseCharts}>
             Choose charts
@@ -76,31 +77,33 @@ function DeptSelect({ reloadKey, onSelect }) {
               </button>
             ))}
           </div>
-          <p className="charts-result-count" role="status">
-            Showing {list.results.length} of {list.total} departments
-          </p>
-          <div className="charts-departments">
-            {list.results.map((d) => (
-              <DeptChartCard key={d.key} dept={d} onOpen={onSelect} />
-            ))}
-          </div>
-          <Pagination {...list.pagerProps} itemLabel="departments" />
-          {!list.total && (
-            <div className="charts-empty">
-              <NavIcon name="findcode" />
-              <h3>No departments found</h3>
-              <p>Try another search or show all departments.</p>
-              <button
-                className="btn btn-ghost"
-                onClick={() => {
-                  setQuery('');
-                  setFilter('all');
-                }}
-              >
-                Clear filters
-              </button>
+          <ListLoading list={list} label="Loading departments…">
+            <p className="charts-result-count" role="status">
+              Showing {list.results.length} of {list.total} departments
+            </p>
+            <div className="charts-departments">
+              {list.results.map((d) => (
+                <DeptChartCard key={d.key} dept={d} onOpen={onSelect} />
+              ))}
             </div>
-          )}
+            <Pagination {...list.pagerProps} itemLabel="departments" />
+            {!list.total && (
+              <div className="charts-empty">
+                <NavIcon name="findcode" />
+                <h3>No departments found</h3>
+                <p>Try another search or show all departments.</p>
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setQuery('');
+                    setFilter('all');
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+          </ListLoading>
         </>
       ) : (
         <div className="charts-empty">

@@ -12,4 +12,9 @@ const ALLOCATION_LEVELS = Object.freeze([
 ]);
 const ALLOCATION_LEVEL_KEYS = Object.freeze(ALLOCATION_LEVELS.map((l) => l.key));
 
-module.exports = { ALL_LEVELS, ALLOCATION_LEVELS, ALLOCATION_LEVEL_KEYS };
+// The difficulties a chart can have, for the pages (sent with GET /reference/work-queue).
+const CHART_LEVELS = Object.freeze(ALLOCATION_LEVELS.filter((l) => l.key !== ALL_LEVELS));
+// The difficulty of a new upload until the admin picks another one.
+const DEFAULT_CHART_LEVEL = 'moderate';
+
+module.exports = { ALL_LEVELS, CHART_LEVELS, DEFAULT_CHART_LEVEL, ALLOCATION_LEVELS, ALLOCATION_LEVEL_KEYS };

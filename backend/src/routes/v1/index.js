@@ -6,6 +6,7 @@ const accessRoute = require('./access.route');
 const departmentRoute = require('./department.route');
 const departmentPoolRoute = require('./departmentPool.route');
 const adminDepartmentRoute = require('./adminDepartment.route');
+const adminDiseaseRoute = require('./adminDisease.route');
 const adminChartRoute = require('./adminChart.route');
 const codeRoute = require('./code.route');
 const codingGuidelineRoute = require('./codingGuideline.route');
@@ -47,6 +48,7 @@ const routes = [
   { path: '/departments', route: departmentRoute },
   { path: '/department-pools', route: departmentPoolRoute },
   { path: '/admin/departments', route: adminDepartmentRoute },
+  { path: '/admin/diseases', route: adminDiseaseRoute },
   { path: '/admin/charts', route: adminChartRoute },
   { path: '/admin/students', route: adminStudentRoute },
   { path: '/admin/uploads', route: chartUploadRoute },

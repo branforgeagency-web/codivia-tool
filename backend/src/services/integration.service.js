@@ -5,6 +5,7 @@ const { INTEGRATION } = require('../config/integration');
 const config = require('../config/config');
 const userService = require('./user.service');
 const tokenService = require('./token.service');
+const { chartDiseases } = require('./disease.service');
 const { getMyProgress } = require('./myProgress.service');
 const { getStudentAllocations, setStudentAllocations } = require('./adminStudent.service');
 const { sha256 } = require('../utils/hash');
@@ -102,10 +103,11 @@ const exchangeSsoTicket = async (ticket, meta) => {
   return { user, tokens };
 };
 
-const resultView = (r, chart) => ({
+const resultView = (r, chart, diseaseName) => ({
   chart: r.chart,
   title: chart?.title || r.chart,
   difficulty: chart?.difficulty || null,
+  disease: diseaseName || null,
   dept: r.dept,
   accuracy: r.accuracy,
   correct: r.correct,
@@ -133,13 +135,14 @@ const getStudentProgress = async (externalId) => {
     ChartResult.countDocuments({ student: user._id, audit: { $exists: true, $ne: null } }),
   ]);
   const charts = await Chart.find({ _id: { $in: rows.map((r) => r.chart) } }).select('title difficulty').lean();
+  const diseases = await chartDiseases(rows.map((r) => r.chart));
   const chartOf = new Map(charts.map((c) => [c._id, c]));
   return {
     student: linkView(user),
     summary: { ...progress.summary, audited },
     productivity: progress.productivity,
     departments: progress.results,
-    recent: rows.map((r) => resultView(r, chartOf.get(r.chart))),
+    recent: rows.map((r) => resultView(r, chartOf.get(r.chart), diseases.get(r.chart))),
   };
 };
 
@@ -188,8 +191,8 @@ const getAllocations = async (externalId) => {
   return {
     student: linkView(user),
     levels: data.levels,
-    balance: data.balance, // charts the student bought: { total, picked, left }
-    departments: data.departments.map(({ key, name, icon, group, pool, pools, range, bought }) => ({ key, name, icon, group, pool, pools, range, bought })),
+    balance: data.balance, // bought + free charts: { total, picked, left, free }
+    departments: data.departments.map(({ key, name, icon, group, pool, pools, diseases, range, bought, free }) => ({ key, name, icon, group, pool, pools, diseases, range, bought, free })),
   };
 };
 

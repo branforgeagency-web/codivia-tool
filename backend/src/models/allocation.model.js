@@ -1,13 +1,14 @@
 const mongoose = require('mongoose');
 const { toJSON } = require('./plugins');
 const { ALL_LEVELS, ALLOCATION_LEVEL_KEYS } = require('../config/allocations');
+const { ALL_DISEASES } = require('../config/diseases');
 
 const { ObjectId } = mongoose.Schema.Types;
 
 // The range of a department's charts assigned to a student: charts `start`..`end` (1-based,
 // inclusive, by chart `position`). One document per (student, department). Same as the frontend's
 // allocation range; a legacy allocation of N charts is { start: 1, end: N }. With a `level` the
-// range counts only that difficulty's charts (config/allocations.js).
+// range counts only that difficulty's charts (config/allocations.js); with a `disease` only that disease's.
 const allocationSchema = new mongoose.Schema(
   {
     student: { type: ObjectId, ref: 'User', required: true },
@@ -15,6 +16,7 @@ const allocationSchema = new mongoose.Schema(
     start: { type: Number, required: true, min: 1 },
     end: { type: Number, required: true, min: 1 },
     level: { type: String, enum: ALLOCATION_LEVEL_KEYS, default: ALL_LEVELS },
+    disease: { type: String, default: ALL_DISEASES }, // all | none (charts without a disease) | a disease id
   },
   { timestamps: true }
 );

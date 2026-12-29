@@ -1,7 +1,7 @@
 import { formatDate } from './PurchaseTable.jsx';
 import './purchases.css';
 
-// ---- Bought packs on Choose Charts. (My Charts shows them in PackDetails.)
+// ---- Bought packs (not shown now: hidden from Choose Charts, 2026-12-29). (My Charts shows them in PackDetails.)
 // packs = API `packs`: { id, name, mode, levelLabel, chartCount, available, inDept, state, label, tone, expiresAt, refundedAt, daysLeft }.
 // mode 'picks' = a balance the student spends on any chart; 'range' = an older pack for one department. ----
 

@@ -90,7 +90,7 @@ const buildPaymentFailedEmail = ({ user, payment }) => {
   };
 };
 
-// Pure. charts: [{ id, deptName, difficulty, expiresAt }]; mrns: Map chart id → MRN.
+// Pure. charts: [{ id, deptName, diseaseName, difficulty, expiresAt }]; mrns: Map chart id → MRN.
 const buildChartsAddedEmail = ({ user, charts, left, mrns }) => {
   const t = A.chartsAdded;
   const levelOf = (key) => (ALLOCATION_LEVELS.find((l) => l.key === key) || { label: key }).label;
@@ -105,7 +105,7 @@ const buildChartsAddedEmail = ({ user, charts, left, mrns }) => {
       heading: t.heading,
       intro: fill(t.intro, { student: nameOf(user) }),
       rows: rowsOf(t, values),
-      blocks: [{ title: t.labels.list, list: charts.map((c) => [c.id, mrns.get(c.id) && mrnLabel(mrns.get(c.id)), c.deptName, levelOf(c.difficulty)].filter(Boolean).join(' · ')) }],
+      blocks: [{ title: t.labels.list, list: charts.map((c) => [c.id, mrns.get(c.id) && mrnLabel(mrns.get(c.id)), c.deptName, c.diseaseName, levelOf(c.difficulty)].filter(Boolean).join(' · ')) }],
       next: t.next,
       link: { href: appLink(t.path), label: t.labels.button },
     }),
