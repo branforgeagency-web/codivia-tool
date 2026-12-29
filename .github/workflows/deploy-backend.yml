@@ -1,0 +1,77 @@
+# Builds the backend image and deploys it to AWS ECS (Express Mode).
+# One-time setup: deploy/AWS.md in the codivia-tool repository. Skipped until AWS_ACCOUNT_ID is set.
+name: Deploy backend to AWS
+
+on:
+  push:
+    branches: [rebuild]
+    paths: ['backend/**', '.github/workflows/deploy-backend.yml']
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  APP: codivia-tool-api
+
+jobs:
+  deploy:
+    if: vars.AWS_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/codivia-tool-api-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the image
+        id: image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/codivia-tool-api:${{ github.sha }}-${{ github.run_attempt }}
+        run: |
+          docker build -t "$IMAGE" backend
+          docker push "$IMAGE"
+          echo "uri=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      # Every key in the secret becomes an environment variable. Only key names are read into the output.
+      - name: List the settings
+        id: settings
+        run: |
+          set -o pipefail
+          list=$(aws secretsmanager get-secret-value --secret-id "codivia/$APP" --output json \
+            | jq -c '.ARN as $arn | .SecretString | fromjson | keys | map({name: ., valueFrom: ($arn + ":" + . + "::")})')
+          echo "secrets=$list" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy
+        id: deploy
+        uses: aws-actions/amazon-ecs-deploy-express-service@v1
+        with:
+          service-name: codivia-tool-api
+          image: ${{ steps.image.outputs.uri }}
+          execution-role-arn: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/codivia-ecs-execution
+          infrastructure-role-arn: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/codivia-ecs-infrastructure
+          container-port: '8080'
+          health-check-path: /api/v1/health
+          secrets: ${{ steps.settings.outputs.secrets }}
+          cpu: '512'
+          memory: '2048'
+          # Login and upload limits are counted in memory per server, so one server keeps them exact.
+          min-task-count: '1'
+          max-task-count: '1'
+
+      - name: Show the address
+        env:
+          ENDPOINT: ${{ steps.deploy.outputs.endpoint }}
+        run: echo "API address - https://${ENDPOINT#https://}/api/v1" >> "$GITHUB_STEP_SUMMARY"

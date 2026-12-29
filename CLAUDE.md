@@ -33,6 +33,7 @@ Frontend/   React 18 + Vite 7 SPA (plain JS/JSX, ES modules). Dev server :8080
 backend/    Node 20 + Express 5 + Mongoose 9 (CommonJS). API :3000 under /api/v1
 prototypes/ coder-phase1.html — old static prototype, reference only
 amplify.yml AWS Amplify build of Frontend/ only (Frontend/dist)
+deploy/     AWS ECS hosting of this backend and codivia-home's: read deploy/AWS.md first (Dockerfile in backend/, workflow deploy-backend.yml)
 ```
 
 ## 3. Commands

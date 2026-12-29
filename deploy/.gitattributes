@@ -1,0 +1,2 @@
+# Runs in AWS CloudShell: Windows line endings would break it
+*.sh text eol=lf

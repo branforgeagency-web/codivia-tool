@@ -4,6 +4,10 @@ const config = require('./config/config');
 const connectDB = require('./config/db');
 const { codeService } = require('./services');
 
+// Longer than the AWS load balancer's idle timeout (240 s, deploy/aws-setup.sh); otherwise it reuses
+// connections Node has just closed and users get random 502 errors.
+const KEEP_ALIVE_MS = 250 * 1000;
+
 let server;
 
 const start = async () => {
@@ -12,6 +16,7 @@ const start = async () => {
     server = app.listen(config.port, () => {
       console.log(`Server running on http://localhost:${config.port} (${config.env})`);
     });
+    server.keepAliveTimeout = KEEP_ALIVE_MS;
     // Not awaited: the server is usable meanwhile, and a failure here is retried on the first search.
     codeService
       .warmCodeCache()

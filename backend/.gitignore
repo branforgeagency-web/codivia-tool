@@ -6,3 +6,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# copies of the live settings (tool.env.txt, home.env, ...)
+*.env
+*.env.txt
