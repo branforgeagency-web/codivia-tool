@@ -1,4 +1,5 @@
 const { AuditAssignment, ChartAudit, Department, User } = require('../models');
+const { OPEN_DEPARTMENT } = require('../config/departments');
 const { syncNewPurchases } = require('./purchaseGrant.service');
 const { studentsByDept } = require('./studentAccess.service');
 const { AUDITOR_STATUS_FILTERS, AUDIT_STATUS } = require('../config/auditors');
@@ -122,7 +123,7 @@ const getAssignments = async (userId, { dept } = {}) => {
   await syncNewPurchases();
   const studentIds = await User.find(LISTED_STUDENT).distinct('_id');
   const [departments, withCharts, mine] = await Promise.all([
-    Department.find({ isActive: true }).select('name icon group order').sort({ order: 1, _id: 1 }).lean(),
+    Department.find(OPEN_DEPARTMENT).select('name icon group order').sort({ order: 1, _id: 1 }).lean(),
     studentsByDept(studentIds), // admin allocation or bought charts
     AuditAssignment.aggregate([{ $match: { auditor: auditor._id } }, { $group: { _id: '$dept', n: { $sum: 1 } } }]),
   ]);

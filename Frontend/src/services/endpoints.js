@@ -47,8 +47,8 @@ export const STORE_ORDER = (orderId) => `${STORE_ORDERS}/${encodeURIComponent(or
 export const STORE_ORDER_ATTEMPTS = (orderId) => `${STORE_ORDER(orderId)}/attempts`; // POST { outcome, code?, reason? }
 export const STORE_VERIFY = `${STORE}/verify`; // POST Razorpay's signed answer → { payment }
 export const MY_PICKS = '/my-picks'; // GET balance, packs, departments, limits; POST { charts }
-export const MY_PICK_CHARTS = `${MY_PICKS}/charts`; // GET ?dept=&level=&state=&search=&page=&limit=
-export const MY_PICK_NEXT = `${MY_PICKS}/next`; // POST { dept, level, count }
+export const MY_PICK_CHARTS = `${MY_PICKS}/charts`; // GET ?dept=&disease=&level=&state=&search=&page=&limit=
+export const MY_PICK_NEXT = `${MY_PICKS}/next`; // POST { dept, disease, level, count }
 export const MY_PICK = (chartId) => `${MY_PICKS}/${encodeURIComponent(chartId)}`; // DELETE an unopened chart
 export const MY_PROGRESS = '/my-progress';
 // A student's saved chart scores: { results: { chartId: {...} } }
@@ -97,6 +97,11 @@ export const ADMIN_DEPARTMENTS = '/admin/departments';
 export const DEPARTMENT_ALLOCATIONS = (deptKey) => `${ADMIN_DEPARTMENTS}/${encodeURIComponent(deptKey)}/allocations`;
 export const DEPARTMENT_ALLOCATION = (deptKey, userId) =>
   `${DEPARTMENT_ALLOCATIONS(deptKey)}/${encodeURIComponent(userId)}`;
+// Systems + diseases inside a department: GET ?dept= (both) · POST { dept, name, system } · PATCH { name, system } · DELETE (admin only)
+export const ADMIN_DISEASES = '/admin/diseases';
+export const ADMIN_SYSTEMS = '/admin/systems'; // POST { dept, name }
+export const ADMIN_SYSTEM = (systemId) => `${ADMIN_SYSTEMS}/${encodeURIComponent(systemId)}`; // PATCH { name } · DELETE
+export const ADMIN_DISEASE = (diseaseId) => `${ADMIN_DISEASES}/${encodeURIComponent(diseaseId)}`;
 // Admin Browse Charts (admin only)
 export const ADMIN_CHARTS = '/admin/charts';
 export const ADMIN_CHART_DEPARTMENTS = `${ADMIN_CHARTS}/departments`;

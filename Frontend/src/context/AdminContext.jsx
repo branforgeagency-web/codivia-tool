@@ -97,7 +97,7 @@ export function AdminProvider({ children }) {
           .slice(i, i + BULK_CHUNK)
           .map((r) =>
             r.range
-              ? { userId: r.uid, start: r.range.start, end: r.range.end, level: r.range.level }
+              ? { userId: r.uid, start: r.range.start, end: r.range.end, level: r.range.level, disease: r.range.disease }
               : { userId: r.uid, start: null, end: null },
           );
         await put(DEPARTMENT_ALLOCATIONS(deptKey), { allocations });

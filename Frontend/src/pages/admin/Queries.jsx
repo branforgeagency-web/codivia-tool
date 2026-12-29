@@ -1,4 +1,5 @@
 import { mrnLabel } from '../../utils/mrn.js';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
@@ -132,6 +133,7 @@ function QueryCard({ q, open, onToggle, onAnswered }) {
         <div className="pq-body" id={bodyId}>
           <div className="pq-chart">
             <span className="pq-dept">{q.chart.deptName}</span>
+            {q.chart.diseaseName && <span>{q.chart.diseaseName}</span>}
             <b>{q.chart.id}</b>
             {q.chart.mrn && <span>{mrnLabel(q.chart.mrn)}</span>}
             {q.chart.title && <span className="pq-title">{q.chart.title}</span>}
@@ -352,53 +354,55 @@ export default function QueriesPage() {
         </label>
       </div>
 
-      {list.error && !list.data ? (
-        <div className="cvx-msg err" role="alert">
-          {list.error}
-        </div>
-      ) : !list.data ? (
-        <PageLoader variant="inline" label="Loading queries" />
-      ) : list.results.length ? (
-        <>
-          <div className="pq-listbar">
-            <span>{list.results.length} on this page · click a card to open or close it</span>
-            <button type="button" className="sc-ghost" onClick={toggleAll}>
-              <i
-                className={'bi ' + (allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand')}
-                aria-hidden="true"
-              />{' '}
-              {allOpen ? 'Collapse all' : 'Expand all'}
-            </button>
+      <ListLoading list={list} label="Loading queries…">
+        {list.error && !list.data ? (
+          <div className="cvx-msg err" role="alert">
+            {list.error}
           </div>
-          <div className="pq-list">
-            {list.results.map((q) => (
-              <QueryCard
-                key={q.queryId}
-                q={q}
-                open={isOpen(q.queryId)}
-                onToggle={() => toggle(q.queryId)}
-                onAnswered={onAnswered}
-              />
-            ))}
+        ) : !list.data ? (
+          <PageLoader variant="inline" label="Loading queries" />
+        ) : list.results.length ? (
+          <>
+            <div className="pq-listbar">
+              <span>{list.results.length} on this page · click a card to open or close it</span>
+              <button type="button" className="sc-ghost" onClick={toggleAll}>
+                <i
+                  className={'bi ' + (allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand')}
+                  aria-hidden="true"
+                />{' '}
+                {allOpen ? 'Collapse all' : 'Expand all'}
+              </button>
+            </div>
+            <div className="pq-list">
+              {list.results.map((q) => (
+                <QueryCard
+                  key={q.queryId}
+                  q={q}
+                  open={isOpen(q.queryId)}
+                  onToggle={() => toggle(q.queryId)}
+                  onAnswered={onAnswered}
+                />
+              ))}
+            </div>
+            <div className="pq-pager">
+              {totalPages > 1 && (
+                <span className="pq-pageof">
+                  Page <b>{page}</b> of <b>{totalPages}</b>
+                </span>
+              )}
+              <Pagination {...list.pagerProps} itemLabel="queries" />
+            </div>
+          </>
+        ) : (
+          <div className="pg-empty">
+            <span>
+              <Svg d={ICON.inbox} size={24} />
+            </span>
+            <h3>{title}</h3>
+            <p>{search ? 'Try another search.' : text}</p>
           </div>
-          <div className="pq-pager">
-            {totalPages > 1 && (
-              <span className="pq-pageof">
-                Page <b>{page}</b> of <b>{totalPages}</b>
-              </span>
-            )}
-            <Pagination {...list.pagerProps} itemLabel="queries" />
-          </div>
-        </>
-      ) : (
-        <div className="pg-empty">
-          <span>
-            <Svg d={ICON.inbox} size={24} />
-          </span>
-          <h3>{title}</h3>
-          <p>{search ? 'Try another search.' : text}</p>
-        </div>
-      )}
+        )}
+      </ListLoading>
     </div>
   );
 }

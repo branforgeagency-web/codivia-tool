@@ -1,6 +1,7 @@
 const { ReferenceList } = require('../models');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
+const { CHART_LEVELS, DEFAULT_CHART_LEVEL } = require('../config/allocations');
 const { EXTERNAL_LINKS } = require('../config/externalLinks');
 
 // Reference lists for the coding workspace and the admin upload, from the `referencelists`
@@ -21,13 +22,13 @@ const loadAll = async () => {
   return lists;
 };
 
-// { workTypes: [...], poa: [...], dispositions: [...], ..., externalLinks: { drugsAZ: {...} } }
+// { workTypes: [...], poa: [...], dispositions: [...], ..., chartLevels: [{ key, label }], externalLinks: { drugsAZ: {...} } }
 const getWorkQueueReference = async () => {
   const lists = await loadAll();
   if (!Object.keys(lists).length) {
     throw new ApiError(httpStatus.SERVICE_UNAVAILABLE || 503, 'Reference lists are not set up yet (run npm run seed:reference)');
   }
-  return { ...lists, externalLinks: EXTERNAL_LINKS };
+  return { ...lists, chartLevels: CHART_LEVELS, chartLevelDefault: DEFAULT_CHART_LEVEL, externalLinks: EXTERNAL_LINKS };
 };
 
 // One list's items ([] if it does not exist).

@@ -5,6 +5,7 @@ const { objectId, strongPassword } = require('./custom.validation');
 const { USER_LIMITS } = require('../config/users');
 const { ALL_USER_STATUSES } = require('../config/userStatus');
 const { ALL_LEVELS, ALLOCATION_LEVEL_KEYS } = require('../config/allocations');
+const { diseaseFilter } = require('./disease.validation');
 
 const userIdParam = Joi.object({ userId: Joi.string().custom(objectId).required() });
 const chart = Joi.number().integer().min(1);
@@ -12,6 +13,7 @@ const range = Joi.object({
   start: chart.required(),
   end: chart.min(Joi.ref('start')).required().messages({ 'number.min': 'end must be the same as or after start' }),
   level: Joi.string().valid(...ALLOCATION_LEVEL_KEYS).default(ALL_LEVELS), // count only this difficulty's charts
+  disease: diseaseFilter, // count only this disease's charts (all | none | id)
 });
 
 const getStudents = {

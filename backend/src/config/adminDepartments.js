@@ -7,6 +7,8 @@ const DEPARTMENT_FILTERS = Object.freeze([
   { key: DEPARTMENT_GROUPS.SPECIALTY, label: 'Specialty tracks' },
   { key: DEPARTMENT_GROUPS.SETTING, label: 'Setting domains' },
 ]);
+// The same groups on one department's card.
+const DEPARTMENT_GROUP_TAGS = Object.freeze({ [DEPARTMENT_GROUPS.SPECIALTY]: 'Specialty track', [DEPARTMENT_GROUPS.SETTING]: 'Setting domain' });
 const DEPARTMENT_FILTER_KEYS = Object.freeze(DEPARTMENT_FILTERS.map((f) => f.key));
 
 const ADMIN_DEPARTMENT_SORT_FIELDS = Object.freeze(['order', 'name', 'pool', 'allocated', 'available', 'students']);
@@ -18,6 +20,7 @@ const ALLOCATION_LIMITS = Object.freeze({ search: 100, defaultLimit: 10, maxLimi
 
 module.exports = {
   DEPARTMENT_FILTERS,
+  DEPARTMENT_GROUP_TAGS,
   DEPARTMENT_FILTER_KEYS,
   ADMIN_DEPARTMENT_SORT_FIELDS,
   ADMIN_DEPARTMENT_LIMITS,

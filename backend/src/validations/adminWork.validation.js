@@ -1,5 +1,6 @@
 const Joi = require('joi');
 const { ADMIN_WORK_TAB_KEYS, ADMIN_WORK_LIMITS: L, TRANSFER_VERDICTS } =require('../config/workQueue');
+const { diseaseFilter } = require('./disease.validation');
 const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
 const { objectId } = require('./custom.validation');
 
@@ -9,6 +10,7 @@ const getWork = {
   query: Joi.object({
     status: Joi.string().valid(...ADMIN_WORK_TAB_KEYS).default('attention'),
     dept: Joi.string().trim().uppercase().pattern(DEPARTMENT_KEY_PATTERN).allow(''),
+    disease: diseaseFilter,
     queue: Joi.string().trim().max(200).allow(''),
     search: Joi.string().trim().max(L.search).allow(''),
     page: Joi.number().integer().min(1).default(1),

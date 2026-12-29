@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
+import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
@@ -142,6 +145,7 @@ function Cell({ col, c, t, onOpen, buttons, onRedo, reportText, onReport }) {
           <div style={{ fontWeight: 600, fontFamily: "'SF Mono',monospace", fontSize: 12.5 }}>{c.mrn || '—'}</div>
           <div style={{ fontSize: 11, color: 'var(--muted)' }}>
             {c.id}
+            {c.disease ? ' · ' + c.disease : ''}
             {c.handwritten ? <span style={{ ...pill(TYPE_TONE.brand), marginLeft: 6, fontSize: 9.5, padding: '1px 6px' }}>✎ HANDWRITTEN</span> : null}
           </div>
         </>
@@ -198,11 +202,12 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   const openReport = (c) => navigate(studentReportPath(dept, c.id)); // audit report page
   const [status, setStatus] = useState('todo');
   const [type, setType] = useState('all');
+  const [disease, setDisease] = useState(''); // '' = the server's "all"
   const [sort, setSort] = useState('position');
   const search = useDebounced(q.trim());
   const { ref } = useReference(); // work-type labels from the database
   // Reload when a chart is submitted (results change), so scores and counts stay current.
-  const list = useApiList(MY_DEPT_CHARTS(dept), { params: { status, type, search, sort }, reloadKey: Object.keys(results).length });
+  const list = useApiList(MY_DEPT_CHARTS(dept), { params: { status, type, disease, search, sort }, reloadKey: Object.keys(results).length });
 
   if (list.error && !list.data) {
     return (
@@ -220,6 +225,7 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   const sum = list.data.summary;
   const charts = list.results;
   const columns = list.data.columns || [];
+  const picked = !!disease && disease !== ((list.data.diseases || [])[0] || {}).key; // one disease, not all
 
   return (
     <div className="chart-queue">
@@ -237,30 +243,28 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
         ))}
       </div>
       <div className="card">
-        <div className="card-h" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div className="card-h queue-head">
           <h3>Your Chart Queue</h3>
-          <input
-            type="search"
-            aria-label="Search chart ID, MRN, provider, payer or facility"
-            value={q}
-            placeholder="Search MRN, chart ID, payer…"
-            style={{ fontSize: 12, padding: '6px 10px', border: '1px solid var(--line)', borderRadius: 6, minWidth: 240 }}
-            onChange={(ev) => setQ(ev.target.value)}
-          />
-          {(list.data.sorts || []).length > 1 && (
-            <select
-              aria-label="Sort charts"
-              value={sort}
-              style={{ fontSize: 12, padding: '6px 8px', border: '1px solid var(--line)', borderRadius: 6 }}
-              onChange={(ev) => setSort(ev.target.value)}
-            >
-              {list.data.sorts.map((o) => (
-                <option key={o.key} value={o.key}>
-                  Sort: {o.label}
-                </option>
-              ))}
-            </select>
-          )}
+          <div className="queue-controls">
+            <input
+              type="search"
+              aria-label="Search chart ID, MRN, provider, payer or facility"
+              value={q}
+              placeholder="Search MRN, chart ID, payer…"
+              onChange={(ev) => setQ(ev.target.value)}
+            />
+            <SystemSelect aria-label="Filter charts by system" diseases={list.data.diseases} value={disease} onChange={setDisease} />
+            <DiseaseSelect aria-label="Filter charts by disease" diseases={list.data.diseases} value={disease} onChange={setDisease} />
+            {(list.data.sorts || []).length > 1 && (
+              <select aria-label="Sort charts" value={sort} onChange={(ev) => setSort(ev.target.value)}>
+                {list.data.sorts.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    Sort: {o.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
         <div className="queue-toolbar">
           <div className="charts-filters" role="group" aria-label="Filter charts by status">
@@ -283,63 +287,58 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
           </span>
         </div>
         {/* Filter / search / sort switch: old rows fade under a spinner until the new list arrives. */}
-        <div className="queue-results" aria-busy={list.loading}>
-        {list.loading && (
-          <div className="queue-loading" role="status">
-            <span className="pager-spin" aria-hidden="true" />
-            Loading charts…
+        <ListLoading list={list} label="Loading charts…">
+          <div className="queue-table-scroll" role="region" aria-label="Chart queue" tabIndex={0}>
+            <table>
+              <caption className="sr-only">Allocated charts for {d.name}</caption>
+              <thead>
+                <tr>
+                  {columns.map((h) => (
+                    <th key={h.key} scope="col">
+                      {h.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {charts.map((c) => {
+                  const t = workTypeInfo(ref, c.workType || 'code');
+                  return (
+                    <tr key={c.id}>
+                      {columns.map((h) => (
+                        <td key={h.key}>
+                          <Cell col={h.key} c={c} t={t} onOpen={onOpen} buttons={list.data.auditButtons} onRedo={setRedo} reportText={list.data.reportText} onReport={openReport} />
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        )}
-        <div className="queue-table-scroll" role="region" aria-label="Chart queue" tabIndex={0}>
-          <table>
-            <caption className="sr-only">Allocated charts for {d.name}</caption>
-            <thead>
-              <tr>
-                {columns.map((h) => (
-                  <th key={h.key} scope="col">
-                    {h.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {charts.map((c) => {
-                const t = workTypeInfo(ref, c.workType || 'code');
-                return (
-                  <tr key={c.id}>
-                    {columns.map((h) => (
-                      <td key={h.key}>
-                        <Cell col={h.key} c={c} t={t} onOpen={onOpen} buttons={list.data.auditButtons} onRedo={setRedo} reportText={list.data.reportText} onReport={openReport} />
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {list.total === 0 ? (
-          <div style={{ textAlign: 'center', padding: '14px', color: 'var(--muted)', fontSize: 13 }}>
-            <strong>{!sum.assigned ? 'No open charts here' : status === 'deferred' ? 'Nothing deferred' : status === 'done' ? 'No completed charts yet' : 'No matching charts'}</strong>
-            <p>{!sum.assigned ? 'Choose charts for this department on the Choose Charts page, or ask your trainer.' : search || type !== 'all' ? 'Try a different search.' : status === 'todo' ? 'Everything in this list is worked. Nice!' : ''}</p>
-            {sum.assigned > 0 && (search || type !== 'all') && (
-              <button
-                className="btn btn-ghost"
-                onClick={() => {
-                  setQ('');
-                  setType('all');
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-        ) : (
-          <div style={{ padding: '0 14px' }}>
-            <Pagination {...list.pagerProps} itemLabel="charts" />
-          </div>
-        )}
-        </div>
+          {list.total === 0 ? (
+            <div style={{ textAlign: 'center', padding: '14px', color: 'var(--muted)', fontSize: 13 }}>
+              <strong>{!sum.assigned ? 'No open charts here' : picked ? 'No charts of this system or disease in this tab' : status === 'deferred' ? 'Nothing deferred' : status === 'done' ? 'No completed charts yet' : 'No matching charts'}</strong>
+              <p>{!sum.assigned ? 'Choose charts for this department on the Choose Charts page, or ask your trainer.' : picked ? 'Try another tab, system or disease.' : search || type !== 'all' ? 'Try a different search.' : status === 'todo' ? 'Everything in this list is worked. Nice!' : ''}</p>
+              {sum.assigned > 0 && (search || type !== 'all' || picked) && (
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setQ('');
+                    setType('all');
+                    setDisease('');
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <div style={{ padding: '0 14px' }}>
+              <Pagination {...list.pagerProps} itemLabel="charts" />
+            </div>
+          )}
+        </ListLoading>
       </div>
       {redo && list.data.auditButtons && (
         <ConfirmDialog

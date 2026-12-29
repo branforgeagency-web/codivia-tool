@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ListLoading } from '../../../components/ui/ListLoading.jsx';
 import { PurchaseState, formatDate, formatMoney } from '../../../components/purchases/PurchaseTable.jsx';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { DataTable } from '../../../components/ui/DataTable.jsx';
@@ -154,22 +155,24 @@ export default function CouponsPage() {
         </label>
       </div>
 
-      {list.error && !list.data ? (
-        <ErrorState variant="inline" title="Couldn't load the coupons" message={list.error} onRetry={list.reload} />
-      ) : !list.data ? (
-        <PageLoader variant="inline" label="Loading coupons" />
-      ) : (
-        <>
-          <DataTable
-            className={'pu-table' + (list.pagerProps.loading ? ' fading' : '')}
-            columns={columns}
-            data={list.results}
-            pagination={false}
-            emptyMessage={stats.all ? 'No coupons found. Try another search or filter.' : meta.text.empty}
-          />
-          {list.results.length > 0 && <Pagination {...list.pagerProps} itemLabel="coupons" />}
-        </>
-      )}
+      <ListLoading list={list} label="Loading coupons…">
+        {list.error && !list.data ? (
+          <ErrorState variant="inline" title="Couldn't load the coupons" message={list.error} onRetry={list.reload} />
+        ) : !list.data ? (
+          <PageLoader variant="inline" label="Loading coupons" />
+        ) : (
+          <>
+            <DataTable
+              className={'pu-table' + (list.pagerProps.loading ? ' fading' : '')}
+              columns={columns}
+              data={list.results}
+              pagination={false}
+              emptyMessage={stats.all ? 'No coupons found. Try another search or filter.' : meta.text.empty}
+            />
+            {list.results.length > 0 && <Pagination {...list.pagerProps} itemLabel="coupons" />}
+          </>
+        )}
+      </ListLoading>
 
       {modal && modal.type === 'form' && <CouponForm coupon={current} meta={meta} onClose={close} onSaved={reload} />}
       {modal && modal.type === 'status' && (

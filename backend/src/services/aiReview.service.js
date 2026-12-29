@@ -14,9 +14,9 @@ const httpStatus = require('../utils/httpStatus');
 // kept (AiReview) so the student and the auditor see the whole history.
 
 const DUPLICATE_KEY = 11000;
-// position + difficulty are needed by findChart's access check (allocation / pack ranges).
-const CHART_SETTING_FIELDS = '_id dept deptName position difficulty workType encounterType billingType';
-const CHART_FIELDS = '_id dept deptName position difficulty workType encounterType billingType patient.age patient.sex record documents original denial';
+// position + difficulty + disease are needed by findChart's access check (allocation / pack ranges).
+const CHART_SETTING_FIELDS = '_id dept deptName position difficulty disease workType encounterType billingType';
+const CHART_FIELDS = '_id dept deptName position difficulty disease workType encounterType billingType patient.age patient.sex record documents original denial';
 const RUN_FIELDS = 'status model text data attempt round slot limitKey resultAt createdAt finishedAt durationMs';
 const fill = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
 const promptVersion = (prompt) => (prompt ? crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 10) : '');

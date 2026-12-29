@@ -1,7 +1,9 @@
 const Joi = require('joi');
+const { diseaseFilter } = require('./disease.validation');
 const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
 const { UPLOAD_LIMITS: L } = require('../config/chartUploads');
 const { DIFFICULTIES } = require('../models/chart.model');
+const { DEFAULT_CHART_LEVEL } = require('../config/allocations');
 const { UPLOAD_STATUS } = require('../models/chartUpload.model');
 const { objectId } = require('./custom.validation');
 const { answerRow, caseFields, encounterType } = require('./chartCase.validation');
@@ -22,6 +24,7 @@ const sourceFile = Joi.object({
 
 const text = (max) => Joi.string().trim().max(max).allow('');
 const status = Joi.string().valid(...Object.values(UPLOAD_STATUS));
+const disease = Joi.string().custom(objectId).allow('', null);
 const uploadId = Joi.object({ uploadId: Joi.string().custom(objectId).required() });
 
 // Drafts may have incomplete rows; publishing checks the answer key in the service.
@@ -35,7 +38,8 @@ const createUpload = {
     ...caseFields,
     // Every new chart says whether it is outpatient or inpatient (drafts too).
     encounterType: encounterType.required().messages({ 'any.required': 'Choose the encounter type (OP or IP)' }),
-    difficulty: Joi.string().valid(...DIFFICULTIES).default('moderate'),
+    difficulty: Joi.string().valid(...DIFFICULTIES).default(DEFAULT_CHART_LEVEL),
+    disease, // chosen by the admin; may be empty on a draft
     patient: Joi.object({
       name: Joi.string().trim().min(1).max(L.patientName),
       sex: Joi.string().valid('M', 'F'),
@@ -55,6 +59,7 @@ const chartEditFields = {
   answerKey: Joi.array().items(answerRow).max(L.rows),
   ...caseFields,
   difficulty: Joi.string().valid(...DIFFICULTIES),
+  disease,
   patient: Joi.object({
     name: Joi.string().trim().min(1).max(L.patientName),
     sex: Joi.string().valid('M', 'F'),
@@ -80,6 +85,8 @@ const updateUpload = {
 const getUploads = {
   query: Joi.object({
     status: Joi.string().valid('all', ...Object.values(UPLOAD_STATUS)).default('all'),
+    dept: Joi.string().trim().uppercase().pattern(DEPARTMENT_KEY_PATTERN),
+    disease: diseaseFilter,
     search: Joi.string().trim().max(L.search).allow(''),
     page: Joi.number().integer().min(1).default(1),
     limit: Joi.number().integer().min(1).max(100).default(10),

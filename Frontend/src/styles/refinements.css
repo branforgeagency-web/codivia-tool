@@ -3590,6 +3590,9 @@ tbody tr:hover {
   flex: 1;
   overscroll-behavior: contain;
 }
+.md-overlay.side .md-card.lg {
+  width: min(620px, 94%);
+}
 @keyframes md-side-in {
   from {
     transform: translateX(40px);
@@ -4021,7 +4024,7 @@ tbody tr:hover {
 }
 .ma-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto 64px;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
@@ -4070,8 +4073,11 @@ tbody tr:hover {
   font-size: 11.5px;
   color: var(--muted);
 }
+/* Department name on the first line, its system / disease / level / range on the second */
 .ma-range {
+  grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   font-size: 11.5px;
@@ -4158,6 +4164,21 @@ tbody tr:hover {
   color: var(--ink);
   cursor: pointer;
 }
+.ma-disease {
+  max-width: 190px;
+}
+.ma-range .ma-level {
+  flex: 1 1 120px;
+  min-width: 0;
+  max-width: none;
+  text-overflow: ellipsis;
+}
+/* From – To stay together when the row wraps */
+.ma-fromto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .ma-level:focus {
   outline: none;
   border-color: #f26722;
@@ -4178,13 +4199,15 @@ tbody tr:hover {
   border-color: #e98d7c;
 }
 .ma-count {
+  grid-column: 3;
+  grid-row: 1;
   font-size: 12px;
   font-weight: 700;
   text-align: right;
   color: #c94a10;
 }
 .ma-msg {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -4195,18 +4218,6 @@ tbody tr:hover {
 }
 .ma-row.error .ma-msg {
   color: #b23a23;
-}
-@media (max-width: 640px) {
-  .ma-row {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-  }
-  .ma-range {
-    grid-column: 2 / 3;
-  }
-  .ma-count {
-    grid-column: 3;
-    grid-row: 1;
-  }
 }
 
 /* ---- Resume Builder (pages/student/resume/ResumeBuilder.jsx, formParts.jsx) ---- */
@@ -5410,6 +5421,8 @@ tbody tr:hover {
 @media (prefers-reduced-motion: reduce) { .pager-spin { animation-duration: 2s; } }
 /* Chart queue (DeptQueue.jsx): status tab / search / sort switch — spinner over the faded rows. */
 .queue-results { position: relative; }
+/* The box fades as one, so the pager's own fade would only double it. */
+.queue-results[aria-busy='true'] :has(> .pager[aria-busy='true']) > :not(.pager) { opacity: 1; }
 .queue-results[aria-busy='true'] { min-height: 140px; }
 .queue-results[aria-busy='true'] > :not(.queue-loading) { opacity: 0.4; pointer-events: none; transition: opacity 0.15s; }
 .queue-loading { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; padding: 8px 14px; background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08); font-size: 12.5px; color: var(--ink); white-space: nowrap; }
@@ -5456,4 +5469,47 @@ tbody tr:hover {
   .cg-ch-meta { margin-top: 4px; }
   .cg-ch-body { padding: 0 12px 14px 14px; }
   .cg-sec-head { flex-wrap: wrap; gap: 4px 8px; }
+}
+
+/* Sidebar: Sign out, last item, scrolls with the list */
+.sidebar .side-signout { margin-top: auto; padding-top: 8px; border-top: 1px solid #f6d5c0; }
+.sidebar .side-foot + .side-signout { margin-top: 0; }
+.dashboard-layout.nav-closed .side-foot + .side-signout { margin-top: auto; }
+
+/* Header: user icon + name, opens My Profile (students). Phones show the icon only. */
+.profile-link { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: #fff; font-size: 12px; text-decoration: none; }
+.profile-link i { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 50%; background: rgba(255, 255, 255, 0.08); font-size: 18px; }
+.profile-link b { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-link:hover i, .profile-link.active i { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-ink); }
+.profile-link:hover b { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 520px) { .profile-link b { display: none; } }
+
+/* Student chart queue: title left, search + disease + sort together on the right (pages/student/DeptQueue.jsx) */
+.queue-head{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+.queue-head h3{margin:0}
+.queue-controls{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:1 1 520px;min-width:0}
+.queue-controls input,.queue-controls select{box-sizing:border-box;height:42px;min-height:0;margin:0;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.queue-controls input{flex:0 1 320px;width:auto;min-width:0}
+.queue-controls select{flex:0 0 auto;width:auto;max-width:220px;padding-right:30px;text-overflow:ellipsis}
+@media (max-width:700px){.queue-controls{flex:1 1 100%;flex-wrap:wrap}.queue-controls input{flex:1 1 100%}.queue-controls select{flex:1 1 calc(50% - 5px);min-width:0;max-width:none}}
+
+/* Filter bars on every page: tabs on the left, the select(s) + search kept together on the right, all 42px high */
+.ad-toolbar{justify-content:flex-start}
+.ad-toolbar>.pg-filters+*{margin-left:auto}
+.ad-toolbar>.ma-level,.card-h .ma-level{height:42px;padding:0 12px;border-radius:12px;font-size:13px}
+.ad-toolbar>.ma-disease,.card-h .ma-disease{max-width:220px;text-overflow:ellipsis}
+.wa-filters .wa-select select,.al-filters .wa-select input[type=date]{box-sizing:border-box;height:42px;min-height:0}
+.wa-filters .ad-search{flex:1 1 240px}
+.au-filters select{height:42px;padding:0 12px;border-radius:12px}
+@media (max-width:700px){.ad-toolbar>.pg-filters+*{margin-left:0}.ad-toolbar>.ma-level{flex:1 1 100%;max-width:none}}
+.cc-field select,.wa-select select,.au-filters select{max-width:220px;text-overflow:ellipsis}
+.up-tools{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:1 1 560px;min-width:0}
+.up-tools .ad-search{flex:0 1 300px;min-width:0}
+.up-tools .btn{height:42px;flex:none}
+.dc-title .dc-badge{display:inline-block;margin-top:6px}
+@media (max-width:700px){
+.up-tools{flex:1 1 100%;flex-wrap:wrap}.up-tools .ma-level{flex:1 1 calc(50% - 5px);min-width:0;max-width:none}.up-tools .ad-search{flex:1 1 100%}
+.wa-select select{max-width:none}
+.cc-tools>.cc-field{flex:1 1 calc(50% - 6px);min-width:0}.cc-tools>.cc-field select,.cc-tools>.cc-field input{width:100%!important;max-width:none}
+.au-filters label:not(.au-check){flex:1 1 100%;min-width:0}.au-filters label:not(.au-check) span{flex:0 0 84px}.au-filters select{flex:1;min-width:0;max-width:none}
 }

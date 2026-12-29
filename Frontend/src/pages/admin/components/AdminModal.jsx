@@ -1,10 +1,13 @@
+import { useNavigate } from 'react-router-dom';
 import { useAdmin } from '../../../context/AdminContext.jsx';
 import { useSession } from '../../../context/SessionContext.jsx';
+import { adminChartsPath } from '../../../routes/paths.js';
 import { AddStudentForm } from './AddStudentForm.jsx';
 import { AssignStudentsForm } from './AssignStudentsForm.jsx';
 import { AllocateForm } from './AllocateForm.jsx';
 import { BulkAllocateForm } from './BulkAllocateForm.jsx';
 import { DeleteDepartmentForm } from './DeleteDepartmentForm.jsx';
+import { DiseasesForm } from './DiseasesForm.jsx';
 import { DepartmentForm } from './DepartmentForm.jsx';
 import { EditStudentForm } from './EditStudentForm.jsx';
 import { StudentStatusForm } from './StudentStatusForm.jsx';
@@ -16,6 +19,7 @@ import { DeptAllocateForm } from './DeptAllocateForm.jsx';
 export function AdminModal({ modal, onClose }) {
   const { saveStudentAllocations, allocateDept, bulkAllocate, refreshAll, setModal } = useAdmin();
   const { reloadSession } = useSession();
+  const navigate = useNavigate();
   // A department changed: refresh the lists and the department names/labels used across the app.
   const departmentsChanged = () => {
     refreshAll();
@@ -28,6 +32,19 @@ export function AdminModal({ modal, onClose }) {
   }
   if (modal.type === 'addDepartment' || modal.type === 'editDepartment') {
     return <DepartmentForm dept={modal.type === 'editDepartment' ? modal.dept : null} onClose={onClose} onSaved={departmentsChanged} />;
+  }
+  if (modal.type === 'diseases') {
+    return (
+      <DiseasesForm
+        dept={modal.dept}
+        onClose={onClose}
+        onChanged={refreshAll}
+        onView={(disease) => {
+          onClose();
+          navigate(adminChartsPath(modal.dept.key, disease));
+        }}
+      />
+    );
   }
   if (modal.type === 'deleteDepartment') {
     return <DeleteDepartmentForm dept={modal.dept} onClose={onClose} onDone={departmentsChanged} />;
@@ -60,7 +77,7 @@ export function AdminModal({ modal, onClose }) {
         if (ev.target.className === 'result-overlay') onClose();
       }}
     >
-      <div className="result-card" style={{ maxWidth: 560 }}>
+      <div className="result-card" style={{ maxWidth: modal.type === 'deptAllocate' ? 760 : 560 }}>
         {modal.type === 'deptAllocate' && <DeptAllocateForm deptKey={modal.dept} onSave={allocateDept} onClose={onClose} />}
         {modal.type === 'bulkAllocate' && <BulkAllocateForm onApply={bulkAllocate} onClose={onClose} />}
       </div>

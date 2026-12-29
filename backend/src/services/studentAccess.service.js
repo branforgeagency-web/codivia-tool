@@ -1,6 +1,6 @@
 const { Allocation, Chart, PurchaseGrant } = require('../models');
 const { ALL_LEVELS } = require('../config/allocations');
-const { allocationScope, inAllocation, levelOf } = require('./allocation.service');
+const { allocationScope, diseaseOf, inAllocation, levelOf, poolOf } = require('./allocation.service');
 const { chartsOf, deptsOf, grantsOf, isGrantOpen, packView, lockOf } = require('./purchaseGrant.service');
 
 // ---------- Which charts a student can open in a department ----------
@@ -21,7 +21,7 @@ const grantScope = (g, dept) => {
  * → { charts: [{ _id, position }], open: Set, access(id) → null | lock, has(chart), match, packs, range, level, pool, assigned, anyOpen }
  */
 const buildAccess = async ({ dept, allocation, grants, levels, now = new Date() }) => {
-  const poolFor = (a) => (levels[dept] || {})[levelOf(a)] || 0;
+  const poolFor = (a) => poolOf(levels, { ...a, dept });
   const sources = await Promise.all([
     ...(allocation ? [allocationScope(allocation, poolFor(allocation)).then((scope) => ({ scope, open: true, admin: true }))] : []),
     ...grants.map((g) => ({ scope: grantScope(g, dept), open: isGrantOpen(g, now), g })),
@@ -49,17 +49,18 @@ const buildAccess = async ({ dept, allocation, grants, levels, now = new Date() 
     // The admin's range, when that is all the student has here; bought charts have no range.
     range: admin && admin.scope && !grants.length ? admin.scope.range : null,
     level: allocation ? levelOf(allocation) : undefined,
+    disease: allocation ? diseaseOf(allocation) : undefined,
     pool: allocation ? poolFor(allocation) : (levels[dept] || {})[ALL_LEVELS] || 0,
     assigned: charts.length,
     anyOpen: sources.some((s) => s.open),
   };
 };
 
-// Can the student work on this chart ({ _id, dept, position, difficulty })?
+// Can the student work on this chart ({ _id, dept, position, difficulty, disease })?
 // → { open: true } | lock (ended pack) | null (not theirs).
 const chartAccess = async (student, chart) => {
   const [allocation, grants] = await Promise.all([
-    Allocation.findOne({ student: student._id, dept: chart.dept }).select('dept start end level').lean(),
+    Allocation.findOne({ student: student._id, dept: chart.dept }).select('dept start end level disease').lean(),
     grantsOf(student._id, chart.dept),
   ]);
   if (allocation && (await inAllocation(allocation, chart))) return { open: true };

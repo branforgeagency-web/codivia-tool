@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { useSearchParams } from 'react-router-dom';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
@@ -229,44 +230,46 @@ export default function AuditLogPage() {
         </div>
       )}
 
-      {list.error && !list.data ? (
-        <div className="cvx-msg err" role="alert">
-          {list.error}
-        </div>
-      ) : !list.data ? (
-        <PageLoader variant="inline" label="Loading the audit log" />
-      ) : list.results.length ? (
-        <>
-          <div className="al-list">
-            {groups.map((g) => (
-              <section key={g.day} className="al-day">
-                <h3>{g.day}</h3>
-                <ol>
-                  {g.rows.map((e) => (
-                    <Entry key={e.id} e={e} open={openIds.has(e.id)} onToggle={() => toggle(e.id)} />
-                  ))}
-                </ol>
-              </section>
-            ))}
+      <ListLoading list={list} label="Loading the audit log…">
+        {list.error && !list.data ? (
+          <div className="cvx-msg err" role="alert">
+            {list.error}
           </div>
-          <div className="pq-pager">
-            {totalPages > 1 && (
-              <span className="pq-pageof">
-                Page <b>{page}</b> of <b>{totalPages}</b>
-              </span>
-            )}
-            <Pagination {...list.pagerProps} itemLabel="entries" />
+        ) : !list.data ? (
+          <PageLoader variant="inline" label="Loading the audit log" />
+        ) : list.results.length ? (
+          <>
+            <div className="al-list">
+              {groups.map((g) => (
+                <section key={g.day} className="al-day">
+                  <h3>{g.day}</h3>
+                  <ol>
+                    {g.rows.map((e) => (
+                      <Entry key={e.id} e={e} open={openIds.has(e.id)} onToggle={() => toggle(e.id)} />
+                    ))}
+                  </ol>
+                </section>
+              ))}
+            </div>
+            <div className="pq-pager">
+              {totalPages > 1 && (
+                <span className="pq-pageof">
+                  Page <b>{page}</b> of <b>{totalPages}</b>
+                </span>
+              )}
+              <Pagination {...list.pagerProps} itemLabel="entries" />
+            </div>
+          </>
+        ) : (
+          <div className="pg-empty">
+            <span>
+              <i className="bi bi-journal-text" aria-hidden="true" />
+            </span>
+            <h3>{filtered ? 'Nothing matches' : 'No changes recorded yet'}</h3>
+            <p>{filtered ? 'Try another search, admin, action or date.' : 'Admin changes are recorded here from now on: allocations, chart edits, uploads, student and department changes, query answers.'}</p>
           </div>
-        </>
-      ) : (
-        <div className="pg-empty">
-          <span>
-            <i className="bi bi-journal-text" aria-hidden="true" />
-          </span>
-          <h3>{filtered ? 'Nothing matches' : 'No changes recorded yet'}</h3>
-          <p>{filtered ? 'Try another search, admin, action or date.' : 'Admin changes are recorded here from now on: allocations, chart edits, uploads, student and department changes, query answers.'}</p>
-        </div>
-      )}
+        )}
+      </ListLoading>
     </div>
   );
 }

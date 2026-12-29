@@ -20,6 +20,7 @@ export function DashboardLayout({
   // headerExtra,
   navItems,
   sidebarFooter,
+  profilePath, // optional: the name in the header opens this page
   overlays,
 }) {
   const { pathname } = useLocation();
@@ -60,14 +61,14 @@ export function DashboardLayout({
       </a>
       <Header
         session={session}
-        onLogout={onLogout}
         // extra={headerExtra}
-        title={currentPage?.lbl}
+        title={currentPage?.lbl || (pathname === profilePath ? 'My Profile' : undefined)}
         navOpen={navOpen}
         onToggleNav={toggleNav}
+        profilePath={profilePath}
       />
       <div className="shell">
-        <Sidebar items={navItems} open={navOpen} onToggle={toggleNav}>
+        <Sidebar items={navItems} open={navOpen} onToggle={toggleNav} onLogout={onLogout}>
           {sidebarFooter}
         </Sidebar>
         <button type="button" className="nav-backdrop" tabIndex={-1} aria-hidden={true} onClick={() => setNavOpen(false)} />

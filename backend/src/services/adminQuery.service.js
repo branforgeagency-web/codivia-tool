@@ -7,6 +7,7 @@ const httpStatus = require('../utils/httpStatus');
 const { escapeRegex } = require('../utils/codeText');
 const { MRN_EXPR } = require('../utils/chartMrn');
 const { answeredAtOf } = require('./chartWork.service');
+const { diseaseNames } = require('./disease.service');
 
 // ---------- Admin: Physician Queries ----------
 // Students send CDI queries from the chart workspace; the chart stays on hold until an admin answers
@@ -54,7 +55,7 @@ const queryQueries = async ({ status = QUERY_STATUS.PENDING, search, page = 1, l
         from: Chart.collection.name,
         localField: 'chart',
         foreignField: '_id',
-        pipeline: [{ $project: { title: 1, dept: 1, deptName: 1, workType: 1, position: 1, cdiResponse: 1, mrn: MRN_EXPR } }],
+        pipeline: [{ $project: { title: 1, dept: 1, deptName: 1, disease: 1, workType: 1, position: 1, cdiResponse: 1, mrn: MRN_EXPR } }],
         as: 'chartDoc',
       },
     },
@@ -100,6 +101,8 @@ const queryQueries = async ({ status = QUERY_STATUS.PENDING, search, page = 1, l
   const answerers = answererIds.length ? await User.find({ _id: { $in: answererIds } }).select('name email').lean() : [];
   const nameOf = new Map(answerers.map((u) => [String(u._id), u.name || u.email]));
 
+  const diseases = await diseaseNames(out.rows.map((r) => (r.chartDoc || {}).disease));
+
   const results = out.rows.map((r) => {
     const q = r.queries;
     const answeredAt = answeredAtOf(q, now.getTime());
@@ -119,7 +122,7 @@ const queryQueries = async ({ status = QUERY_STATUS.PENDING, search, page = 1, l
       answeredAt,
       answeredBy: q.answeredBy ? nameOf.get(String(q.answeredBy)) || 'Admin' : answeredAt ? 'Automatic (old)' : null,
       student: { uid: String(s._id), id: s.studentId || String(s._id), name: s.name || s.email, email: s.email, disabled: s.status === 'disabled' },
-      chart: { id: r.chart, mrn: c.mrn || '', title: c.title || '', dept: c.dept || r.dept, deptName: c.deptName || c.dept || r.dept, workType: c.workType || 'code', position: c.position },
+      chart: { id: r.chart, mrn: c.mrn || '', title: c.title || '', dept: c.dept || r.dept, deptName: c.deptName || c.dept || r.dept, diseaseName: diseases.get(String(c.disease)) || '', workType: c.workType || 'code', position: c.position },
       suggestedAnswer: c.cdiResponse || '',
     };
   });

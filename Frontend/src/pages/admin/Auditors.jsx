@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { AuditorCard } from '../../components/admin/AuditorCard.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
@@ -76,42 +77,44 @@ export function AdminAuditors({ tabs, reloadKey, onRefresh, onAdd, onAssign, onE
         </label>
       </div>
 
-      {list.error ? (
-        <div className="cvx-msg err" role="alert">
-          {list.error}
-        </div>
-      ) : !list.data ? (
-        <PageLoader variant="inline" label="Loading auditors" />
-      ) : list.results.length ? (
-        <>
-          <div className="ad-grid">
-            {list.results.map((a) => (
-              <AuditorCard key={a.uid} auditor={a} onAssign={onAssign} onEdit={onEdit} onToggleStatus={onToggleStatus} />
-            ))}
+      <ListLoading list={list} label="Loading auditors…">
+        {list.error ? (
+          <div className="cvx-msg err" role="alert">
+            {list.error}
           </div>
-          <Pagination {...list.pagerProps} itemLabel="auditors" />
-        </>
-      ) : (
-        <div className="pg-empty">
-          <span>
-            <Svg d={ICON.inbox} size={24} />
-          </span>
-          {stats.auditors === 0 ? (
-            <>
-              <h3>No auditors yet</h3>
-              <p>Add an auditor with “Add user”, then assign students to them per department.</p>
-              <button type="button" className="dc-action" onClick={onAdd} style={{ marginTop: 12 }}>
-                <Svg d={ICON.userPlus} size={16} /> Add user
-              </button>
-            </>
-          ) : (
-            <>
-              <h3>No auditors found</h3>
-              <p>Try another search or switch the filter.</p>
-            </>
-          )}
-        </div>
-      )}
+        ) : !list.data ? (
+          <PageLoader variant="inline" label="Loading auditors" />
+        ) : list.results.length ? (
+          <>
+            <div className="ad-grid">
+              {list.results.map((a) => (
+                <AuditorCard key={a.uid} auditor={a} onAssign={onAssign} onEdit={onEdit} onToggleStatus={onToggleStatus} />
+              ))}
+            </div>
+            <Pagination {...list.pagerProps} itemLabel="auditors" />
+          </>
+        ) : (
+          <div className="pg-empty">
+            <span>
+              <Svg d={ICON.inbox} size={24} />
+            </span>
+            {stats.auditors === 0 ? (
+              <>
+                <h3>No auditors yet</h3>
+                <p>Add an auditor with “Add user”, then assign students to them per department.</p>
+                <button type="button" className="dc-action" onClick={onAdd} style={{ marginTop: 12 }}>
+                  <Svg d={ICON.userPlus} size={16} /> Add user
+                </button>
+              </>
+            ) : (
+              <>
+                <h3>No auditors found</h3>
+                <p>Try another search or switch the filter.</p>
+              </>
+            )}
+          </div>
+        )}
+      </ListLoading>
     </div>
   );
 }

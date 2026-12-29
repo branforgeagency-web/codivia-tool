@@ -6,12 +6,13 @@
  *   …body…
  * </DeptCard>
  *
- * icon: the department's saved icon (used when the key has no built-in icon). tools: buttons after the badge.
+ * icon: the department's saved icon (used when the key has no built-in icon). tools: buttons on the right (the badge then goes under the name).
  * badge tones: ok | warn | danger | brand | muted. Styles: .dc-* in styles/refinements.css
  */
 import { DeptIcon } from './DeptIcon.jsx';
 
 export function DeptCard({ deptKey, icon, name, meta, badge, tools, footer, className = '', children }) {
+  const chip = badge && <span className={'dc-badge ' + (badge.tone || 'muted')}>{badge.label}</span>;
   return (
     <article className={'dc-card ' + className}>
       <div className="dc-top">
@@ -21,8 +22,9 @@ export function DeptCard({ deptKey, icon, name, meta, badge, tools, footer, clas
         <div className="dc-title">
           <h3>{name}</h3>
           {meta && <span className="dc-meta">{meta}</span>}
+          {tools && chip /* with buttons beside it the badge would cover the name */}
         </div>
-        {badge && <span className={'dc-badge ' + (badge.tone || 'muted')}>{badge.label}</span>}
+        {!tools && chip}
         {tools}
       </div>
       {children}

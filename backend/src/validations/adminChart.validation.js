@@ -3,6 +3,7 @@ const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
 const { DEPARTMENT_FILTER_KEYS } = require('../config/adminDepartments');
 const { CHART_STATUS_KEYS, CHART_SORT_FIELDS, CHART_LIMITS: C, CHART_DEPARTMENT_LIMITS: D } = require('../config/adminCharts');
 const { CHART_ID_PATTERN } = require('../config/certificates');
+const { diseaseFilter } = require('./disease.validation');
 const { chartEditFields } = require('./chartUpload.validation');
 
 const page = Joi.number().integer().min(1).default(1);
@@ -19,6 +20,7 @@ const getDepartments = {
 const getCharts = {
   query: Joi.object({
     dept: Joi.string().trim().uppercase().pattern(DEPARTMENT_KEY_PATTERN).messages({ 'string.pattern.base': 'dept must be a department key such as CARDIO' }),
+    disease: diseaseFilter,
     status: Joi.string().valid(...CHART_STATUS_KEYS).default('all'),
     search: Joi.string().trim().max(C.search).allow(''),
     sortBy: Joi.string().valid(...CHART_SORT_FIELDS).default('position'),

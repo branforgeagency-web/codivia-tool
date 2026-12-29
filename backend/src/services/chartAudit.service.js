@@ -21,6 +21,9 @@ const {
   AUDIT_REPORT,
   STUDENT_AUDIT_ACTIONS,
 } = require('../config/auditors');
+const { ALL_DEPARTMENTS_CHOICE } = require('../config/departments');
+const { ALL_DISEASES, NO_DISEASE } = require('../config/diseases');
+const { countedChoices, diseaseKeyOf, diseaseNameOf, diseaseNames, diseaseTest } = require('./disease.service');
 const email = require('../email'); // used as email.x so tests can swap the sender
 const auditReport = require('./auditReport.service');
 const { historyOf } = require('./studentAudit.service');
@@ -224,18 +227,38 @@ const getStudents = async (auditor, { search, dept, page = 1, limit = 10 } = {})
     limit,
     totalPages: Math.max(1, Math.ceil(matched.length / limit)),
     totalResults: matched.length,
-    departments: [...new Set(assignments.map((a) => a.dept))].map((k) => ({ key: k, name: (depts.get(k) || {}).name || k })),
+    departments: [ALL_DEPARTMENTS_CHOICE, ...[...new Set(assignments.map((a) => a.dept))].map((k) => ({ key: k, name: (depts.get(k) || {}).name || k }))],
   };
 };
 
-// Audit queue: submitted charts, filtered by tab / student / department / priority / search.
+// Diseases of these rows' charts: nameOf(chartId), test(key) → (row) => boolean, choices() for the filters.
+const rowDiseases = async (rows) => {
+  const charts = await Chart.find({ _id: { $in: [...new Set(rows.map((r) => r.chart))] } }).select('disease').lean();
+  const names = await diseaseNames(charts.map((c) => c.disease));
+  const keyOf = new Map(charts.map((c) => [c._id, diseaseKeyOf(c)]));
+  const of = (id) => keyOf.get(id) || NO_DISEASE;
+  const counts = new Map();
+  rows.forEach((r) => counts.set(of(r.chart), (counts.get(of(r.chart)) || 0) + 1));
+  return {
+    nameOf: (id) => names.get(of(id)) || '',
+    test: async (key) => {
+      const inside = await diseaseTest(key);
+      return (r) => inside({ disease: of(r.chart) === NO_DISEASE ? null : of(r.chart) });
+    },
+    choices: () => countedChoices([...counts]),
+  };
+};
+
+// Audit queue: submitted charts, filtered by tab / student / department / disease / priority / search.
 // "To audit" lists priority (low score) charts first, then oldest first; "Audited" newest first.
-const getQueue = async (auditor, { status = 'pending', student, dept, priority, search, page = 1, limit = 10 } = {}) => {
+const getQueue = async (auditor, { status = 'pending', student, dept, disease = ALL_DISEASES, priority, search, page = 1, limit = 10 } = {}) => {
   const { assignments, rows } = await buildRows(auditor);
   const [students, depts, redone] = await Promise.all([studentsById(assignments.map((a) => a.student)), deptNames(), redoneRows(assignments)]);
   let scoped = [...rows, ...redone];
   if (student) scoped = scoped.filter((r) => r.student === String(student));
   if (dept) scoped = scoped.filter((r) => r.dept === dept);
+  const diseases = await rowDiseases(scoped);
+  if (disease !== ALL_DISEASES) scoped = scoped.filter(await diseases.test(disease));
   if (priority) scoped = scoped.filter((r) => r.priority);
   const term = (search || '').toLowerCase();
   if (term) {
@@ -263,6 +286,7 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
         ...r,
         student: students.get(r.student) || { uid: r.student, name: 'Student' },
         deptName: (depts.get(r.dept) || {}).name || r.dept,
+        diseaseName: diseases.nameOf(r.chart),
         title: c.title || '',
         mrn: mrns.get(r.chart) || '',
         workType: c.workType || WORK_TYPES.CODE,
@@ -275,7 +299,9 @@ const getQueue = async (auditor, { status = 'pending', student, dept, priority, 
     totalPages: Math.max(1, Math.ceil(sorted.length / limit)),
     totalResults: sorted.length,
     filters: AUDIT_QUEUE_TABS.map((t) => ({ ...t, count: scoped.filter(inQueueTab(t.key)).length })),
-    departments: [...new Set(assignments.map((a) => a.dept))].map((k) => ({ key: k, name: (depts.get(k) || {}).name || k })),
+    departments: [ALL_DEPARTMENTS_CHOICE, ...[...new Set(assignments.map((a) => a.dept))].map((k) => ({ key: k, name: (depts.get(k) || {}).name || k }))],
+    // Diseases belong to one department, so they are offered once one is chosen (or the auditor has only one).
+    diseases: dept || new Set(assignments.map((a) => a.dept)).size === 1 ? await diseases.choices() : [],
     priorityBelow: AUDIT_PRIORITY_BELOW,
   };
 };
@@ -324,6 +350,7 @@ const getAudit = async (auditor, studentId, chartId, { attempt: attemptNo } = {}
       ...rest,
       workType: chart.workType || WORK_TYPES.CODE,
       deptName: chart.deptName || (department && department.name) || chart.dept,
+      diseaseName: await diseaseNameOf(chart),
       elements,
       encounterType: profile.encounterType,
       billingType: profile.billingType,

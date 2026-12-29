@@ -50,7 +50,7 @@ export function DeptChartCard({ dept: d, onOpen }) {
       )}
       {showPacks && <PackDetails packs={packs} deptName={d.name} onClose={() => setShowPacks(false)} />}
       <div className="chart-department-footer">
-        <span>{d.range ? `Charts ${d.range.start}–${d.range.end}` : d.assigned ? `${d.assigned} chart${d.assigned === 1 ? '' : 's'} in your list` : 'No open charts'}</span>
+        <span>{d.range ? `${d.diseaseName ? d.diseaseName + ' · c' : 'C'}harts ${d.range.start}–${d.range.end}` : d.assigned ? `${d.assigned} chart${d.assigned === 1 ? '' : 's'} in your list` : 'No open charts'}</span>
         <button
           type="button"
           className={'btn ' + (done ? 'btn-ghost' : 'btn-teal')}

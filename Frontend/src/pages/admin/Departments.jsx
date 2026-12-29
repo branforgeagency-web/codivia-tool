@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { AdminDeptCard } from '../../components/admin/AdminDeptCard.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
@@ -33,7 +34,7 @@ const Svg = ({ d, size = 18 }) => (
   </svg>
 );
 
-export function AdminDepartments({ reloadKey, onManage, onAdd, onEdit, onDelete }) {
+export function AdminDepartments({ reloadKey, onManage, onAdd, onDiseases, onEdit, onDelete }) {
   const [group, setGroup] = useState('all');
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim());
@@ -93,24 +94,26 @@ export function AdminDepartments({ reloadKey, onManage, onAdd, onEdit, onDelete 
       </div>
       {GROUP_NOTES[group] && <p className="ad-note">{GROUP_NOTES[group]}</p>}
 
-      {list.results.length ? (
-        <>
-          <div className="ad-grid">
-            {list.results.map((d, i) => (
-              <AdminDeptCard key={d.key} deptKey={d.key} dept={d} brand={i % 2 === 0} pool={d.pool} allocated={d.allocated} students={d.students} onManage={onManage} onEdit={onEdit} onDelete={onDelete} />
-            ))}
+      <ListLoading list={list} label="Loading departments…">
+        {list.results.length ? (
+          <>
+            <div className="ad-grid">
+              {list.results.map((d, i) => (
+                <AdminDeptCard key={d.key} deptKey={d.key} dept={d} brand={i % 2 === 0} pool={d.pool} allocated={d.allocated} students={d.students} onManage={onManage} onDiseases={onDiseases} onEdit={onEdit} onDelete={onDelete} />
+              ))}
+            </div>
+            <Pagination {...list.pagerProps} itemLabel="departments" />
+          </>
+        ) : (
+          <div className="pg-empty">
+            <span>
+              <Svg d={ICON.inbox} size={24} />
+            </span>
+            <h3>No departments found</h3>
+            <p>Try another search or switch the group.</p>
           </div>
-          <Pagination {...list.pagerProps} itemLabel="departments" />
-        </>
-      ) : (
-        <div className="pg-empty">
-          <span>
-            <Svg d={ICON.inbox} size={24} />
-          </span>
-          <h3>No departments found</h3>
-          <p>Try another search or switch the group.</p>
-        </div>
-      )}
+        )}
+      </ListLoading>
     </div>
   );
 }
@@ -124,6 +127,7 @@ export default function DepartmentsPage() {
       onManage={(dk) => setModal({ type: 'deptAllocate', dept: dk })}
       onAdd={() => setModal({ type: 'addDepartment' })}
       onEdit={(dept) => setModal({ type: 'editDepartment', dept })}
+      onDiseases={(dept) => setModal({ type: 'diseases', dept })}
       onDelete={(dept) => setModal({ type: 'deleteDepartment', dept })}
     />
   );

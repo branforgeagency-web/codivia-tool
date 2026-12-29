@@ -26,6 +26,10 @@ const CODE_ELEMENT_KEYS = Object.freeze(Object.keys(CODE_ELEMENTS));
 
 // Department key, e.g. CARDIO or ED_PRO. It is the document _id, so it can't change later.
 const DEPARTMENT_KEY_PATTERN = /^[A-Z][A-Z0-9_]{1,19}$/;
+const ALL_DEPARTMENTS_CHOICE = Object.freeze({ key: '', name: 'All departments' }); // first choice of a department filter
+// An archived department (Department.archivedAt) stays in the database with its charts, but is not listed anywhere.
+const LISTED_DEPARTMENT = Object.freeze({ archivedAt: null });
+const OPEN_DEPARTMENT = Object.freeze({ isActive: true, ...LISTED_DEPARTMENT }); // what students see
 const DEPARTMENT_LIMITS = Object.freeze({ name: 100, icon: 16, description: 500 });
 
 module.exports = {
@@ -36,4 +40,7 @@ module.exports = {
   CODE_ELEMENT_KEYS,
   DEPARTMENT_KEY_PATTERN,
   DEPARTMENT_LIMITS,
+  ALL_DEPARTMENTS_CHOICE,
+  LISTED_DEPARTMENT,
+  OPEN_DEPARTMENT,
 };

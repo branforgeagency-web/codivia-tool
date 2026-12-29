@@ -1,4 +1,5 @@
 import { mrnLabel } from '../../utils/mrn.js';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import React from 'react';
@@ -6,6 +7,8 @@ import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
 import { SearchBox } from '../../components/ui/SearchBox.jsx';
+import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import { validateCode } from '../../utils/codes.js';
@@ -23,8 +26,10 @@ import {
   ADMIN_UPLOAD_STATUS,
   DEPARTMENTS,
 } from '../../services/endpoints.js';
+import { DiseasePicker, SystemPicker } from '../../components/diseases/DiseasePicker.jsx';
+import { useDiseases } from '../../hooks/useDiseases.js';
 import { useAdmin } from '../../context/AdminContext.jsx';
-import { CaseFields, DIFFICULTIES, caseIssues, emptyCase, fromCase, toCasePayload } from './UploadCase.jsx';
+import { CaseFields, caseIssues, emptyCase, fromCase, toCasePayload } from './UploadCase.jsx';
 import { useReference, workTypeInfo } from '../../hooks/useReference.js';
 
 // Data: /admin/uploads. The record text is extracted on the server (POST /admin/uploads/extract);
@@ -74,7 +79,9 @@ export function AdminUpload() {
   const [fileNote, setFileNote] = useState('');
   const [filled, setFilled] = useState([]); // what the server read from the file (config/chartImport.js)
   const [text, setText] = useState('');
-  const [dept, setDept] = useState('GENSURG');
+  const [dept, setDept] = useState('');
+  const [systemPick, setSystemPick] = useState(''); // system id: narrows the disease list, saved through the disease
+  const [diseasePick, setDiseasePick] = useState(''); // disease id, chosen by the admin (never read from the file)
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
@@ -99,7 +106,10 @@ export function AdminUpload() {
   // Uploaded charts, newest first, 10 per page (GET /admin/uploads).
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim());
-  const uploads = useApiList(ADMIN_UPLOADS, { params: { status: statusTab, search }, reloadKey: version });
+  // Its department + disease filter; the choices come with the list ('' = the first one, "all").
+  const [listDept, setListDept] = useState('');
+  const [listDisease, setListDisease] = useState('');
+  const uploads = useApiList(ADMIN_UPLOADS, { params: { status: statusTab, dept: listDept, disease: listDisease, search }, reloadKey: version });
   const drafts = uploads.results;
   const loadingDrafts = !uploads.data && !uploads.error;
   const refresh = uploads.reload;
@@ -123,9 +133,27 @@ export function AdminUpload() {
   const [departments, setDepartments] = useState([]);
   useEffect(() => {
     get(DEPARTMENTS)
-      .then((r) => setDepartments(r.results || []))
+      .then((r) => {
+        const list = r.results || [];
+        setDepartments(list);
+        setDept((d) => d || (list[0] || {}).id || ''); // the first one, unless a chart being edited chose already
+      })
       .catch((e) => setErr('Could not load departments: ' + e.message));
   }, []);
+  // The department's diseases. A pick from another department does not count.
+  const diseases = useDiseases(dept, version);
+  const disease = !diseases.data || diseases.data.results.some((d) => d.id === diseasePick) ? diseasePick : '';
+  // The chosen disease decides the system; before that, the one picked in the list.
+  const picked = diseases.data && diseases.data.results.find((d) => d.id === disease);
+  // A department with one system needs no choice.
+  const systems = diseases.data ? diseases.data.systems : [];
+  const system = picked ? picked.system : systems.length === 1 ? systems[0].id : systems.some((s) => s.id === systemPick) ? systemPick : '';
+  const chooseSystem = (id) => {
+    setSystemPick(id);
+    setDiseasePick('');
+  };
+  // Charts from before diseases existed may stay without one.
+  const diseaseRequired = !editing || editing.diseaseRequired;
   const deptOf = (k) => departments.find((d) => d.key === k || d.id === k);
   // The chart's encounter type decides the setup; until one is chosen (or for an older chart), the
   // department's code sets do, as before. ip = inpatient encounter; inpatient = inpatient facility claim.
@@ -148,6 +176,8 @@ export function AdminUpload() {
     setStored(null);
     setFileNote('');
     setDept(src.dept);
+    setSystemPick('');
+    setDiseasePick(src.disease || '');
     setTitle(src.title || '');
     setText(src.record || '');
     setPhi(findPHI(src.record || ''));
@@ -167,8 +197,8 @@ export function AdminUpload() {
     req
       .then((src) => {
         if (cancelled) return;
-        if (chartParam) loadInto(src, { kind: 'chart', id: src.id, mrn: src.mrn, label: src.id, status: 'published', uploaded: src.uploaded });
-        else loadInto(src, { kind: 'upload', id: src.id, mrn: src.mrn, label: src.chart || 'Draft', status: src.status, chartId: src.chart });
+        if (chartParam) loadInto(src, { kind: 'chart', id: src.id, mrn: src.mrn, label: src.id, status: 'published', uploaded: src.uploaded, diseaseRequired: !!src.disease });
+        else loadInto(src, { kind: 'upload', id: src.id, mrn: src.mrn, label: src.chart || 'Draft', status: src.status, chartId: src.chart, diseaseRequired: src.diseaseRequired });
       })
       .catch((e) => !cancelled && setErr('Could not load the chart to edit: ' + e.message))
       .finally(() => !cancelled && setBusy(''));
@@ -187,7 +217,8 @@ export function AdminUpload() {
     setText('');
     setKey([]);
     setCs(emptyCase());
-    setDept('GENSURG');
+    setDept((departments[0] || {}).id || '');
+    setDiseasePick('');
     setTitle('');
     setPhi([]);
     setErr('');
@@ -326,6 +357,7 @@ export function AdminUpload() {
     else if (title.trim().length > 200) add('title', 'The chart title is too long (200 characters at most).');
     if (!text.trim()) add('record', 'The record text is empty.');
     if (publishing) {
+      if (diseaseRequired && !disease) add('disease', system ? 'Choose the disease of this chart, or create it.' : 'Choose the system of this chart, then its disease.');
       if (!key.length) add('key', 'Add at least one code to the answer key.');
       key.forEach((r, i) => {
         const row = 'Code ' + (i + 1) + (r.code.trim() ? ' (' + r.code.trim() + ')' : '');
@@ -382,6 +414,7 @@ export function AdminUpload() {
   const buildBody = () => ({
     title: title || 'Uploaded chart',
     record: text,
+    disease,
     ...toCasePayload(cs, { inpatient }),
     answerKey: key.map((r) => {
       const row = { code: r.code, type: r.type, desc: r.desc, why: r.why };
@@ -619,6 +652,24 @@ export function AdminUpload() {
                 {departments.map((dd) => dd.key || dd.id).map((k) => (
                   <option key={k} value={k}>
                     {(deptOf(k) || { name: k }).name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div style={{ flex: '1 1 260px' }}>
+              <div style={lbl}>SYSTEM</div>
+              <SystemPicker dept={dept} diseases={diseases} value={system} onChange={chooseSystem} selectProps={{ style: { ...inp, minWidth: 0 } }} />
+            </div>
+            <div style={{ flex: '1 1 290px' }}>
+              <div style={lbl}>{'DISEASE' + (diseaseRequired ? '' : ' (optional)')}</div>
+              <DiseasePicker dept={dept} system={system} diseases={diseases} value={disease} onChange={setDiseasePick} required={diseaseRequired} selectProps={{ ...flag('disease'), style: { ...inp, minWidth: 0 } }} />
+            </div>
+            <div style={{ width: 150 }}>
+              <div style={lbl}>DIFFICULTY</div>
+              <select value={cs.difficulty || (lists && lists.chartLevelDefault) || ''} aria-label="Difficulty" onChange={(ev) => setCs((c) => ({ ...c, difficulty: ev.target.value }))} style={inp}>
+                {((lists && lists.chartLevels) || []).map((x) => (
+                  <option key={x.key} value={x.key}>
+                    {x.label}
                   </option>
                 ))}
               </select>
@@ -960,7 +1011,36 @@ export function AdminUpload() {
               ))}
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="up-tools">
+            <select
+              className="ma-level"
+              aria-label="Filter uploaded charts by department"
+              value={listDept}
+              onChange={(e) => {
+                setListDept(e.target.value);
+                setListDisease('');
+              }}
+            >
+              {((uploads.data && uploads.data.departments) || []).map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <SystemSelect
+              className="ma-level ma-disease"
+              aria-label="Filter uploaded charts by system"
+              diseases={listDept && uploads.data ? uploads.data.diseases : []}
+              value={listDisease}
+              onChange={setListDisease}
+            />
+            <DiseaseSelect
+              className="ma-level ma-disease"
+              aria-label="Filter uploaded charts by disease"
+              diseases={listDept && uploads.data ? uploads.data.diseases : []}
+              value={listDisease}
+              onChange={setListDisease}
+            />
             <SearchBox value={query} onChange={setQuery} placeholder="Search MRN, title, chart ID…" label="Search uploaded charts" />
             <button
               className="btn"
@@ -972,148 +1052,151 @@ export function AdminUpload() {
           </div>
         </div>
         <div style={{ padding: '12px 16px' }}>
-          {loadingDrafts ? (
-            <PageLoader variant="inline" label="Loading uploads" />
-          ) : drafts.length === 0 ? (
-            <div style={{ color: 'var(--muted)', fontSize: 13 }}>{search ? 'No uploaded chart matches this search.' : 'Nothing uploaded yet.'}</div>
-          ) : (
-            drafts.map((d) => (
-              <div
-                key={d.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '9px 0',
-                  borderBottom: '1px solid var(--line)',
-                  gap: 12,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div>
-                  <b style={{ fontSize: 13 }}>{d.title || d.id}</b>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                    {(d.mrn ? mrnLabel(d.mrn) + ' \u00b7 ' : '') +
-                      (d.deptName || d.dept) +
-                      ' \u00b7 ' +
-                      (d.encounterType || 'No encounter type') +
-                      ' \u00b7 ' +
-                      workTypeInfo(lists, d.workType || 'code').label +
-                      ' \u00b7 ' +
-                      (d.answerKey || []).length +
-                      ' codes' +
-                      (d.sourceName ? ' \u00b7 ' + d.sourceName : '')}
-                    {d.sourceFile && d.sourceFile.key && (
-                      <>
-                        {' \u00b7 '}
-                        <button
-                          type="button"
-                          className="up-file"
-                          onClick={() => downloadOriginal(d)}
-                          disabled={rowBusy[d.id] === 'file'}
-                          title={'Download ' + (d.sourceName || 'the original file')}
-                        >
-                          {rowBusy[d.id] === 'file' ? (
-                            <>
-                              <span className="btn-spin" aria-hidden="true" />
-                              Downloading\u2026
-                            </>
-                          ) : (
-                            <>
-                              <i className="bi bi-download" aria-hidden="true" /> Original file
-                            </>
-                          )}
-                        </button>
-                      </>
-                    )}
+          <ListLoading list={uploads} label="Loading uploads…">
+            {loadingDrafts ? (
+              <PageLoader variant="inline" label="Loading uploads" />
+            ) : drafts.length === 0 ? (
+              <div style={{ color: 'var(--muted)', fontSize: 13 }}>{search || listDept ? 'No uploaded chart matches this search.' : 'Nothing uploaded yet.'}</div>
+            ) : (
+              drafts.map((d) => (
+                <div
+                  key={d.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '9px 0',
+                    borderBottom: '1px solid var(--line)',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <b style={{ fontSize: 13 }}>{d.title || d.id}</b>
+                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
+                      {(d.mrn ? mrnLabel(d.mrn) + ' \u00b7 ' : '') +
+                        (d.deptName || d.dept) +
+                        (d.diseaseName ? ' \u00b7 ' + d.diseaseName : '') +
+                        ' \u00b7 ' +
+                        (d.encounterType || 'No encounter type') +
+                        ' \u00b7 ' +
+                        workTypeInfo(lists, d.workType || 'code').label +
+                        ' \u00b7 ' +
+                        (d.answerKey || []).length +
+                        ' codes' +
+                        (d.sourceName ? ' \u00b7 ' + d.sourceName : '')}
+                      {d.sourceFile && d.sourceFile.key && (
+                        <>
+                          {' \u00b7 '}
+                          <button
+                            type="button"
+                            className="up-file"
+                            onClick={() => downloadOriginal(d)}
+                            disabled={rowBusy[d.id] === 'file'}
+                            title={'Download ' + (d.sourceName || 'the original file')}
+                          >
+                            {rowBusy[d.id] === 'file' ? (
+                              <>
+                                <span className="btn-spin" aria-hidden="true" />
+                                Downloading\u2026
+                              </>
+                            ) : (
+                              <>
+                                <i className="bi bi-download" aria-hidden="true" /> Original file
+                              </>
+                            )}
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <span className="up-level-wrap" aria-busy={rowBusy[d.id] === 'difficulty'}>
-                    {rowBusy[d.id] === 'difficulty' && <span className="btn-spin" aria-label="Saving difficulty" />}
-                    <select
-                      className={'up-level ' + (levelShown[d.id] || d.difficulty || 'moderate')}
-                      value={levelShown[d.id] || d.difficulty || 'moderate'}
-                      onChange={(ev) => setDifficulty(d, ev.target.value)}
-                      disabled={rowBusy[d.id] === 'difficulty'}
-                      title="Difficulty level (used by Browse Charts, student queues and level allocations)"
-                      aria-label={'Difficulty of ' + (d.title || d.id)}
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <span className="up-level-wrap" aria-busy={rowBusy[d.id] === 'difficulty'}>
+                      {rowBusy[d.id] === 'difficulty' && <span className="btn-spin" aria-label="Saving difficulty" />}
+                      <select
+                        className={'up-level ' + (levelShown[d.id] || d.difficulty || (lists && lists.chartLevelDefault) || '')}
+                        value={levelShown[d.id] || d.difficulty || (lists && lists.chartLevelDefault) || ''}
+                        onChange={(ev) => setDifficulty(d, ev.target.value)}
+                        disabled={rowBusy[d.id] === 'difficulty'}
+                        title="Difficulty level (used by Browse Charts, student queues and level allocations)"
+                        aria-label={'Difficulty of ' + (d.title || d.id)}
+                      >
+                        {((lists && lists.chartLevels) || []).map((x) => (
+                          <option key={x.key} value={x.key}>
+                            {x.label}
+                          </option>
+                        ))}
+                      </select>
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        padding: '3px 9px',
+                        borderRadius: 20,
+                        background: d.status === 'published' ? 'var(--teal-lt)' : 'var(--tone-f1f5f9)',
+                        color: d.status === 'published' ? 'var(--teal-d)' : 'var(--tone-475569)',
+                      }}
                     >
-                      {DIFFICULTIES.map((x) => (
-                        <option key={x} value={x}>
-                          {x.charAt(0).toUpperCase() + x.slice(1)}
-                        </option>
-                      ))}
-                    </select>
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 800,
-                      padding: '3px 9px',
-                      borderRadius: 20,
-                      background: d.status === 'published' ? 'var(--teal-lt)' : 'var(--tone-f1f5f9)',
-                      color: d.status === 'published' ? 'var(--teal-d)' : 'var(--tone-475569)',
-                    }}
-                  >
-                    {(d.status || 'draft').toUpperCase()}
-                  </span>
-                  <button
-                    className="btn"
-                    style={{ background: 'var(--color-white)', border: '1px solid var(--line)', color: 'var(--ink)', fontSize: 12 }}
-                    onClick={() => editUpload(d)}
-                    disabled={editing && editing.id === d.id}
-                    title="Edit this chart"
-                  >
-                    <i className="bi bi-pencil" aria-hidden="true" /> {editing && editing.id === d.id ? 'Editing' : 'Edit'}
-                  </button>
-                  {d.status === 'published' ? (
+                      {(d.status || 'draft').toUpperCase()}
+                    </span>
                     <button
                       className="btn"
-                      style={{
-                        background: 'var(--color-white)',
-                        border: '1px solid var(--line)',
-                        color: 'var(--ink)',
-                        fontSize: 12,
-                      }}
-                      onClick={() => setStatus(d, 'draft')}
+                      style={{ background: 'var(--color-white)', border: '1px solid var(--line)', color: 'var(--ink)', fontSize: 12 }}
+                      onClick={() => editUpload(d)}
+                      disabled={editing && editing.id === d.id}
+                      title="Edit this chart"
                     >
-                      Unpublish
+                      <i className="bi bi-pencil" aria-hidden="true" /> {editing && editing.id === d.id ? 'Editing' : 'Edit'}
                     </button>
-                  ) : (
+                    {d.status === 'published' ? (
+                      <button
+                        className="btn"
+                        style={{
+                          background: 'var(--color-white)',
+                          border: '1px solid var(--line)',
+                          color: 'var(--ink)',
+                          fontSize: 12,
+                        }}
+                        onClick={() => setStatus(d, 'draft')}
+                      >
+                        Unpublish
+                      </button>
+                    ) : (
+                      <button
+                        className="btn btn-teal"
+                        style={{ fontSize: 12 }}
+                        onClick={() => setStatus(d, 'published')}
+                      >
+                        Publish
+                      </button>
+                    )}
                     <button
-                      className="btn btn-teal"
-                      style={{ fontSize: 12 }}
-                      onClick={() => setStatus(d, 'published')}
+                      style={{
+                        border: '1px solid var(--line)',
+                        background: 'var(--color-white)',
+                        borderRadius: 8,
+                        padding: '6px 10px',
+                        cursor: 'pointer',
+                        fontWeight: 800,
+                      }}
+                      onClick={() => remove(d)}
+                      title="Delete this chart"
+                      aria-label="Delete this chart"
                     >
-                      Publish
+                      ×
                     </button>
-                  )}
-                  <button
-                    style={{
-                      border: '1px solid var(--line)',
-                      background: 'var(--color-white)',
-                      borderRadius: 8,
-                      padding: '6px 10px',
-                      cursor: 'pointer',
-                      fontWeight: 800,
-                    }}
-                    onClick={() => remove(d)}
-                    title="Delete this chart"
-                    aria-label="Delete this chart"
-                  >
-                    ×
-                  </button>
+                  </div>
                 </div>
+              ))
+            )}
+            {uploads.error && (
+              <div className="cvx-msg err" role="alert">
+                {uploads.error}
               </div>
-            ))
-          )}
-          {uploads.error && (
-            <div className="cvx-msg err" role="alert">
-              {uploads.error}
-            </div>
-          )}
-          <Pagination {...uploads.pagerProps} itemLabel="uploads" />
+            )}
+            <Pagination {...uploads.pagerProps} itemLabel="uploads" />
+          </ListLoading>
         </div>
       </div>
       {encConfirm && (

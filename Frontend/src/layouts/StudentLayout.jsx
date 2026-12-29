@@ -87,6 +87,7 @@ export function StudentLayout() {
       onLogout={logout}
       // headerExtra={headerExtra}
       navItems={navItems}
+      profilePath={PATHS.profile}
       sidebarFooter={sidebarFooter}
     />
   );

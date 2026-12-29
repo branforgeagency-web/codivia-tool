@@ -2,6 +2,7 @@ const { Chart, ChartResult } = require('../models');
 const { AUDIT_EMAILS, EMAIL_FORMATS: F, EMAIL_LABELS: L, EMAIL_VERDICTS, EMAIL_LIMITS: LIM, EMAIL_OPTIONS } = require('../config/emails');
 const { APPEAL_DECISIONS, FINDING_TYPES } = require('../config/auditors');
 const { ALLOCATION_LEVELS } = require('../config/allocations');
+const { diseaseNameOf } = require('../services/disease.service');
 const { renderEmail, fill, cut } = require('./render');
 const { sendToUser, appLink } = require('./notify');
 
@@ -30,6 +31,7 @@ const buildAuditEmail = (kind, data) => {
     title: chart.title,
     chartId: chart._id,
     department: fill(F.department, { dept: chart.deptName || chart.dept, position: chart.position }),
+    disease: chart.diseaseName,
     level: levelOf.get(chart.difficulty) || chart.difficulty,
     submitted: date(result.at),
     actionAt: date(data.at || Date.now()),
@@ -68,10 +70,10 @@ const auditEmail = async (kind, { studentId, chartId, ...data }) => {
   if (!AUDIT_EMAILS[kind] || !AUDIT_EMAILS[kind].enabled) return { skipped: 'off' };
   return sendToUser(studentId, async (student) => {
     const [chart, result] = await Promise.all([
-      Chart.findById(chartId).select('dept deptName position title difficulty').lean(),
+      Chart.findById(chartId).select('dept deptName disease position title difficulty').lean(),
       ChartResult.findOne({ student: studentId, chart: chartId }).select('at round').lean(),
     ]);
-    return chart && buildAuditEmail(kind, { ...data, student, chart, result: result || {} });
+    return chart && buildAuditEmail(kind, { ...data, student, chart: { ...chart, diseaseName: await diseaseNameOf(chart) }, result: result || {} });
   });
 };
 

@@ -27,6 +27,7 @@ const DrugReference = lazy(() => import('../pages/student/DrugReference.jsx'));
 const Certificate = lazy(() => import('../pages/student/CertificatePage.jsx'));
 const MyCertificates = lazy(() => import('../pages/student/MyCertificates.jsx'));
 const ResumeBuilder = lazy(() => import('../pages/student/resume/ResumeBuilder.jsx'));
+const MyProfile = lazy(() => import('../pages/student/MyProfile.jsx'));
 // admin pages
 const AdminOverview = lazy(() => import('../pages/admin/Overview.jsx'));
 const AdminDepartments = lazy(() => import('../pages/admin/Departments.jsx'));
@@ -37,7 +38,7 @@ const AdminQueries = lazy(() => import('../pages/admin/Queries.jsx'));
 const AdminActivity = lazy(() => import('../pages/admin/Activity.jsx'));
 const AdminAudit = lazy(() => import('../pages/admin/AuditLog.jsx'));
 const AdminPackages = lazy(() => import('../pages/admin/packages/Packages.jsx'));
-const AdminCoupons = lazy(() => import('../pages/admin/coupons/Coupons.jsx'));
+// const AdminCoupons = lazy(() => import('../pages/admin/coupons/Coupons.jsx'));
 const AdminGuidelineLibrary = lazy(() => import('../pages/admin/guidelines/GuidelineLibrary.jsx'));
 const AdminPurchases = lazy(() => import('../pages/admin/Purchases.jsx'));
 
@@ -91,6 +92,7 @@ function StudentRoutes() {
           <Route path={PATHS.myPurchases} element={<MyPurchases />} />
           <Route path={PATHS.myPurchasesBuy} element={<MyPurchases tab="buy" />} />
           <Route path={PATHS.resume} element={<ResumeBuilder />} />
+          <Route path={PATHS.profile} element={<MyProfile />} />
           {billing && <Route path={PATHS.billingClaims} element={<BillingClaims />} />}
         </Route>
         <Route path={PATHS.charts + '/:dept/:chartId'} element={<Coder />} />
@@ -116,7 +118,7 @@ function AdminRoutes() {
         <Route path="activity" element={<AdminActivity />} />
         <Route path="audit" element={<AdminAudit />} />
         <Route path="packages" element={<AdminPackages />} />
-        <Route path="coupons" element={<AdminCoupons />} />
+        {/* <Route path="coupons" element={<AdminCoupons />} /> hidden for now, see config/navigation.js */}
         <Route path="purchases" element={<AdminPurchases />} />
         <Route path="guideline-library" element={<AdminGuidelineLibrary />} />
       </Route>

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { DIFFICULTIES } = require('./chart.model');
+const { DEFAULT_CHART_LEVEL } = require('../config/allocations');
 const { WORK_TYPE_LIST, WORK_TYPES } = require('../config/workQueue');
 const { ENCOUNTER_TYPE_LIST, BILLING_TYPE_LIST } = require('../config/encounter');
 const { toJSON } = require('./plugins');
@@ -54,7 +55,10 @@ const chartUploadSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     record: { type: String, required: true },
     answerKey: { type: [uploadAnswerSchema], default: [] },
-    difficulty: { type: String, enum: DIFFICULTIES, default: 'moderate' },
+    difficulty: { type: String, enum: DIFFICULTIES, default: DEFAULT_CHART_LEVEL },
+    disease: { type: ObjectId, ref: 'Disease', default: undefined },
+    // Set on every new upload: it needs a disease to be published. Uploads from before stay as they are.
+    diseaseRequired: { type: Boolean, default: undefined },
     patient: {
       name: { type: String, default: 'Uploaded Record' },
       sex: { type: String, enum: ['M', 'F'], default: 'F' },

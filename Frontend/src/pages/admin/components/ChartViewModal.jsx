@@ -25,6 +25,7 @@ export function AdminChartView({ chart, onClose }) {
                 (chart.mrn ? ' · ' + mrnLabel(chart.mrn) : '') +
                 ' · ' +
                 chart.deptName +
+                (chart.diseaseName ? ' · ' + chart.diseaseName : '') +
                 ' · ' +
                 chart.patient.name +
                 ' (' +

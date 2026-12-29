@@ -1,4 +1,5 @@
 const { Allocation, Chart, ChartResult, ChartWork, Department, PurchaseGrant } = require('../models');
+const { OPEN_DEPARTMENT } = require('../config/departments');
 const { PRODUCTIVITY } = require('../config/productivity');
 const { CERT_THRESHOLD } = require('../config/certificates');
 const { deptsOf } = require('./purchaseGrant.service');
@@ -58,7 +59,7 @@ const getMyProgress = async (student, { status = 'all' } = {}) => {
   const keys = [...new Set(allocations.map((allocation) => allocation.dept))]; // allocated + bought departments
   const [departments, pools] = keys.length
     ? await Promise.all([
-        Department.find({ _id: { $in: keys }, isActive: true })
+        Department.find({ _id: { $in: keys }, ...OPEN_DEPARTMENT })
           .select('name icon group elements order')
           .lean(),
         Chart.aggregate([{ $match: { dept: { $in: keys } } }, { $group: { _id: '$dept', count: { $sum: 1 } } }]),

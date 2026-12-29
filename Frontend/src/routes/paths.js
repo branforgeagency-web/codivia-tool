@@ -15,6 +15,7 @@ export const PATHS = {
   myPurchases: '/my-purchases', // what the student bought
   myPurchasesBuy: '/my-purchases/buy', // its Buy charts tab
   resume: '/resume',
+  profile: '/profile',
   // admin
   adminOverview: '/admin/overview',
   adminDepartments: '/admin/departments',
@@ -39,6 +40,8 @@ export const PATHS = {
 // Code Search: one code set per page, e.g. /code-search/icd/book (tool optional → the set's default)
 export const codeSearchPath = (set, tool) =>
   set ? `${PATHS.codeSearch}/${encodeURIComponent(set)}${tool ? '/' + encodeURIComponent(tool) : ''}` : PATHS.codeSearch;
+// Browse Charts of one department; disease: a disease id or 'sys:<system id>' (optional).
+export const adminChartsPath = (deptKey, disease) => `${PATHS.adminCharts}?${new URLSearchParams({ dept: deptKey, ...(disease && { disease }) })}`;
 export const deptQueuePath = (deptKey) => `${PATHS.charts}/${deptKey}`;
 export const coderPath = (deptKey, chartId) =>
   `${PATHS.charts}/${deptKey}/${encodeURIComponent(chartId)}`;

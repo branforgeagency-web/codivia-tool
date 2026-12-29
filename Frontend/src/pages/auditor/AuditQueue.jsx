@@ -1,8 +1,10 @@
 /* CODIVIA platform — auditor Audit Queue (route: /auditor/queue).
    Submitted charts of the auditor's assigned students. Tabs from the server (config/auditors.js AUDIT_QUEUE_TABS);
-   filters: department, priority (low auto-score), student (?student= from My Students), search.
+   filters: department, disease, priority (low auto-score), student (?student= from My Students), search.
    Data: GET /audits/queue (server-paged). Styles: .ad-* / .au-* in refinements.css */
 import { mrnLabel } from '../../utils/mrn.js';
+import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
+import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../../components/ui/DataTable.jsx';
@@ -27,6 +29,7 @@ export default function AuditQueue() {
   const status = params.get('status') || 'pending';
   const student = params.get('student') || '';
   const dept = params.get('dept') || '';
+  const disease = params.get('disease') || '';
   const priority = params.get('priority') === '1';
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim());
@@ -38,12 +41,13 @@ export default function AuditQueue() {
         const n = new URLSearchParams(p);
         if (value) n.set(key, value);
         else n.delete(key);
+        if (key === 'dept') n.delete('disease'); // a disease belongs to one department
         return n;
       },
       { replace: true },
     );
 
-  const list = useApiList(AUDIT_QUEUE, { params: { status, student, dept, priority: priority || undefined, search } });
+  const list = useApiList(AUDIT_QUEUE, { params: { status, student, dept, disease, priority: priority || undefined, search } });
   const data = list.data;
   const filters = (data && data.filters) || [];
   const departments = (data && data.departments) || [];
@@ -77,7 +81,16 @@ export default function AuditQueue() {
         </span>
       ),
     },
-    { key: 'deptName', header: 'Department' },
+    {
+      key: 'deptName',
+      header: 'Department',
+      render: (r) => (
+        <span className="au-who">
+          {r.deptName}
+          {r.diseaseName && <small>{r.diseaseName}</small>}
+        </span>
+      ),
+    },
     { key: 'at', header: 'Submitted', render: (r) => fmtDate(r.at) },
     { key: 'score', header: 'Score', align: 'right', render: (r) => <ScorePill row={r} /> },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} priority={r.priority} appeal={r.appeal} paused={r.paused} finalized={r.finalized} round={r.round} /> },
@@ -134,7 +147,6 @@ export default function AuditQueue() {
         <label>
           <span>Department</span>
           <select value={dept} onChange={(e) => setParam('dept', e.target.value)}>
-            <option value="">All departments</option>
             {departments.map((d) => (
               <option key={d.key} value={d.key}>
                 {d.name}
@@ -142,6 +154,18 @@ export default function AuditQueue() {
             ))}
           </select>
         </label>
+        {((data && data.diseases) || []).length > 1 ? (
+          <label>
+            <span>System</span>
+            <SystemSelect diseases={data.diseases} value={disease} onChange={(v) => setParam('disease', v === data.diseases[0].key ? '' : v)} />
+          </label>
+        ) : null}
+        {((data && data.diseases) || []).length > 1 || disease ? (
+          <label>
+            <span>Disease</span>
+            <DiseaseSelect diseases={data ? data.diseases : []} value={disease} onChange={(v) => setParam('disease', v === data.diseases[0].key ? '' : v)} />
+          </label>
+        ) : null}
         <label className="au-check">
           <input type="checkbox" checked={priority} onChange={(e) => setParam('priority', e.target.checked ? '1' : '')} /> Priority only
         </label>

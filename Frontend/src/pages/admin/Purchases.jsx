@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { PurchaseTable, formatMoney } from '../../components/purchases/PurchaseTable.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
@@ -113,26 +114,27 @@ export default function PurchasesPage() {
         </div>
       </div>
 
-      {list.error ? (
-        <div className="cvx-msg err" role="alert">
-          {list.error}
-        </div>
-      ) : !list.data ? (
-        <PageLoader variant="inline" label="Loading purchases" />
-      ) : (
-        <>
-          <PurchaseTable
-            rows={list.results}
-            withUser
-            states={meta.states}
-            currency={meta.currency}
-            text={meta.text}
-            pagination={false}
-            loading={list.pagerProps.loading}
-          />
-          {list.results.length > 0 && <Pagination {...list.pagerProps} itemLabel="purchases" />}
-        </>
-      )}
+      <ListLoading list={list} label="Loading purchases…">
+        {list.error ? (
+          <div className="cvx-msg err" role="alert">
+            {list.error}
+          </div>
+        ) : !list.data ? (
+          <PageLoader variant="inline" label="Loading purchases" />
+        ) : (
+          <>
+            <PurchaseTable
+              rows={list.results}
+              withUser
+              states={meta.states}
+              currency={meta.currency}
+              text={meta.text}
+              pagination={false}
+            />
+            {list.results.length > 0 && <Pagination {...list.pagerProps} itemLabel="purchases" />}
+          </>
+        )}
+      </ListLoading>
     </div>
   );
 }
