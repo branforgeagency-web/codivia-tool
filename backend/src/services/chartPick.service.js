@@ -1,4 +1,5 @@
 const { Allocation, Chart, Department, PurchaseGrant } = require('../models');
+const { OPEN_DEPARTMENT } = require('../config/departments');
 const { ALL_LEVELS, ALLOCATION_LEVELS } = require('../config/allocations');
 const { GRANT_MODE, PICK_ERRORS, PICK_FILTERS, PICK_LIMITS, PICK_STATE, PICK_STATES, PICK_TEXT, PICKS_REMOVABLE } = require('../config/chartPicks');
 const { WORK_TYPES } = require('../config/workQueue');
@@ -43,7 +44,7 @@ const getOverview = async (student) => {
   const now = new Date();
   const [grants, departments, levels, diseases] = await Promise.all([
     grantsOf(student._id),
-    Department.find({ isActive: true }).select('name icon group order').sort({ order: 1, _id: 1 }).lean(),
+    Department.find(OPEN_DEPARTMENT).select('name icon group order').sort({ order: 1, _id: 1 }).lean(),
     countLevels(),
     diseasesByDept(),
   ]);
@@ -65,7 +66,7 @@ const getOverview = async (student) => {
 const poolMatch = async ({ dept, disease, level }) => ({ dept, ...(await diseaseMatch(disease)), ...(level && level !== ALL_LEVELS && { difficulty: level }) });
 
 const findOpenDepartment = async (dept) => {
-  const department = await Department.findOne({ _id: dept, isActive: true }).select('name elements').lean();
+  const department = await Department.findOne({ _id: dept, ...OPEN_DEPARTMENT }).select('name elements').lean();
   if (!department) throw new ApiError(httpStatus.NOT_FOUND, 'Department not found');
   return department;
 };
@@ -124,7 +125,7 @@ const listCharts = async (student, { dept, disease, level = ALL_LEVELS, state = 
 const resolveCharts = async (student, ids, grants, now) => {
   const charts = await Chart.find({ _id: { $in: ids } }).select('dept difficulty disease').lean();
   const depts = [...new Set(charts.map((c) => c.dept))];
-  const [active, levels] = await Promise.all([Department.find({ _id: { $in: depts }, isActive: true }).select('name').lean(), countLevels(depts)]);
+  const [active, levels] = await Promise.all([Department.find({ _id: { $in: depts }, ...OPEN_DEPARTMENT }).select('name').lean(), countLevels(depts)]);
   const nameOf = new Map(active.map((d) => [d._id, d.name]));
   const diseases = await diseaseNames(charts.map((c) => c.disease));
   const accessOf = new Map(await Promise.all(active.map(async ({ _id }) => [_id, await accessIn(student, _id, grants, levels, now)])));

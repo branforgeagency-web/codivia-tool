@@ -1,6 +1,6 @@
 const { Allocation, Chart, ChartUpload, Department, Disease, System } = require('../models');
 const { MANAGER_ROLES } = require('../config/roles');
-const { CODE_ELEMENTS, DEPARTMENT_GROUP_LABELS, DEPARTMENT_LIMITS } = require('../config/departments');
+const { CODE_ELEMENTS, DEPARTMENT_GROUP_LABELS, DEPARTMENT_LIMITS, LISTED_DEPARTMENT, OPEN_DEPARTMENT } = require('../config/departments');
 const { deleteFile } = require('./media.service');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -21,7 +21,7 @@ const withChartCount = (doc, counts) => ({ ...doc.toJSON(), chartCount: counts[d
 // Only managers see inactive departments.
 const findVisible = async (key, actor) => {
   const dept = await Department.findById(key);
-  if (!dept || (!dept.isActive && !isManager(actor))) throw notFound();
+  if (!dept || dept.archivedAt || (!dept.isActive && !isManager(actor))) throw notFound();
   return dept;
 };
 
@@ -33,7 +33,7 @@ const getMeta = () => ({
 
 // Not paginated: there are only a few dozen departments.
 const queryDepartments = async ({ search, group, isActive, hasCharts }, actor) => {
-  const filter = {};
+  const filter = { ...LISTED_DEPARTMENT };
   if (group) filter.group = group;
   if (!isManager(actor)) filter.isActive = true;
   else if (isActive !== undefined) filter.isActive = isActive;
@@ -50,7 +50,7 @@ const queryDepartments = async ({ search, group, isActive, hasCharts }, actor) =
 
 // Public (no sign-in): active departments that have charts, for the sign-in / sign-up page.
 const getPublicDepartments = async () => {
-  const [docs, counts] = await Promise.all([Department.find({ isActive: true }).select('name icon description image group').sort({ order: 1, _id: 1 }).lean(), countCharts()]);
+  const [docs, counts] = await Promise.all([Department.find(OPEN_DEPARTMENT).select('name icon description image group').sort({ order: 1, _id: 1 }).lean(), countCharts()]);
   const results = docs.filter((d) => counts[d._id] > 0).map((d) => ({ key: d._id, name: d.name, icon: d.icon, description: d.description || '', image: d.image || null, group: d.group, chartCount: counts[d._id] }));
   return { results, totalResults: results.length };
 };

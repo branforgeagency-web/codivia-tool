@@ -6,8 +6,8 @@ import { errorText } from '../../utils/apiError.js';
 import './diseases.css';
 
 // ---- Name box with its buttons. Not a <form>: on the Upload page it sits inside other fields.
-// onSave(name) may reject; the message shows under the box. ----
-export function DiseaseNameBox({ initial = '', word = 'disease', placeholder, label, saveLabel, busyLabel, maxLength = 80, onSave, onCancel, autoFocus = true }) {
+// onSave(name) may reject; the message shows under the box. children: more fields, beside the name. ----
+export function DiseaseNameBox({ initial = '', word = 'disease', placeholder, label, saveLabel, busyLabel, maxLength = 80, onSave, onCancel, autoFocus = true, children }) {
   const [name, setName] = useState(initial);
   const [error, setError] = useState('');
   const [run, busy] = useSingleFlight();
@@ -44,6 +44,7 @@ export function DiseaseNameBox({ initial = '', word = 'disease', placeholder, la
           }
         }}
       />
+      {children}
       <button type="button" className="dc-action" disabled={busy || !value} onClick={save}>
         {busy ? busyLabel : saveLabel}
       </button>

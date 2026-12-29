@@ -29,6 +29,7 @@ const departmentSchema = new mongoose.Schema(
     },
     order: { type: Number, required: true, min: 0 },
     isActive: { type: Boolean, default: true },
+    archivedAt: { type: Date, default: null }, // set = hidden everywhere with its charts, nothing deleted (npm run seed:library)
     createdBy: { type: ObjectId, ref: 'User', default: null },
     updatedBy: { type: ObjectId, ref: 'User', default: null },
   },
@@ -37,5 +38,9 @@ const departmentSchema = new mongoose.Schema(
 
 departmentSchema.index({ order: 1 });
 departmentSchema.plugin(toJSON);
+
+departmentSchema.statics.archivedIds = function archivedIds() {
+  return this.distinct('_id', { archivedAt: { $ne: null } });
+};
 
 module.exports = mongoose.model('Department', departmentSchema);

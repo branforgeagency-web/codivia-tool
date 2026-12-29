@@ -1,4 +1,5 @@
 const { Department } = require('../models');
+const { LISTED_DEPARTMENT } = require('../config/departments');
 const { DEPARTMENT_POOL_LIMITS } = require('../config/departmentPools');
 const { countCharts, summarize } = require('./allocation.service');
 
@@ -8,7 +9,7 @@ const { countCharts, summarize } = require('./allocation.service');
 // `analytics` feeds the Overview stat cards. It is worked out live from the database on every call
 // and covers every department, whatever the search or page.
 const queryPools = async ({ search, sortBy = 'order', order = 'asc', page = 1, limit = DEPARTMENT_POOL_LIMITS.defaultLimit }) => {
-  const [departments, pools] = await Promise.all([Department.find().select('name elements order').lean(), countCharts()]);
+  const [departments, pools] = await Promise.all([Department.find(LISTED_DEPARTMENT).select('name elements order').lean(), countCharts()]);
   const { byDept, students } = await summarize(pools);
 
   const all = departments

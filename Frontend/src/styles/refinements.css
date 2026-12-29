@@ -3590,6 +3590,9 @@ tbody tr:hover {
   flex: 1;
   overscroll-behavior: contain;
 }
+.md-overlay.side .md-card.lg {
+  width: min(620px, 94%);
+}
 @keyframes md-side-in {
   from {
     transform: translateX(40px);

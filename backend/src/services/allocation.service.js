@@ -107,8 +107,8 @@ const rangeCount = (start, end, pool) => {
 // Allocation totals for active students:
 //   byDept[dept] = { allocated, students }, plus how many students have any department.
 const summarize = async () => {
-  const [ids, levels] = await Promise.all([User.find(LIVE_STUDENT).distinct('_id'), countLevels()]);
-  const rows = await Allocation.find({ student: { $in: ids } }).select('student dept start end level disease').lean();
+  const [ids, levels, archived] = await Promise.all([User.find(LIVE_STUDENT).distinct('_id'), countLevels(), Department.archivedIds()]);
+  const rows = await Allocation.find({ student: { $in: ids }, dept: { $nin: archived } }).select('student dept start end level disease').lean();
   const byDept = {};
   const assigned = new Set();
   rows.forEach((r) => {

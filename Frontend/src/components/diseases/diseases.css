@@ -6,11 +6,14 @@
 .dz-list { list-style: none; margin: 16px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .dz-list li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line-soft); }
 .dz-list li:first-child { border-top: 0; }
-.dz-list li > div:first-child { flex: 1 1 auto; min-width: 0; }
+.dz-list li > div:not(.dz-acts) { flex: 1 1 auto; min-width: 0; }
 .dz-list b { display: block; font-size: 13.5px; overflow-wrap: anywhere; }
 .dz-list span { font-size: 12px; color: var(--muted); }
 .dz-list .dz-new { flex: 1 1 100%; }
+.dz-list .dz-new input { flex-basis: 140px; }
+.dz-list .dz-new .ma-disease { flex-basis: 150px; }
 .dz-acts { display: flex; gap: 6px; flex: none; }
+.dz-acts .sc-icon:disabled { opacity: 0.35; cursor: not-allowed; }
 .dz-note { margin: 14px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
 .dz-card h3 { overflow-wrap: anywhere; }
 .dz-system { margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fcfbfa; }
@@ -22,4 +25,13 @@
 .dz-system > .dz-new, .dz-system .dz-list { margin-top: 12px; }
 .dz-system .dz-list { background: #fff; }
 .dz-list .ma-disease { flex: 0 1 170px; min-width: 0; text-overflow: ellipsis; }
-@media (max-width: 560px) { .dz-list li { flex-wrap: wrap; } .dz-list li > div:first-child { flex: 1 1 100%; } .dz-list .ma-disease { flex: 1 1 0; } }
+@media (max-width: 560px) { .dz-list .ma-disease { flex: 1 1 100%; } }
+/* dragging a disease to another system (hooks/useDragMove.js) */
+.dz-list li.can-drag { cursor: grab; }
+.dz-list li.dragged { opacity: 0.4; }
+.dz-list .dz-grip { flex: none; margin: -8px -6px -8px -8px; padding: 8px 4px; font-size: 16px; touch-action: none; }
+.dz-system.drop { border-color: var(--brand); background: #fff4ec; box-shadow: 0 0 0 2px rgba(242, 101, 34, 0.25); }
+.dz-ghost { position: fixed; z-index: 200; transform: translate(12px, 10px); max-width: 260px; padding: 8px 12px; border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(20, 18, 16, 0.25); font-size: 13px; font-weight: 600; pointer-events: none; }
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none !important; }
+.dz-moved { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; font-size: 13px; }
+.dz-moved span { min-width: 0; overflow-wrap: anywhere; }

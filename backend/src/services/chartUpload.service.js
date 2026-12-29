@@ -13,7 +13,7 @@ const { choiceOf, diseaseChoices, diseaseMatch, diseasesByDept, assertInDepartme
 const { DISEASE_ERRORS } = require('../config/diseases');
 const { dropChart, moveChart, pinDepartment } = require('./purchaseGrant.service');
 const ApiError = require('../utils/ApiError');
-const { ALL_DEPARTMENTS_CHOICE } = require('../config/departments');
+const { ALL_DEPARTMENTS_CHOICE, LISTED_DEPARTMENT } = require('../config/departments');
 const { mrnOf, mrnSearch, withMrn } = require('../utils/chartMrn');
 const { escapeRegex } = require('../utils/codeText');
 const { readChartText } = require('../utils/readChartText');
@@ -165,7 +165,7 @@ const extractFileText = async (file) => {
 // admin does not retype what the chart already says. text = the record students read.
 const importChartFile = async (file) => {
   const { fileName, text } = await extractFileText(file);
-  const departments = await Department.find().select('name').lean();
+  const departments = await Department.find(LISTED_DEPARTMENT).select('name').lean();
   const { record, fields, found } = readChartText(text, { departments: departments.map((d) => ({ id: d._id, name: d.name })) });
   if (!record.trim()) throw new ApiError(httpStatus.BAD_REQUEST, 'The file has no chart text outside its setup / answer key blocks.');
   return { fileName, text: record, fields, found };
@@ -377,7 +377,7 @@ const unpublish = async (upload) => {
 // Newest first, paged; search: title, chart ID, MRN, file name. `filters` counts cover every
 // upload of the chosen department and disease.
 const listUploads = async ({ status = 'all', dept, disease, search, page = 1, limit = 10 } = {}) => {
-  const scope = { ...(dept ? { dept } : {}), ...(await diseaseMatch(disease)) };
+  const scope = { dept: dept || { $nin: await Department.archivedIds() }, ...(await diseaseMatch(disease)) };
   const match = status === 'all' ? { ...scope } : { ...scope, status };
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
@@ -387,7 +387,7 @@ const listUploads = async ({ status = 'all', dept, disease, search, page = 1, li
     ChartUpload.find(match).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     ChartUpload.countDocuments(match),
     ChartUpload.aggregate([{ $match: scope }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
-    Department.find().select('name').sort({ order: 1, _id: 1 }).lean(),
+    Department.find(LISTED_DEPARTMENT).select('name').sort({ order: 1, _id: 1 }).lean(),
     dept ? diseasesByDept([dept]) : {},
   ]);
   const names = new Map(departments.map((d) => [d._id, d.name]));

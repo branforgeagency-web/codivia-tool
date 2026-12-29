@@ -79,7 +79,7 @@ export function AdminUpload() {
   const [fileNote, setFileNote] = useState('');
   const [filled, setFilled] = useState([]); // what the server read from the file (config/chartImport.js)
   const [text, setText] = useState('');
-  const [dept, setDept] = useState('GENSURG');
+  const [dept, setDept] = useState('');
   const [systemPick, setSystemPick] = useState(''); // system id: narrows the disease list, saved through the disease
   const [diseasePick, setDiseasePick] = useState(''); // disease id, chosen by the admin (never read from the file)
   const [title, setTitle] = useState('');
@@ -133,7 +133,11 @@ export function AdminUpload() {
   const [departments, setDepartments] = useState([]);
   useEffect(() => {
     get(DEPARTMENTS)
-      .then((r) => setDepartments(r.results || []))
+      .then((r) => {
+        const list = r.results || [];
+        setDepartments(list);
+        setDept((d) => d || (list[0] || {}).id || ''); // the first one, unless a chart being edited chose already
+      })
       .catch((e) => setErr('Could not load departments: ' + e.message));
   }, []);
   // The department's diseases. A pick from another department does not count.
@@ -213,7 +217,7 @@ export function AdminUpload() {
     setText('');
     setKey([]);
     setCs(emptyCase());
-    setDept('GENSURG');
+    setDept((departments[0] || {}).id || '');
     setDiseasePick('');
     setTitle('');
     setPhi([]);

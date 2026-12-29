@@ -1,7 +1,7 @@
 import { mrnLabel } from '../../utils/mrn.js';
 import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
 import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
@@ -19,7 +19,7 @@ import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import { del, get } from '../../services/apiHelper.js';
 import { ADMIN_CHART, ADMIN_CHARTS, ADMIN_CHART_DEPARTMENTS } from '../../services/endpoints.js';
-import { PATHS } from '../../routes/paths.js';
+import { adminChartsPath, PATHS } from '../../routes/paths.js';
 
 // ---- Admin: Browse Charts. Department cards (DeptCard), then the department's charts (DataTable) with a disease filter.
 // Data: GET /admin/charts/departments (cards + statistics), GET /admin/charts (one department's
@@ -252,10 +252,9 @@ const CHART_COLUMNS = (onView, onEdit, onDelete) => [
   },
 ];
 
-function DepartmentCharts({ dept, onBack, onView, onEdit }) {
-  const [disease, setDisease] = useState(''); // '' = all of them, the server's first choice
+// dk = department key; disease: '' = all of them, the server's first choice. Both live in the page address.
+function DepartmentCharts({ dk, disease, setDisease, onBack, onView, onEdit }) {
   const [manage, setManage] = useState(false);
-  const dk = dept.key;
   const [level, setLevel] = useState('all');
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim());
@@ -302,17 +301,35 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
   const diseases = data ? data.diseases : [];
   useEffect(() => {
     if (disease && data && !data.diseases.some((d) => d.key === disease)) setDisease('');
-  }, [disease, data]);
+  }, [disease, data, setDisease]);
 
   // Tab counts cover the whole disease; hide empty level tabs (the first one is "All").
   const tabs = (data ? data.filters : []).filter((f, i) => i === 0 || f.count > 0);
-  const total = tabs[0] ? tabs[0].count : dept.charts;
+  const total = tabs[0] ? tabs[0].count : 0;
+
+  const back = (
+    <button type="button" className="bc-back" onClick={onBack}>
+      <Svg d={ICON.back} size={16} /> Browse Charts
+    </button>
+  );
+  if (!data)
+    return (
+      <div className="ad">
+        {back}
+        {error ? (
+          <div className="cvx-msg err" role="alert">
+            {error}
+          </div>
+        ) : (
+          <PageLoader label="Loading charts" />
+        )}
+      </div>
+    );
+  const dept = data.department;
 
   return (
     <div className="ad">
-      <button type="button" className="bc-back" onClick={onBack}>
-        <Svg d={ICON.back} size={16} /> Browse Charts
-      </button>
+      {back}
 
       <div className="bc-head">
         <span className="bc-head-ico">
@@ -366,6 +383,12 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
         <DiseasesForm
           dept={dept}
           onClose={() => setManage(false)}
+          onView={(key) => {
+            setManage(false);
+            setLevel('all');
+            setQuery('');
+            setDisease(key);
+          }}
           onChanged={() => {
             setReload((n) => n + 1);
             refreshAll();
@@ -398,11 +421,22 @@ function DepartmentCharts({ dept, onBack, onView, onEdit }) {
 }
 
 export function AdminCharts({ onView, onEdit, version }) {
-  const [dept, setDept] = useState(null); // the department card that was opened
+  const [params] = useSearchParams(); // ?dept=&disease= (adminChartsPath)
+  const navigate = useNavigate();
+  const dept = params.get('dept');
+  const setDisease = useCallback((disease) => navigate(adminChartsPath(dept, disease), { replace: true }), [navigate, dept]);
   return dept ? (
-    <DepartmentCharts dept={dept} onBack={() => setDept(null)} onView={onView} onEdit={onEdit} />
+    <DepartmentCharts
+      key={dept}
+      dk={dept}
+      disease={params.get('disease') || ''}
+      setDisease={setDisease}
+      onBack={() => navigate(PATHS.adminCharts)}
+      onView={onView}
+      onEdit={onEdit}
+    />
   ) : (
-    <DepartmentList reloadKey={version} onOpen={setDept} />
+    <DepartmentList reloadKey={version} onOpen={(d) => navigate(adminChartsPath(d.key))} />
   );
 }
 

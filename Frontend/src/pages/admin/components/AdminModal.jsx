@@ -1,5 +1,7 @@
+import { useNavigate } from 'react-router-dom';
 import { useAdmin } from '../../../context/AdminContext.jsx';
 import { useSession } from '../../../context/SessionContext.jsx';
+import { adminChartsPath } from '../../../routes/paths.js';
 import { AddStudentForm } from './AddStudentForm.jsx';
 import { AssignStudentsForm } from './AssignStudentsForm.jsx';
 import { AllocateForm } from './AllocateForm.jsx';
@@ -17,6 +19,7 @@ import { DeptAllocateForm } from './DeptAllocateForm.jsx';
 export function AdminModal({ modal, onClose }) {
   const { saveStudentAllocations, allocateDept, bulkAllocate, refreshAll, setModal } = useAdmin();
   const { reloadSession } = useSession();
+  const navigate = useNavigate();
   // A department changed: refresh the lists and the department names/labels used across the app.
   const departmentsChanged = () => {
     refreshAll();
@@ -31,7 +34,17 @@ export function AdminModal({ modal, onClose }) {
     return <DepartmentForm dept={modal.type === 'editDepartment' ? modal.dept : null} onClose={onClose} onSaved={departmentsChanged} />;
   }
   if (modal.type === 'diseases') {
-    return <DiseasesForm dept={modal.dept} onClose={onClose} onChanged={refreshAll} />;
+    return (
+      <DiseasesForm
+        dept={modal.dept}
+        onClose={onClose}
+        onChanged={refreshAll}
+        onView={(disease) => {
+          onClose();
+          navigate(adminChartsPath(modal.dept.key, disease));
+        }}
+      />
+    );
   }
   if (modal.type === 'deleteDepartment') {
     return <DeleteDepartmentForm dept={modal.dept} onClose={onClose} onDone={departmentsChanged} />;

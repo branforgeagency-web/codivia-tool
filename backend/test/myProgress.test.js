@@ -29,6 +29,7 @@ test('returns only the signed-in student progress and server-filtered status cou
     assert.deepEqual(query, {
       _id: { $in: ['CARDIO', 'GI', 'FP'] },
       isActive: true,
+      archivedAt: null,
     });
     return queryResult([
       { _id: 'CARDIO', name: 'Cardiology' },

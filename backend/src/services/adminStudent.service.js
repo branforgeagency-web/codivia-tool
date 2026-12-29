@@ -1,4 +1,5 @@
 const { Allocation, ChartResult, Department, PurchaseGrant, User } = require('../models');
+const { LISTED_DEPARTMENT, OPEN_DEPARTMENT } = require('../config/departments');
 const { STUDENT_STATUS_FILTERS, BULK_ALLOCATION } = require('../config/adminStudents');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -72,7 +73,7 @@ const buildCards = async () => {
       { $group: { _id: { student: '$student', dept: '$dept' }, n: { $sum: 1 }, sum: { $sum: '$accuracy' } } },
     ]),
     countLevels(),
-    Department.find().select('name order').lean(),
+    Department.find(LISTED_DEPARTMENT).select('name order').lean(),
   ]);
   const nameOf = new Map(departments.map((d) => [d._id, d.name]));
   const orderOf = new Map(departments.map((d) => [d._id, d.order]));
@@ -86,7 +87,7 @@ const buildCards = async () => {
     const myScores = scoresBy.get(String(s._id)) || [];
     const workedIn = Object.fromEntries(myScores.map((x) => [x.dept, x.n]));
     const depts = (allocBy.get(String(s._id)) || [])
-      .filter((a) => poolOf(levels, a) > 0)
+      .filter((a) => nameOf.has(a.dept) && poolOf(levels, a) > 0)
       .sort((a, b) => (orderOf.get(a.dept) ?? 999) - (orderOf.get(b.dept) ?? 999))
       .map((a) => {
         const pool = poolOf(levels, a);
@@ -113,7 +114,7 @@ const buildCards = async () => {
         own[c.dept][g.free ? 'free' : 'bought'] += 1;
       })
     );
-    Object.entries(own).forEach(([key, n]) => {
+    Object.entries(own).filter(([key]) => nameOf.has(key)).forEach(([key, n]) => {
       let d = depts.find((x) => x.key === key);
       if (!d) {
         d = { key, name: nameOf.get(key) || key, start: null, end: null, level: ALL_LEVELS, assigned: 0, worked: workedIn[key] || 0 };
@@ -189,7 +190,7 @@ const getStudentAllocations = async (userId) => {
   await syncGrants(s);
   const grants = await grantsOf(s._id);
   const [departments, levels, liveIds] = await Promise.all([
-    Department.find({ isActive: true }).select('name icon group elements order').sort({ order: 1, _id: 1 }).lean(),
+    Department.find(OPEN_DEPARTMENT).select('name icon group elements order').sort({ order: 1, _id: 1 }).lean(),
     countLevels(),
     User.find(LIVE_STUDENT).distinct('_id'),
   ]);
@@ -233,7 +234,7 @@ const getStudentAllocations = async (userId) => {
 const setStudentAllocations = async (userId, depts) => {
   const student = await findStudent(userId);
   const keys = Object.keys(depts);
-  const [found, levels, diseases] = await Promise.all([Department.find({ _id: { $in: keys } }).select('name').lean(), countLevels(keys), diseasesByDept(keys)]);
+  const [found, levels, diseases] = await Promise.all([Department.find({ _id: { $in: keys }, ...LISTED_DEPARTMENT }).select('name').lean(), countLevels(keys), diseasesByDept(keys)]);
   const nameOf = new Map(found.map((d) => [d._id, d.name]));
   keys.forEach((k) => {
     if (!nameOf.has(k)) throw fieldError(`depts.${k}`, `Department ${k} not found`);
@@ -243,9 +244,11 @@ const setStudentAllocations = async (userId, depts) => {
     if (depts[k].end > pool) throw fieldError(`depts.${k}.end`, `${nameOf.get(k)}: end must be ${pool} or less (${pool} ${what})`);
   });
 
+  // Ranges in archived departments are not on the form: they stay as they are.
+  const archived = await Department.archivedIds();
   await Allocation.bulkWrite(
     [
-      { deleteMany: { filter: { student: student._id, dept: { $nin: keys } } } },
+      { deleteMany: { filter: { student: student._id, dept: { $nin: [...keys, ...archived] } } } },
       ...keys.map((k) => ({
         updateOne: {
           filter: { student: student._id, dept: k },
@@ -270,14 +273,14 @@ const bulkPlan = async () => {
     User.find(LIVE_STUDENT).select('_id').sort({ name: 1, _id: 1 }).lean(),
     Allocation.distinct('student'),
     PurchaseGrant.find({ free: { $ne: true } }).select('student expiresAt revokedAt').lean(),
-    Department.find({ _id: { $in: BULK_ALLOCATION.depts } }).select('name').lean(),
+    Department.find({ _id: { $in: BULK_ALLOCATION.depts }, ...OPEN_DEPARTMENT }).select('name').lean(),
     countCharts(BULK_ALLOCATION.depts),
   ]);
   const has = new Set([...allocated, ...buyers.filter((g) => isGrantOpen(g)).map((g) => g.student)].map(String));
   const targets = students.filter((s) => !has.has(String(s._id)));
   const depts = BULK_ALLOCATION.depts
-    .map((key) => ({ key, name: departments.find((d) => d._id === key)?.name || key, pool: pools[key] || 0 }))
-    .filter((d) => d.pool > 0);
+    .map((key) => ({ key, name: departments.find((d) => d._id === key)?.name, pool: pools[key] || 0 }))
+    .filter((d) => d.name && d.pool > 0);
 
   const size = BULK_ALLOCATION.size;
   const cursor = Object.fromEntries(depts.map((d) => [d.key, 0]));

@@ -2,7 +2,7 @@ const { Chart, ChartResult, ChartUpload, Department } = require('../models');
 const { applyChartFields, applyUploadEdits, chartFields, checkPublishable, deleteUpload, removeFromPool } = require('./chartUpload.service');
 const { assertInDepartment, choiceOf, diseaseChoices, diseaseMatch, diseaseNameOf, diseaseNames, diseasesByDept } = require('./disease.service');
 const { DIFFICULTIES } = require('../models/chart.model');
-const { DEPARTMENT_GROUPS } = require('../config/departments');
+const { DEPARTMENT_GROUPS, LISTED_DEPARTMENT } = require('../config/departments');
 const { ALL_LEVELS, CHART_LEVELS } = require('../config/allocations');
 const { DEPARTMENT_FILTERS, DEPARTMENT_GROUP_TAGS } = require('../config/adminDepartments');
 const { CHART_STATUS_FILTERS } = require('../config/adminCharts');
@@ -44,7 +44,7 @@ const countStatuses = async (match) => {
 // counts cover every department; group, search and page only change `results`.
 const queryDepartments = async ({ group = 'all', search, page = 1, limit = 10 }) => {
   const [departments, counts] = await Promise.all([
-    Department.find().select('name icon group elements order isActive').lean(),
+    Department.find(LISTED_DEPARTMENT).select('name icon group elements order isActive').lean(),
     Chart.aggregate([
       {
         $group: {
@@ -112,12 +112,12 @@ const deptDiseaseChoices = (groups = []) => {
 const queryCharts = async ({ dept, disease, status = 'all', search, sortBy = 'position', order = 'asc', page = 1, limit = 10 }) => {
   let department = null;
   if (dept) {
-    const d = await Department.findById(dept).select('name group elements').lean();
+    const d = await Department.findOne({ _id: dept, ...LISTED_DEPARTMENT }).select('name group elements').lean();
     if (!d) throw new ApiError(httpStatus.NOT_FOUND, 'Department not found');
-    department = { key: d._id, name: d.name, group: d.group, elements: d.elements };
+    department = { key: d._id, name: d.name, group: d.group, groupLabel: DEPARTMENT_GROUP_TAGS[d.group] || d.group, elements: d.elements };
   }
 
-  const scope = { ...(dept && { dept }), ...(await diseaseMatch(disease)) };
+  const scope = { dept: dept || { $nin: await Department.archivedIds() }, ...(await diseaseMatch(disease)) };
   const match = { ...scope };
   if (status === 'handwritten') match.handwritten = true;
   else if (status !== 'all') match.difficulty = status;

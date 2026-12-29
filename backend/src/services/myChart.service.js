@@ -1,4 +1,5 @@
 const { Allocation, Certificate, Chart, ChartAudit, ChartResult, ChartWork, Department } = require('../models');
+const { OPEN_DEPARTMENT } = require('../config/departments');
 const { CERT_THRESHOLD } = require('../config/certificates');
 const { AUDIT_REPORT, STUDENT_AUDIT_ACTIONS } = require('../config/auditors');
 const { QUEUE_TABS, WORK_STATUS, WORK_TYPES, WORK_TYPE_LIST } = require('../config/workQueue');
@@ -70,7 +71,7 @@ const buildCards = async (student) => {
   if (!keys.length) return [];
 
   const [departments, levels, scores] = await Promise.all([
-    Department.find({ _id: { $in: keys }, isActive: true }).select('name icon group elements order').lean(),
+    Department.find({ _id: { $in: keys }, ...OPEN_DEPARTMENT }).select('name icon group elements order').lean(),
     countLevels(keys),
     scoresWithPosition(student._id, keys),
   ]);
@@ -167,7 +168,7 @@ const findMyRange = async (student, deptKey) => {
   const [allocation, grants, department, levels] = await Promise.all([
     Allocation.findOne({ student: student._id, dept: deptKey }).select('dept start end level disease').lean(),
     grantsOf(student._id, deptKey),
-    Department.findOne({ _id: deptKey, isActive: true }).select('name icon group elements').lean(),
+    Department.findOne({ _id: deptKey, ...OPEN_DEPARTMENT }).select('name icon group elements').lean(),
     countLevels([deptKey]),
   ]);
   if ((!allocation && !grants.length) || !department) throw notAllocated();

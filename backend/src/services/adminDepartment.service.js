@@ -1,5 +1,5 @@
 const { Department } = require('../models');
-const { DEPARTMENT_GROUPS } = require('../config/departments');
+const { DEPARTMENT_GROUPS, LISTED_DEPARTMENT } = require('../config/departments');
 const { DEPARTMENT_FILTERS } = require('../config/adminDepartments');
 const { countCharts, summarize } = require('./allocation.service');
 
@@ -7,7 +7,7 @@ const { countCharts, summarize } = require('./allocation.service');
 // and filter tab counts. Statistics and counts always cover every department; the group filter,
 // search, sort and page only change `results`. Everything is read live from the database.
 const queryDepartments = async ({ group = 'all', search, sortBy = 'order', order = 'asc', page = 1, limit = 10 }) => {
-  const [departments, pools] = await Promise.all([Department.find().select('name icon description image group elements order isActive').lean(), countCharts()]);
+  const [departments, pools] = await Promise.all([Department.find(LISTED_DEPARTMENT).select('name icon description image group elements order isActive').lean(), countCharts()]);
   const { byDept, assignedStudents, students } = await summarize(pools);
 
   const all = departments.map((d) => {
