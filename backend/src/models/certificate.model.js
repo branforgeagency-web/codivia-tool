@@ -24,6 +24,7 @@ const certificateSchema = new mongoose.Schema(
 
 certificateSchema.index({ certificateNo: 1 }, { unique: true });
 certificateSchema.index({ student: 1, dept: 1 }, { unique: true });
+certificateSchema.index({ studentCode: 1 }); // the website's public verify page looks up by student ID
 certificateSchema.index({ issuedAt: -1 });
 certificateSchema.plugin(toJSON);
 

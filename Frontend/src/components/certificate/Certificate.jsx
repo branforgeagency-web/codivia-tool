@@ -3,7 +3,7 @@ import { ELEMENT_LABELS } from '../../config/constants.js';
 import { doPrint } from '../../utils/print.js';
 
 export function Certificate({ certificate }) {
-  const { certificateNo, studentName, deptName, elements, worked, avg, issuedAt, isPreview } = certificate;
+  const { certificateNo, studentName, studentCode, deptName, elements, worked, avg, issuedAt, isPreview } = certificate;
   const issuedDate = new Date(issuedAt);
   const codeSetLabels = (elements || []).map((element) => ELEMENT_LABELS[element] || element);
   const codeSets = codeSetLabels.join(', ');
@@ -40,6 +40,12 @@ export function Certificate({ certificate }) {
           <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
             <div style={{ fontSize: 10, color: 'var(--tone-8fa3ba)' }}>Certificate ID</div>
             <div style={{ fontSize: 12, fontFamily: 'monospace' }}>{certificateNo}</div>
+            {studentCode && (
+              <>
+                <div style={{ fontSize: 10, color: 'var(--tone-8fa3ba)', marginTop: 6 }}>Student ID</div>
+                <div style={{ fontSize: 12, fontFamily: 'monospace' }}>{studentCode}</div>
+              </>
+            )}
           </div>
         </div>
         <div
