@@ -63,7 +63,11 @@ export function AuditFeedback({ audit, flow, onAppeal }) {
         <i className="bi bi-clipboard-check" aria-hidden="true" />
         <b>Audited by {audit.auditorName}</b>
         <span>
-          {adjusted ? (
+          {audit.autoAccuracy == null ? (
+            <>
+              Score <b>{audit.finalAccuracy}%</b>
+            </>
+          ) : adjusted ? (
             <>
               Score adjusted <s>{audit.autoAccuracy}%</s> → <b>{audit.finalAccuracy}%</b>
             </>

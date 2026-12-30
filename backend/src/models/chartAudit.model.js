@@ -51,7 +51,7 @@ const chartAuditSchema = new mongoose.Schema(
     status: { type: String, enum: [AUDIT_STATUS.DRAFT, AUDIT_STATUS.COMPLETED], default: AUDIT_STATUS.DRAFT },
     resultAt: { type: Number, required: true },
     verdict: { type: String, enum: AUDIT_VERDICT_LIST, default: undefined },
-    autoAccuracy: { type: Number, min: 0, max: 100, required: true },
+    autoAccuracy: { type: Number, min: 0, max: 100, default: null }, // null = no automatic score (chart without an answer key)
     finalAccuracy: { type: Number, min: 0, max: 100, default: undefined },
     findings: { type: [findingSchema], default: [] },
     reviewed: { type: [String], default: [] }, // worksheet rows the auditor marked Agree

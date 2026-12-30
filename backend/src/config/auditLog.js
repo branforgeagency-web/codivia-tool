@@ -33,6 +33,7 @@ const AUDIT_ACTIONS = Object.freeze({
   'chart.delete': { category: 'charts', label: 'Deleted chart' },
   'chart.encounterType': { category: 'charts', label: 'Changed encounter type' },
   'upload.create': { category: 'charts', label: 'Uploaded chart' },
+  'upload.bulk': { category: 'charts', label: 'Bulk uploaded charts' },
   'upload.update': { category: 'charts', label: 'Edited upload' },
   'upload.publish': { category: 'charts', label: 'Published chart' },
   'upload.unpublish': { category: 'charts', label: 'Moved chart to draft' },

@@ -35,6 +35,7 @@ const { DEMOGRAPHICS } = require('../config/demographics');
 const { withMediaUrls } = require('../utils/chartMedia');
 const { buildAuditItems, unreviewedItems } = require('../utils/auditItems');
 const { toClientWork } = require('./chartWork.service');
+const certificateService = require('./certificate.service');
 const { idsByMrn, mrnsOf } = require('./chartMrn.service');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -46,11 +47,17 @@ const httpStatus = require('../utils/httpStatus');
 
 const notFound = (what = 'Chart') => new ApiError(httpStatus.NOT_FOUND, `${what} not found in your audit assignments`);
 const fieldError = (field, message) => new ApiError(httpStatus.BAD_REQUEST, message, [{ field, message }]);
-const average = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null);
+// null = not scored (yet): left out of the average.
+const average = (all) => {
+  const list = all.filter((n) => n != null);
+  return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null;
+};
 const pairKey = (student, chart) => `${student}|${chart}`;
 
-// The automatic score of a result (after an audit, `accuracy` holds the audited score).
-const autoOf = (r) => (r.autoAccuracy != null ? r.autoAccuracy : r.accuracy);
+// The automatic score of a result (after an audit, `accuracy` holds the audited score). null = none: the
+// chart has no answer key and no AI analysis scored it. A stored null must not fall back to the audited score.
+const autoOf = (r) => (r.autoAccuracy !== undefined ? r.autoAccuracy : r.accuracy) ?? null;
+const isPriority = (auto) => auto != null && auto < AUDIT_PRIORITY_BELOW;
 
 // This auditor's assignments with live students only: [{ student, dept }].
 const myAssignments = async (auditor) => {
@@ -92,7 +99,7 @@ const buildRows = async (auditor) => {
       at: r.at,
       autoAccuracy: auto,
       accuracy: r.accuracy,
-      priority: auto < AUDIT_PRIORITY_BELOW,
+      priority: isPriority(auto),
       status: current ? current.status : AUDIT_STATUS.PENDING,
       verdict: current && current.status === AUDIT_STATUS.COMPLETED ? current.verdict : null,
       finalAccuracy: current && current.status === AUDIT_STATUS.COMPLETED ? current.finalAccuracy : null,
@@ -185,11 +192,12 @@ const countBy = (rows) => ({
 const getSummary = async (auditor) => {
   const { assignments, rows } = await buildRows(auditor);
   const done = rows.filter((r) => r.status === AUDIT_STATUS.COMPLETED);
+  const compared = done.filter((r) => r.autoAccuracy != null); // had an automatic score to agree with
   return {
     students: new Set(assignments.map((a) => String(a.student))).size,
     departments: new Set(assignments.map((a) => a.dept)).size,
     ...countBy(rows),
-    agreementRate: done.length ? Math.round((done.filter((r) => r.verdict === AUDIT_VERDICTS.AGREE).length / done.length) * 100) : null,
+    agreementRate: compared.length ? Math.round((compared.filter((r) => r.verdict === AUDIT_VERDICTS.AGREE).length / compared.length) * 100) : null,
     avgAuto: average(done.map((r) => r.autoAccuracy)),
     avgFinal: average(done.map((r) => r.finalAccuracy)),
     priorityBelow: AUDIT_PRIORITY_BELOW,
@@ -359,7 +367,7 @@ const getAudit = async (auditor, studentId, chartId, { attempt: attemptNo } = {}
       clinical: withMediaUrls(chart.clinical), // Media items carry their scan / photo URL
       demographics: DEMOGRAPHICS,
     },
-    result: { ...result, autoAccuracy: autoOf(result), priority: autoOf(result) < AUDIT_PRIORITY_BELOW },
+    result: { ...result, autoAccuracy: autoOf(result), priority: isPriority(autoOf(result)) },
     sections,
     work: work
       ? {
@@ -391,7 +399,7 @@ const pushActivity = (text) => ({ $push: { activity: { $each: [{ at: new Date(),
 // Completing sets the official score: agree = the automatic score, adjusted = finalAccuracy.
 // Completing also needs every worksheet row marked Agree (`reviewed`) or carrying a finding (`item`).
 const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, finalAccuracy, findings = [], reviewed = [], feedback = '', complete = false }) => {
-  const chart = await Chart.findById(chartId).select('dept answerKey keyMeta workType encounterType billingType').lean();
+  const chart = await Chart.findById(chartId).select('dept deptName answerKey keyMeta workType encounterType billingType').lean();
   if (!chart) throw notFound();
   await assertAssigned(auditor, studentId, chart.dept);
   const result = await ChartResult.findOne({ student: studentId, chart: chartId }).select('accuracy autoAccuracy at auditPausedAt').lean();
@@ -412,9 +420,10 @@ const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, final
 
   if (complete) {
     if (!verdict) throw fieldError('verdict', 'Choose whether you agree with the automatic score or adjust it');
+    if (verdict === AUDIT_VERDICTS.AGREE && auto == null) throw fieldError('verdict', 'This chart has no automatic score to agree with: enter the audited score');
     if (verdict === AUDIT_VERDICTS.ADJUSTED) {
       if (finalAccuracy == null) throw fieldError('finalAccuracy', 'Enter the audited score');
-      if (!feedback.trim()) throw fieldError('feedback', 'Explain the score adjustment in the feedback to the student');
+      if (auto != null && !feedback.trim()) throw fieldError('feedback', 'Explain the score adjustment in the feedback to the student');
     }
     if (AUDIT_RULES.reviewAll) {
       const { sections } = await loadSubmission(studentId, chart);
@@ -460,8 +469,13 @@ const saveAudit = async (auditor, studentId, chartId, { resultAt, verdict, final
     await ChartResult.updateOne({ student: studentId, chart: chartId, at: result.at }, { $set: { accuracy: final, autoAccuracy: auto, audit: summary } });
     await ChartWork.updateOne(
       { student: studentId, chart: chartId },
-      pushActivity(verdict === AUDIT_VERDICTS.AGREE ? `Audited — agreed with ${auto}%` : `Audited — score adjusted ${auto}% → ${final}%`)
+      pushActivity(auto == null ? `Audited — score set to ${final}%` : verdict === AUDIT_VERDICTS.AGREE ? `Audited — agreed with ${auto}%` : `Audited — score adjusted ${auto}% → ${final}%`)
     );
+    // The submission was not scored before (no answer key): it counts towards the certificate from now on.
+    if (auto == null) {
+      const student = await User.findById(studentId).select('name studentId').lean();
+      if (student) await certificateService.issueIfEarned(student, chart.dept, chart.deptName);
+    }
   }
   return { audit, wasCompleted, autoAccuracy: auto, finalAccuracy: final ?? null };
 };

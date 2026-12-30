@@ -71,6 +71,12 @@ export function StudentProvider() {
     }
   };
 
+  // The AI analysis scored a submission that had no score yet (chart without an answer key).
+  const applyScore = useCallback((chartId, score) => {
+    setResults((cur) => (cur[chartId] ? { ...cur, [chartId]: { ...cur[chartId], ...score } } : cur));
+    reloadCertificates(); // it may have earned the certificate
+  }, [reloadCertificates]);
+
   // Redo: the chart's score is gone on the server until the student submits again.
   const forgetResult = useCallback((chartId) => {
     setResults((cur) => {
@@ -85,30 +91,30 @@ export function StudentProvider() {
     const allocEntries = Object.entries(stu.depts); // only departments with charts (GET /my-charts)
     allocEntries.forEach(([dk, alloc]) => {
       const worked = Object.entries(results).filter(([id, r]) => r.dept === dk);
-      const accs = worked.map(([, r]) => r.accuracy);
+      const accs = worked.map(([, r]) => r.accuracy).filter((n) => n != null); // null = not scored yet
       const workedCount = worked.length;
       const avg = accs.length ? Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) : 0;
       perDept[dk] = {
         alloc,
         worked: workedCount,
         avg,
-        certified: workedCount >= CERT_THRESHOLD,
+        certified: accs.length >= CERT_THRESHOLD, // only scored charts count, as on the server
       };
     });
     const totalWorked = Object.keys(results).length;
-    const allAccs = Object.values(results).map((r) => r.accuracy);
+    const allAccs = Object.values(results).map((r) => r.accuracy).filter((n) => n != null);
     const overallAvg = allAccs.length
       ? Math.round(allAccs.reduce((a, b) => a + b, 0) / allAccs.length)
       : 0;
     const anyCertified = Object.values(perDept).some((d) => d.certified);
-    return { perDept, totalWorked, overallAvg, anyCertified };
+    return { perDept, totalWorked, scored: allAccs.length, overallAvg, anyCertified };
   }, [results, stu.depts]);
 
   // CODIVIA Score is earned, not granted. A student who has coded nothing has no
   // score yet — showing a floor of 550 made an untouched account look accomplished.
-  const hasScore = stats.totalWorked > 0;
+  const hasScore = stats.scored > 0;
   const codScore = hasScore
-    ? Math.min(850, 300 + stats.totalWorked * 2 + Math.round(stats.overallAvg * 2))
+    ? Math.min(850, 300 + stats.scored * 2 + Math.round(stats.overallAvg * 2))
     : null;
 
   const value = {
@@ -118,6 +124,7 @@ export function StudentProvider() {
     dbStatus,
     results,
     submitChart,
+    applyScore,
     forgetResult,
     saveState,
     stats,

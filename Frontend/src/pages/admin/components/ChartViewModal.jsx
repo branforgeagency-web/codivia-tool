@@ -93,7 +93,10 @@ export function AdminChartView({ chart, onClose }) {
           >
             Answer Key
           </div>
-          <table>
+          {!(chart.answerKey || []).length && (
+            <p style={{ fontSize: 12.5, color: 'var(--muted)' }}>No answer key. Students are scored by the AI analysis, or by their auditor.</p>
+          )}
+          <table hidden={!(chart.answerKey || []).length}>
             <thead>
               <tr>
                 {['Code', 'Description', 'Type'].map((h) => (
@@ -102,7 +105,7 @@ export function AdminChartView({ chart, onClose }) {
               </tr>
             </thead>
             <tbody>
-              {chart.answerKey.map((a, i) => (
+              {(chart.answerKey || []).map((a, i) => (
                 <tr key={i}>
                   <td>
                     <b style={{ color: 'var(--teal-d)' }}>{a.code}</b>

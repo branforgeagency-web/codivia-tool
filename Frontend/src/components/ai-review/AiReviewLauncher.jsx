@@ -1,7 +1,8 @@
 /* "Validate using AI" for a submitted chart: the button, the analysing overlay and the history panel.
    variant 'result' (score screen): the button runs an analysis straight away, with a "history" link.
    variant 'bar' (workspace audit status bar): one button that opens the panel (shown once AI is usable
-   or there are runs). Everything runs on the server (POST …/ai-reviews); wording from config/aiReview.js. */
+   or there are runs). onScore({ accuracy, scoredBy }): the analysis scored a submission that had no score
+   yet (chart without an answer key). Everything runs on the server (POST …/ai-reviews); wording from config/aiReview.js. */
 import { useState } from 'react';
 import { useSingleFlight } from '../../hooks/useSingleFlight.js';
 import { AiAnalysing } from './AiAnalysing.jsx';
@@ -9,7 +10,7 @@ import { AiReviewPanel } from './AiReviewPanel.jsx';
 import { useAiReview } from './useAiReview.js';
 import './aiReview.css';
 
-export function AiReviewLauncher({ dept, chartId, variant = 'result' }) {
+export function AiReviewLauncher({ dept, chartId, variant = 'result', onScore }) {
   const ai = useAiReview(dept, chartId);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -25,6 +26,7 @@ export function AiReviewLauncher({ dept, chartId, variant = 'result' }) {
       try {
         const r = await ai.run();
         setSelected(r.id);
+        if (r.score && onScore) onScore(r.score);
       } catch (e) {
         setError(e.message);
       }

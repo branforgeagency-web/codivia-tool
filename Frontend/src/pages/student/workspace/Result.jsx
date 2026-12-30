@@ -68,8 +68,10 @@ export function InpatientScore({ ip }) {
 // just rework them); the auditor's findings show the issues once the chart is audited. Wording and
 // buttons come from chart.auditFlow (backend config/auditors.js RESULT_ACTIONS).
 // aiChart { dept, chartId }: turns on "Validate using AI" (components/ai-review, runs on the server).
-export function ResultView({ result, title, time, certificate, flow, aiChart, onRequestAudit, onReview, onBack, onNext }) {
-  const cls = result.accuracy >= 90 ? 'hi' : result.accuracy >= 70 ? 'mid' : 'lo';
+export function ResultView({ result, title, time, certificate, flow, aiChart, onAiScore, onRequestAudit, onReview, onBack, onNext }) {
+  const unscored = result.accuracy == null; // chart without an answer key: the AI analysis or the auditor scores it
+  const byAi = result.scoredBy === 'ai';
+  const cls = unscored ? '' : result.accuracy >= 90 ? 'hi' : result.accuracy >= 70 ? 'mid' : 'lo';
   const actions = (flow && flow.actions) || null;
   const sent = result.auditRequestedAt != null;
   const [run, busy] = useSingleFlight();
@@ -87,11 +89,11 @@ export function ResultView({ result, title, time, certificate, flow, aiChart, on
     <div className="wsx-res">
       <div className="card">
         <div className="rhead">
-          <div className={'wsx-ring ' + cls}>{result.accuracy}%</div>
+          <div className={'wsx-ring ' + cls}>{unscored ? '—' : result.accuracy + '%'}</div>
           <div>
             <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>{title}</h1>
             <div className="muted">
-              {result.correct} of {result.total} checks correct · Time on chart {fmtTime(time)}
+              {unscored ? 'Not scored yet' : byAi ? 'AI score' : `${result.correct} of ${result.total} checks correct`} · Time on chart {fmtTime(time)}
             </div>
             {certificate && (
               <div className="pill ok" style={{ marginTop: 8 }}>
@@ -102,10 +104,10 @@ export function ResultView({ result, title, time, certificate, flow, aiChart, on
         </div>
         {actions && (
           <div className="wsx-res-next">
-            <p className="muted">{sent ? actions.audit.sentHint : actions.note}</p>
+            <p className="muted">{sent ? actions.audit.sentHint : unscored ? actions.unscoredNote : byAi ? actions.aiScoredNote : actions.note}</p>
             <div className="btns">
               {aiChart ? (
-                <AiReviewLauncher dept={aiChart.dept} chartId={aiChart.chartId} />
+                <AiReviewLauncher dept={aiChart.dept} chartId={aiChart.chartId} onScore={onAiScore} />
               ) : (
                 <button type="button" className="btn" disabled title={actions.ai.hint}>
                   <i className="bi bi-stars" aria-hidden="true" /> {actions.ai.label}

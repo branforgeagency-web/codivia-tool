@@ -70,6 +70,9 @@ async function toSession(apiUser) {
   const issues = [];
   const base = { uid: apiUser.id, name: apiUser.name || apiUser.email, email: apiUser.email };
   if (apiUser.role !== 'student') return { role: apiUser.role, user: base, departments: await loadDepartments(issues), loadIssues: issues };
+  const id = apiUser.studentId || 'STU-' + String(apiUser.id || '').slice(-5).toUpperCase();
+  // Medical biller: only the billing screens, so no coding departments, charts or scores are loaded.
+  if (apiUser.billingAccess) return { role: 'student', departments: {}, loadIssues: issues, user: { ...base, billingAccess: true, id, depts: {}, deptCards: [], initialResults: {} } };
   const [departments, { depts, cards }, initialResults] = await Promise.all([loadDepartments(issues), loadAllocations(issues), loadResults(issues)]);
   return {
     role: 'student',
@@ -77,7 +80,7 @@ async function toSession(apiUser) {
     loadIssues: issues,
     // Real accounts always have a server-issued studentId (STU-00001…). Fallback for an account
     // without one: STU- + the last 5 characters of its database id.
-    user: { ...base, billingAccess: Boolean(apiUser.billingAccess), id: apiUser.studentId || 'STU-' + String(apiUser.id || '').slice(-5).toUpperCase(), depts, deptCards: cards, initialResults },
+    user: { ...base, billingAccess: false, id, depts, deptCards: cards, initialResults },
   };
 }
 
@@ -148,9 +151,9 @@ export function SessionProvider({ children }) {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
-  // load code DB once logged in as a student or auditor (both use Code Search)
+  // load code DB once logged in as a student or auditor (both use Code Search; billers don't)
   useEffect(() => {
-    if (session && (session.role === 'student' || session.role === 'auditor') && !codeDB && dbStatus === 'idle') {
+    if (session && !session.user.billingAccess && (session.role === 'student' || session.role === 'auditor') && !codeDB && dbStatus === 'idle') {
       setDbStatus('loading');
       loadCodeDB()
         .then((db) => {

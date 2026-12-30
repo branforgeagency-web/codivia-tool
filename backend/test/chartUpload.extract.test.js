@@ -41,13 +41,11 @@ test('extracts text from a PDF on the server', async () => {
   assert.match(result.text, /Chart text extracted/);
 });
 
-test('rejects invalid PDFs and text over the chart record limit', async () => {
+test('rejects invalid PDFs; long chart text is accepted whole', async () => {
   await assert.rejects(
     extractFileText({ originalname: 'bad.pdf', buffer: Buffer.from('not a PDF') }),
     { statusCode: 400 },
   );
-  await assert.rejects(
-    extractFileText({ originalname: 'long.txt', buffer: Buffer.alloc(200001, 97) }),
-    { statusCode: 413 },
-  );
+  const long = await extractFileText({ originalname: 'long.txt', buffer: Buffer.alloc(1000000, 97) });
+  assert.equal(long.text.length, 1000000);
 });

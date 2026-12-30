@@ -11,6 +11,7 @@ const router = express.Router();
 // Medical billing workarea: students the admin gave billing access.
 router.use(auth(ROLES.STUDENT), billingAccess);
 router.get('/meta', c.getMeta);
+router.get('/dashboard', c.getDashboard);
 router.get('/accounts', validate(v.getAccounts), c.getAccounts);
 router.get('/accounts/:accountId', validate(v.getAccount), c.getAccount);
 router.get('/accounts/:accountId/claims/:invoice', validate(v.getClaim), c.getClaim);

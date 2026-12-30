@@ -34,7 +34,7 @@ const attemptView = (a) => {
     endedAt: a.endedAt,
     submittedAt: r.at || null,
     accuracy: r.accuracy ?? null,
-    autoAccuracy: r.autoAccuracy ?? r.accuracy ?? null,
+    autoAccuracy: (r.autoAccuracy !== undefined ? r.autoAccuracy : r.accuracy) ?? null, // null = there was no automatic score
     finalizedAt: audit.finalizedAt || (summary && summary.finalizedAt) || null,
     audit: summary && {
       verdict: summary.verdict || null,

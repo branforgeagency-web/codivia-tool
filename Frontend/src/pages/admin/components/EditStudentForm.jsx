@@ -101,9 +101,9 @@ export function EditStudentForm({ student, role = 'student', onClose, onSaved })
         {!isAuditor && (
           <label className="as-field as-switch">
             <span>
-              <input type="checkbox" checked={billingAccess} onChange={(e) => setBillingAccess(e.target.checked)} /> Medical billing access
+              <input type="checkbox" checked={billingAccess} onChange={(e) => setBillingAccess(e.target.checked)} /> Medical biller
             </span>
-            <small>Adds Claims to the student’s menu (the billing workarea). Applies at their next sign-in or page reload.</small>
+            <small>Shows only the billing screens: Dashboard, My Claims, My Purchases and Certificate. Coding charts and scores are kept but hidden until this is turned off. Applies at their next sign-in or page reload.</small>
           </label>
         )}
         {!isAuditor && <p className="ma-note">The Student ID ({student.id}) cannot be changed.</p>}

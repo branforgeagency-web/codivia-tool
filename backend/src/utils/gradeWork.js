@@ -7,7 +7,7 @@
 //
 // The answer key's optional fields (poa, mods, units, ptrs) and the chart's keyMeta
 // ({ disp, decision }) add checks only where the chart's author set them, so plain charts are
-// graded on codes and sequencing alone.
+// graded on codes and sequencing alone. A chart with no answer key at all is not graded: accuracy null.
 
 const { DX_CLASSES, encounterProfile } = require('../config/encounter');
 const { IP_QUERY_TEXT } = require('../config/ipGrading');
@@ -27,8 +27,11 @@ const sameFamily = (a, b) => {
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 const list = (arr) => (arr.length ? arr.join(', ') : 'none');
 
+const NOT_GRADED = Object.freeze({ accuracy: null, total: 0, correct: 0, drgOk: null, drgKey: null });
+
 const gradeWork = (chart, sub) => {
   const key = chart.answerKey || [];
+  if (!key.length) return { ...NOT_GRADED, checks: [], missed: [], wrong: [] };
   const meta = chart.keyMeta || {};
   // chart.profile = config/encounter encounterProfile(); built here for callers that don't pass one.
   const profile = chart.profile || encounterProfile({}, chart.isInpatient || key.some((k) => k.type === 'PCS' || k.type === 'DRG') ? ['ICD10PCS'] : []);
@@ -181,7 +184,7 @@ const gradeWork = (chart, sub) => {
     if (sub.decision === 'correct') add(!!sub.notified, 'Charge review team notified of the pending session', 'Corrected charges sit in a pending queue until the charge review team processes them.', 'comment');
   }
 
-  if (!checks.length) add(false, 'Nothing to grade', 'This chart has no answer key.', 'none');
+  if (!checks.length) add(false, 'Nothing to grade', 'This chart’s answer key has nothing to check.', 'none');
   const correct = checks.filter((c) => c.ok).length;
   // Inpatient facility charts: weighted DRG-validation score (config/ipGrading.js).
   const ipRes = profile.facilityIP && chart.workType !== 'denial' ? scoreInpatient(chart, sub, { checks, pKey, expectedDx, pcsKey, drgKey, firstAt }) : null;

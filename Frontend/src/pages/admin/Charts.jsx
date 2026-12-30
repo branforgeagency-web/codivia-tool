@@ -186,7 +186,8 @@ const CHART_COLUMNS = (onView, onEdit, onDelete) => [
     key: 'answerKey',
     header: 'Answer Key',
     render: (c) => {
-      const codes = c.answerKey.map((a) => a.code);
+      const codes = (c.answerKey || []).map((a) => a.code);
+      if (!codes.length) return <span style={{ fontSize: 12, color: 'var(--muted)' }}>None (AI scored)</span>;
       return (
         <div className="bc-codes" title={codes.join(', ')}>
           {codes.slice(0, MAX_KEY_CODES).map((code, i) => (

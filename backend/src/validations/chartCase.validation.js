@@ -25,7 +25,7 @@ const documents = Joi.array()
       date: text(L.short),
       status: text(L.short),
       recipient: text(L.short), // letters: who the letter was sent to
-      body: Joi.string().trim().min(1).max(L.docBody).required(),
+      body: Joi.string().trim().min(1).required(),
     })
   )
   .max(L.documents)
@@ -65,7 +65,7 @@ const previousRecords = Joi.array()
       departure: text(L.short),
       acuity: text(L.short),
       disposition: text(L.short),
-      body: Joi.string().trim().min(1).max(L.docBody).required(),
+      body: Joi.string().trim().min(1).required(),
       codes: Joi.array()
         .items(
           Joi.object({

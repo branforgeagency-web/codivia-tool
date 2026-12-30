@@ -64,10 +64,14 @@ function WorkNotes({ c, info }) {
 }
 
 function Status({ c }) {
-  if (c.accuracy !== null)
+  if (c.submitted)
     return (
       <>
-        <span className={'acc ' + (c.accuracy >= 90 ? 'hi' : c.accuracy >= 75 ? 'mid' : 'lo')}>{c.accuracy + '%'}</span>
+        {c.accuracy === null ? (
+          <span style={pill(TYPE_TONE.navy)}>Not scored yet</span>
+        ) : (
+          <span className={'acc ' + (c.accuracy >= 90 ? 'hi' : c.accuracy >= 75 ? 'mid' : 'lo')}>{c.accuracy + '%'}</span>
+        )}
         {/* Audit status (label / tone / hint from the server: config/auditors.js STUDENT_AUDIT_STATES). */}
         {c.auditState ? (
           <div style={{ marginTop: 4 }}>
@@ -106,7 +110,7 @@ function Status({ c }) {
   return <span style={{ color: 'var(--muted)', fontSize: 12 }}>Not started</span>;
 }
 
-const actionLabel = (c, info) => (c.accuracy !== null ? 'Redo' : c.deferReason || c.transferredTo ? 'Resume' : c.inProgress ? 'Continue' : info.act);
+const actionLabel = (c, info) => (c.submitted ? 'Redo' : c.deferReason || c.transferredTo ? 'Resume' : c.inProgress ? 'Continue' : info.act);
 
 const cellText = { fontSize: 12.5 };
 
@@ -206,7 +210,7 @@ function Cell({ col, c, t, onOpen, buttons, onRedo, reportText, onReport, unlock
       if (c.access) return unlock ? <LockedActions c={c} unlock={unlock} onUnlock={onUnlock} reportText={reportText} onReport={onReport} /> : null;
       if (c.auditActions && buttons) return <AuditActions c={c} buttons={buttons} onOpen={onOpen} onRedo={onRedo} reportText={reportText} onReport={onReport} />;
       return (
-        <button className={'btn ' + (c.accuracy !== null ? 'btn-ghost' : 'btn-teal')} style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c)}>
+        <button className={'btn ' + (c.submitted ? 'btn-ghost' : 'btn-teal')} style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c)}>
           {actionLabel(c, t)}
         </button>
       );

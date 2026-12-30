@@ -12,6 +12,8 @@ const router = express.Router();
 router.use(auth(ROLES.ADMIN));
 
 router.post('/extract', uploadChartFile, c.extractText);
+router.post('/bulk/extract', uploadChartFile, c.previewBulk); // one file, many charts: split for review, nothing saved
+router.post('/bulk', validate(v.saveBulk), c.saveBulk); // save reviewed charts into one department; a result per chart
 router.get('/next-mrn', c.getNextMrn); // { mrn } the next saved chart will get (declared before /:uploadId)
 
 router

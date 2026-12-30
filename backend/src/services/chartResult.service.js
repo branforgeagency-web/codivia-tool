@@ -30,7 +30,11 @@ const getStats = async ({ student }, actor) => {
     ChartResult.find({ student: id }).select('dept accuracy').lean(),
     Certificate.find({ student: id }).select('dept').lean(),
   ]);
-  const average = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0);
+  // null = not scored yet: worked, but left out of the average.
+  const average = (all) => {
+    const list = all.filter((n) => n != null);
+    return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
+  };
   const byDept = {};
   scores.forEach((s) => (byDept[s.dept] ||= []).push(s.accuracy));
   const certifiedDepts = new Set(certificates.map((c) => c.dept));

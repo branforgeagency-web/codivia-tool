@@ -2,6 +2,7 @@ const Joi = require('joi');
 const { diseaseFilter } = require('./disease.validation');
 const { DEPARTMENT_KEY_PATTERN } = require('../config/departments');
 const { UPLOAD_LIMITS: L } = require('../config/chartUploads');
+const { BULK_UPLOAD } = require('../config/bulkUpload');
 const { DIFFICULTIES } = require('../models/chart.model');
 const { DEFAULT_CHART_LEVEL } = require('../config/allocations');
 const { UPLOAD_STATUS } = require('../models/chartUpload.model');
@@ -32,7 +33,7 @@ const createUpload = {
   body: Joi.object({
     dept: Joi.string().trim().uppercase().pattern(DEPARTMENT_KEY_PATTERN).required(),
     title: Joi.string().trim().min(1).max(L.title).required(),
-    record: Joi.string().trim().min(1).max(L.record).required(),
+    record: Joi.string().trim().min(1).required(),
     answerKey: Joi.array().items(answerRow).max(L.rows).default([]),
     // work queue: work type, documents, encounter banner, original charges, denial, grading extras
     ...caseFields,
@@ -52,10 +53,26 @@ const createUpload = {
   }),
 };
 
+// Bulk upload: what every chart shares + the charts. Each chart is checked against createUpload by the
+// service on its own, so one bad chart is reported and the others are still saved.
+const saveBulk = {
+  body: Joi.object({
+    dept: Joi.string().trim().uppercase().pattern(DEPARTMENT_KEY_PATTERN).required(),
+    disease,
+    difficulty: Joi.string().valid(...DIFFICULTIES).default(DEFAULT_CHART_LEVEL),
+    encounterType: encounterType.required().messages({ 'any.required': 'Choose the encounter type (OP or IP)' }),
+    billingType: caseFields.billingType,
+    status: status.default(UPLOAD_STATUS.DRAFT),
+    sourceName: Joi.string().trim().max(L.sourceName).allow(null, ''),
+    sourceFile,
+    charts: Joi.array().items(Joi.object()).min(1).max(BULK_UPLOAD.chartsPerRequest).required(),
+  }),
+};
+
 // Edit form (an upload or a chart in the pool): the whole chart as the form holds it.
 const chartEditFields = {
   title: Joi.string().trim().min(1).max(L.title),
-  record: Joi.string().trim().min(1).max(L.record),
+  record: Joi.string().trim().min(1),
   answerKey: Joi.array().items(answerRow).max(L.rows),
   ...caseFields,
   difficulty: Joi.string().valid(...DIFFICULTIES),
@@ -102,4 +119,4 @@ const setDifficulty = { params: uploadId, body: Joi.object({ difficulty: Joi.str
 // Uploaded charts list: move the chart to another department.
 const setDepartment = { params: uploadId, body: Joi.object({ dept: Joi.string().trim().uppercase().pattern(DEPARTMENT_KEY_PATTERN).required() }) };
 
-module.exports = { getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload, chartEditFields };
+module.exports = { getUploads, createUpload, saveBulk, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload, chartEditFields };

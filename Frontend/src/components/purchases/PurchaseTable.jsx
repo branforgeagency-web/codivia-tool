@@ -46,7 +46,7 @@ function Amount({ r, currency }) {
   );
 }
 
-function columns({ withUser, states, currency, text }) {
+function columns({ withUser, withCharts, states, currency, text }) {
   const cols = [];
   if (withUser) {
     cols.push({
@@ -91,7 +91,7 @@ function columns({ withUser, states, currency, text }) {
         </div>
       ),
     },
-    {
+    withCharts && {
       key: 'charts',
       header: 'Charts unlocked',
       render: (r) =>
@@ -105,15 +105,15 @@ function columns({ withUser, states, currency, text }) {
     },
     { key: 'state', header: 'Status', render: (r) => <PurchaseState state={r.state} states={states} /> },
   );
-  return cols;
+  return cols.filter(Boolean);
 }
 
-/** rows: API purchase rows. `pagination` false when the page pages on the server. */
-export function PurchaseTable({ rows, withUser = false, states, currency, text, pagination = true, loading = false }) {
+/** rows: API purchase rows. `pagination` false when the page pages on the server. `withCharts` false hides the coding charts unlocked (billers). */
+export function PurchaseTable({ rows, withUser = false, withCharts = true, states, currency, text, pagination = true, loading = false }) {
   return (
     <DataTable
       className={'pu-table' + (loading ? ' fading' : '')}
-      columns={columns({ withUser, states, currency, text })}
+      columns={columns({ withUser, withCharts, states, currency, text })}
       data={rows}
       rowKey="id"
       itemLabel="purchases"

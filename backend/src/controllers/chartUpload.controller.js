@@ -1,4 +1,4 @@
-const { chartMrnService, chartUploadService, auditService: audit } = require('../services');
+const { bulkUploadService, chartMrnService, chartUploadService, auditService: audit } = require('../services');
 const httpStatus = require('../utils/httpStatus');
 const ApiError = require('../utils/ApiError');
 const { keyDiff } = require('../utils/auditDiff');
@@ -12,6 +12,26 @@ const extractText = async (req, res) => {
   if (!req.file) throw new ApiError(httpStatus.BAD_REQUEST, 'Choose a PDF, DOC/DOCX or TXT file.');
   const result = await chartUploadService.importChartFile(req.file);
   res.status(httpStatus.OK).json(result);
+};
+
+// Bulk upload: read a file of many charts (nothing saved), then save the reviewed charts.
+const previewBulk = async (req, res) => {
+  if (!req.file) throw new ApiError(httpStatus.BAD_REQUEST, 'Choose a PDF, DOC/DOCX or TXT file.');
+  res.status(httpStatus.OK).json(await bulkUploadService.previewFile(req.file));
+};
+
+const saveBulk = async (req, res) => {
+  const out = await bulkUploadService.saveCharts(req.body, req.user);
+  if (out.saved) {
+    const { dept, status, sourceName } = req.body;
+    const done = out.results.filter((r) => r.status === 'saved');
+    await audit.record(req.user, 'upload.bulk', {
+      target: { type: 'department', id: dept, label: dept },
+      summary: `${status === 'published' ? 'Uploaded and published' : 'Saved as drafts'}: ${out.saved} chart(s)${sourceName ? ' from ' + sourceName : ''}`,
+      details: { status, sourceName: sourceName || null, uploads: done.map((r) => r.id), charts: done.map((r) => r.chart).filter(Boolean), skipped: out.skipped, failed: out.failed },
+    });
+  }
+  res.status(httpStatus.OK).json(out);
 };
 
 const getNextMrn = async (req, res) => {
@@ -101,4 +121,4 @@ const deleteUpload = async (req, res) => {
   res.status(httpStatus.NO_CONTENT).send();
 };
 
-module.exports = { extractText, getNextMrn, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload };
+module.exports = { extractText, previewBulk, saveBulk, getNextMrn, getUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload };

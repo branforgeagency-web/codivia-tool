@@ -90,7 +90,7 @@ function Detail({ icon, label, value }) {
 }
 
 // Certificates earned on Codivia: the ones a company can verify.
-function IssuedCertificates() {
+function IssuedCertificates({ billing }) {
   const { certificates, certificateLoading, certificateError, reloadCertificates } = useStudent();
   return (
     <section className="card">
@@ -102,6 +102,8 @@ function IssuedCertificates() {
         <ErrorState variant="inline" title="Couldn’t load your certificates" message={certificateError} onRetry={reloadCertificates} />
       ) : certificateLoading ? (
         <PageLoader variant="inline" label="Loading certificates" />
+      ) : certificates.length === 0 && billing ? (
+        <div className="myprofile-empty">No medical billing certificate yet.</div>
       ) : certificates.length === 0 ? (
         <div className="myprofile-empty">
           {'Complete ' + CERT_THRESHOLD + ' charts in one department to earn your first certificate.'}
@@ -182,7 +184,8 @@ function UploadedCertificates() {
 }
 
 // route: /profile — the student's own account details and certificates, view only.
-export default function MyProfilePage() {
+// billing: a medical biller's profile, without the coding figures and uploads.
+export default function MyProfilePage({ billing = false }) {
   const { stu, stats, hasScore, codScore } = useStudent();
   const { logout } = useSession();
   const { data: profile, error, reload } = useLoad(ME, 'Could not load your profile.');
@@ -203,12 +206,12 @@ export default function MyProfilePage() {
           </div>
           <StudentId value={profile.studentId} />
         </div>
-        <dl className="myprofile-stats">
+        {!billing && (<dl className="myprofile-stats">
           <Stat label="Charts coded" value={stats.totalWorked} />
           <Stat label="Average accuracy" value={hasScore ? stats.overallAvg + '%' : '–'} />
           <Stat label="Codivia score" value={hasScore ? codScore : '–'} />
           <Stat label="Departments" value={Object.keys(stu.depts).length} />
-        </dl>
+        </dl>)}
       </section>
 
       <div className="myprofile-grid">
@@ -232,8 +235,8 @@ export default function MyProfilePage() {
         </section>
 
         <div>
-          <IssuedCertificates />
-          <UploadedCertificates />
+          <IssuedCertificates billing={billing} />
+          {!billing && <UploadedCertificates />}
         </div>
       </div>
     </div>

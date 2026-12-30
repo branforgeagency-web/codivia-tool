@@ -347,7 +347,8 @@ export function AdminUpload() {
 
   // Everything that stops a save, as { path, msg } (path = the field's data-field). 'draft' checks
   // what the server needs to store it; 'publish' (and saving a live chart) also checks what students
-  // need: a complete answer key with a PDx, and the work type's setup. Same rules as the server.
+  // need: the work type's setup and, when there is an answer key (optional), a complete one with a PDx.
+  // Same rules as the server.
   const collectIssues = (mode) => {
     const publishing = mode === 'publish';
     const out = [];
@@ -358,7 +359,6 @@ export function AdminUpload() {
     if (!text.trim()) add('record', 'The record text is empty.');
     if (publishing) {
       if (diseaseRequired && !disease) add('disease', system ? 'Choose the disease of this chart, or create it.' : 'Choose the system of this chart, then its disease.');
-      if (!key.length) add('key', 'Add at least one code to the answer key.');
       key.forEach((r, i) => {
         const row = 'Code ' + (i + 1) + (r.code.trim() ? ' (' + r.code.trim() + ')' : '');
         if (!r.code.trim()) add(`key.${i}.code`, row + ': enter the code.');
@@ -372,7 +372,7 @@ export function AdminUpload() {
       if (pdx.length > 1) add(`key.${pdx[1][1]}.type`, `Only one code can be PDx (${term}); mark the others SDx.`);
       if (pdx.length && pdx[0][0].uncertain && !ip) add(`key.${pdx[0][1]}.type`, 'An outpatient primary diagnosis cannot be an uncertain diagnosis: use the sign or symptom code.');
     }
-    out.push(...caseIssues(cs, { inpatient, publish: publishing }));
+    out.push(...caseIssues(cs, { inpatient, publish: publishing, hasKey: key.length > 0 }));
     return out;
   };
   const issues = check ? collectIssues(check) : [];
@@ -607,7 +607,7 @@ export function AdminUpload() {
         <p>
           {editing
             ? 'Change the record, chart setup or answer key, then save.'
-            : 'Upload a de-identified record, enter the answer key codes, then publish it to a department.'}
+            : 'Upload a de-identified record, add answer key codes if you have them, then publish it to a department.'}
         </p>
       </div>
       {editing && (
@@ -813,7 +813,7 @@ export function AdminUpload() {
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="card-h">
             <div>
-              <h3>{editing ? 'Answer key' : 'Answer key \u2014 review before publishing'}</h3>
+              <h3>{editing ? 'Answer key (optional)' : 'Answer key (optional) \u2014 review before publishing'}</h3>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
                 Entered by you. You are responsible for correctness. Codes are checked against the
                 live code database.
@@ -830,8 +830,9 @@ export function AdminUpload() {
           <div style={{ padding: '12px 16px' }}>
             {!key.length && (
               <div {...flag('key')} tabIndex={-1} style={{ fontSize: 12.5, color: badFields.has('key') ? 'var(--tone-b4232a)' : 'var(--muted)', marginBottom: 12 }}>
-                No codes yet. Use <b>Add code manually</b> or <b>+ Row</b> to add them. You can save a draft
-                now; publishing needs at least one code, with one marked PDx.
+                No codes yet. You can publish without an answer key: students then get their score from
+                the AI analysis (<b>Validate using AI</b>) or from their auditor. To score on submit, add codes with{' '}
+                <b>+ Row</b> and mark one PDx.
               </div>
             )}
             {key.map((r, i) => (

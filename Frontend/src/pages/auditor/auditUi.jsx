@@ -16,6 +16,14 @@ export function useWorkTypeLabel() {
 export function ScorePill({ row }) {
   const adjusted = row.status === 'completed' && row.finalAccuracy != null && row.finalAccuracy !== row.autoAccuracy;
   const shown = row.status === 'completed' && row.finalAccuracy != null ? row.finalAccuracy : row.autoAccuracy;
+  // No automatic score: the chart has no answer key and no AI analysis has scored it.
+  if (shown == null) return <span className="muted" title="No automatic score: the auditor sets it">Not scored</span>;
+  if (row.autoAccuracy == null)
+    return (
+      <span className={'au-score acc-' + accTone(shown)} title="Score set by the auditor">
+        {shown}%
+      </span>
+    );
   return (
     <span className={'au-score acc-' + accTone(shown)} title={adjusted ? `Auto ${row.autoAccuracy}% · audited ${row.finalAccuracy}%` : `Auto score ${row.autoAccuracy}%`}>
       {adjusted ? (

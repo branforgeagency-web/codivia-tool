@@ -170,4 +170,4 @@ const txDetail = (tx, account) => {
   };
 };
 
-module.exports = { txDetail, remitCodesOf, bucketTransactions };
+module.exports = { liveBucket, txDetail, remitCodesOf, bucketTransactions };

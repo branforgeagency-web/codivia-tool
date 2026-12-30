@@ -26,7 +26,7 @@ export function Header({ session,
       {title && <div className="header-location"><span>Workspace</span><span aria-hidden="true">/</span><b>{title}</b></div>}
       <div className="right">
         {/* {extra} */}
-        <span className="role-badge">{session.role}</span>
+        <span className="role-badge">{session.user.billingAccess ? 'biller' : session.role}</span>
         {profilePath ? (
           <NavLink className="profile-link" to={profilePath} title="My Profile" aria-label={'My Profile, ' + session.user.name}>
             <i className="bi bi-person-fill" aria-hidden="true" />

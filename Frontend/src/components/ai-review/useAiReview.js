@@ -23,7 +23,7 @@ export function useAiReview(dept, chartId) {
     try {
       const r = await post(MY_CHART_AI_REVIEWS(dept, chartId));
       setS((p) => ({ ...p, status: r.status, runs: [r.run, ...p.runs.filter((x) => x.id !== r.run.id)] }));
-      return r.run;
+      return { ...r.run, score: r.score || null }; // score: set when this run scored the submission
     } catch (e) {
       load(); // the failed try shows in the history, the counter is refreshed
       // 503 = the AI failed: the server's own wording (not counted) is clearer than "server problem".

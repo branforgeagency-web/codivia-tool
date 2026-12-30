@@ -5,13 +5,15 @@ const { escapeRegex } = require('../utils/codeText');
 const { BillingAccount } = require('../models');
 const B = require('../config/billing');
 const { linesAllowed, varianceOf, varianceKind, daysLeft, reimbursementOf } = require('../utils/billingMath');
-const { txDetail, bucketTransactions } = require('../utils/billingTx');
+const { txDetail, bucketTransactions, liveBucket } = require('../utils/billingTx');
 const { historyOf } = require('../utils/billingHistory');
 const { accountHistoryOf } = require('../utils/billingAccountHistory');
 const { claimOf } = require('../utils/billingClaim');
+const { dashboardOf } = require('../utils/billingDashboard');
 
 const ACTIVE = Object.freeze({ status: 'active' });
 const ORDER = Object.freeze({ createdAt: -1, _id: -1 });
+const DASHBOARD_FIELDS = 'accountNo patient.name balances buckets.kind buckets.rows buckets.followUps';
 const LIST_FIELDS = 'accountNo patient.name encounter coverages buckets.kind buckets.rows.status buckets.rows.payer balances accountStatus';
 
 const getMeta = () => ({
@@ -72,6 +74,9 @@ const getMeta = () => ({
   contractualCalc: B.CONTRACTUAL_CALC,
   finClassFields: B.FIN_CLASS_FIELDS,
   remitGroups: B.REMIT_GROUPS,
+  dashboard: B.BILLING_DASHBOARD,
+  certificate: B.BILLING_CERTIFICATE,
+  purchases: B.BILLING_PURCHASES,
   text: B.BILLING_TEXT,
   currency: B.BILLING_CURRENCY,
   limits: B.BILLING_LIMITS,
@@ -79,9 +84,9 @@ const getMeta = () => ({
 
 const totalBalance = (a) => Object.values(a.balances || {}).reduce((s, v) => s + (Number(v) || 0), 0);
 
-// The open insurance row tells the list what the account is waiting on.
+// The live insurance claim (not a rejected / replaced one) tells the list what the account is waiting on.
 const listRow = (a) => {
-  const ins = (a.buckets || []).find((b) => b.kind === 'insurance');
+  const ins = liveBucket(a, 'insurance');
   const first = ins && ins.rows && ins.rows[0];
   return {
     id: String(a._id),
@@ -164,4 +169,7 @@ const getClaim = async (accountId, invoice) => {
   return { claim };
 };
 
-module.exports = { getMeta, queryAccounts, getAccount, getClaim };
+// Figures of the biller's dashboard, over every account in My Claims.
+const getDashboard = async () => dashboardOf(await BillingAccount.find(ACTIVE).select(DASHBOARD_FIELDS).sort(ORDER).lean(), new Date());
+
+module.exports = { getMeta, getDashboard, queryAccounts, getAccount, getClaim };

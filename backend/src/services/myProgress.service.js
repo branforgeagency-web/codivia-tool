@@ -11,8 +11,9 @@ const FILTERS = [
   { key: 'not-started', label: 'Not started' },
 ];
 
-const statusOf = (worked) =>
-  worked >= CERT_THRESHOLD ? 'certified' : worked > 0 ? 'in-progress' : 'not-started';
+// scored: worked charts that have a score (null = not scored yet); only those count for the certificate.
+const statusOf = (worked, scored) =>
+  scored >= CERT_THRESHOLD ? 'certified' : worked > 0 ? 'in-progress' : 'not-started';
 
 // Charts submitted, average minutes per chart, charts per hour and the last N days (config/productivity.js).
 const productivityOf = async (studentId) => {
@@ -48,7 +49,7 @@ const getMyProgress = async (student, { status = 'all' } = {}) => {
       { $match: { student: student._id } },
       {
         $facet: {
-          departments: [{ $group: { _id: '$dept', worked: { $sum: 1 }, avg: { $avg: '$accuracy' } } }],
+          departments: [{ $group: { _id: '$dept', worked: { $sum: 1 }, scored: { $sum: { $cond: [{ $gte: ['$accuracy', 0] }, 1, 0] } }, avg: { $avg: '$accuracy' } } }],
           overall: [{ $group: { _id: null, totalWorked: { $sum: 1 }, avg: { $avg: '$accuracy' } } }],
         },
       },
@@ -73,6 +74,7 @@ const getMyProgress = async (student, { status = 'all' } = {}) => {
     .map((department) => {
       const score = scoreByDept.get(department._id);
       const worked = score?.worked || 0;
+      const scored = score?.scored ?? worked;
       return {
         key: department._id,
         name: department.name,
@@ -81,8 +83,8 @@ const getMyProgress = async (student, { status = 'all' } = {}) => {
         elements: department.elements,
         worked,
         avg: score ? Math.round(score.avg) : 0,
-        certified: worked >= CERT_THRESHOLD,
-        status: statusOf(worked),
+        certified: scored >= CERT_THRESHOLD,
+        status: statusOf(worked, scored),
       };
     })
     .sort(

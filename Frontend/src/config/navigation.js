@@ -26,6 +26,7 @@ export const ADMIN_NAV = [
   { id: 'students', path: PATHS.adminStudents, ic: '👥', lbl: 'Users', ...tiles.progress },
   { id: 'activity', path: PATHS.adminActivity, ic: '🧾', lbl: 'Chart Activity', ...tiles.resume },
   { id: 'upload', path: PATHS.adminUpload, ic: '📤', lbl: 'Upload Charts', ...tiles.upload },
+  { id: 'bulk-upload', path: PATHS.adminBulkUpload, ic: '🗃️', lbl: 'Bulk Upload', ...tiles.upload },
   { id: 'queries', path: PATHS.adminQueries, ic: '💬', lbl: 'Physician Queries', ...tiles.guidelines },
   { id: 'packages', path: PATHS.adminPackages, ic: '📦', lbl: 'Packages', ...tiles.certificate },
   // Coupons hidden for now (user, 2026-12-29): uncomment here and in routes/AppRoutes.jsx to bring the page back.
@@ -44,5 +45,10 @@ export const AUDITOR_NAV = [
   { id: 'drugref', path: PATHS.drugReference, ic: '💊', lbl: 'Drug Reference', ...tiles.drugReference },
 ];
 
-// Added at the end of the student menu when the admin turned on billing access.
-export const BILLING_NAV_ITEM = { id: 'claims', path: PATHS.billingClaims, ic: '🧾', lbl: 'Claims', ...tiles.charts };
+// Medical biller (a student with billing access): this menu replaces the student one.
+export const BILLER_NAV = [
+  { id: 'dashboard', path: PATHS.dashboard, ic: '🏠', lbl: 'Dashboard', ...tiles.dashboard },
+  { id: 'claims', path: PATHS.billingClaims, ic: '🧾', lbl: 'My Claims', ...tiles.charts },
+  { id: 'purchases', path: PATHS.myPurchases, ic: '🛒', lbl: 'My Purchases', ...tiles.upload },
+  { id: 'certificate', path: PATHS.certificate, ic: '🎓', lbl: 'Certificate', ...tiles.certificate },
+];

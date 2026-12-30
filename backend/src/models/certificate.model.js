@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { CERT_KIND } = require('../config/certificates');
 const { toJSON } = require('./plugins');
 
 const { ObjectId } = mongoose.Schema.Types;
@@ -12,6 +13,7 @@ const certificateSchema = new mongoose.Schema(
     student: { type: ObjectId, ref: 'User', required: true },
     studentName: { type: String, required: true },
     studentCode: { type: String, default: null }, // STU-00001
+    kind: { type: String, enum: Object.values(CERT_KIND), default: CERT_KIND.CODING }, // billing: a medical biller's
     dept: { type: String, required: true },
     deptName: { type: String, required: true },
     elements: { type: [String], default: [] }, // code sets printed on the certificate

@@ -42,7 +42,8 @@ const withMrn = (fields, mrn) => {
   const old = [...new Set([typed, chartHeader(fields.record).mrn])].filter((x) => x && x !== mrn && /\d/.test(x));
   const out = { ...fields, encounter: { ...encounter, mrn } };
   if (!old.length) return out;
-  const rx = new RegExp(`((?:${MRN_LABELS.join('|')})[ \\t]*[:#]?[ \\t]*)(?:${old.map(escapeRegex).join('|')})(?![A-Za-z0-9-])`, 'gi');
+  // Also "MRN / Acct TR1 / 71" and "Patient ID / MRN P1 / TR1" (face sheets).
+  const rx = new RegExp(`((?:${MRN_LABELS.join('|')})(?:[ \\t]*/[ \\t]*[A-Za-z]+)?[ \\t]*[:#]?[ \\t]*(?:[A-Za-z0-9-]+[ \\t]*/[ \\t]*)?)(?:${old.map(escapeRegex).join('|')})(?![A-Za-z0-9-])`, 'gi');
   TEXT_FIELDS.forEach((k) => {
     if (fields[k] !== undefined) out[k] = eachText(fields[k], (s) => s.replace(rx, (m, label) => label + mrn));
   });

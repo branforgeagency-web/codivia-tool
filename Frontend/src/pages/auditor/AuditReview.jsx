@@ -188,7 +188,8 @@ function AuditForm({
   const L = meta.limits;
   const { result, audit, findingTypes, chart } = data;
   const completed = audit.status === 'completed';
-  const [verdict, setVerdict] = useState(audit.verdict || '');
+  const noAuto = result.autoAccuracy == null; // no answer key and no AI score: the auditor sets the score
+  const [verdict, setVerdict] = useState(audit.verdict && !(noAuto && audit.verdict === 'agree') ? audit.verdict : noAuto ? 'adjusted' : '');
   const [score, setScore] = useState(
     audit.finalAccuracy != null && audit.verdict === 'adjusted' ? String(audit.finalAccuracy) : '',
   );
@@ -238,7 +239,7 @@ function AuditForm({
       (score === '' || Number(score) < 0 || Number(score) > 100)
     )
       errs.finalAccuracy = 'Enter the audited score (0–100).';
-    if (verdict === 'adjusted' && complete && !feedback.trim())
+    if (verdict === 'adjusted' && complete && !noAuto && !feedback.trim())
       errs.feedback = 'Explain the score adjustment to the student.';
     if (Object.keys(errs).length) return setFieldErrors(errs);
     setBusy(complete ? 'complete' : 'draft');
@@ -360,8 +361,9 @@ function AuditForm({
 
       <div className="au-sec">
         <h4>Score</h4>
+        {noAuto && <p className="ma-note">This chart has no answer key and no automatic score. Enter the score yourself.</p>}
         <div className="au-verdict" role="radiogroup" aria-label="Verdict">
-          {meta.verdicts.map((v) => (
+          {meta.verdicts.filter((v) => !(noAuto && v.key === 'agree')).map((v) => (
             <label key={v.key} className={verdict === v.key ? 'on' : ''}>
               <input
                 type="radio"
@@ -395,7 +397,7 @@ function AuditForm({
           <p className="ma-note">
             Official score after this audit:{' '}
             <b className={'acc-' + accTone(finalScore)}>{finalScore}%</b>
-            {finalScore !== result.autoAccuracy ? ` (auto ${result.autoAccuracy}%)` : ''}. The
+            {!noAuto && finalScore !== result.autoAccuracy ? ` (auto ${result.autoAccuracy}%)` : ''}. The
             student sees the score, your findings and feedback.
           </p>
         )}
@@ -697,7 +699,7 @@ function AppealPanel({ data, cfg, onSaved }) {
             />{' '}
             %{' '}
             <small className="muted">
-              (now {audit.finalAccuracy}%, auto {data.result.autoAccuracy}%)
+              (now {audit.finalAccuracy}%{data.result.autoAccuracy == null ? '' : `, auto ${data.result.autoAccuracy}%`})
             </small>
           </p>
           {error && (
@@ -866,6 +868,9 @@ function AuditPanel({ data, meta, onSaved }) {
       <AiAuditorReviews studentId={studentId} chartId={chartId} />
       <section className="card">
         <h3>Student’s work vs answer key</h3>
+        {!(chart.answerKey || []).length && (
+          <p className="ma-note">This chart has no answer key. Check each row against the documentation.</p>
+        )}
         {!result.submission && (
           <p className="ma-note">
             This chart was submitted before audits kept the full submission; showing the student’s
@@ -989,11 +994,11 @@ export default function AuditReview() {
         <div
           className={
             'wsx-ring ' +
-            (result.autoAccuracy >= 90 ? 'hi' : result.autoAccuracy >= 70 ? 'mid' : 'lo')
+            (result.autoAccuracy == null ? '' : result.autoAccuracy >= 90 ? 'hi' : result.autoAccuracy >= 70 ? 'mid' : 'lo')
           }
-          title="Automatic score"
+          title={result.autoAccuracy == null ? 'Not scored yet' : result.scoredBy === 'ai' ? 'Score from the AI analysis' : 'Automatic score'}
         >
-          {result.autoAccuracy}%
+          {result.autoAccuracy == null ? '—' : result.autoAccuracy + '%'}
         </div>
       </div>
       {done && (

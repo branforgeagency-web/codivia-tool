@@ -1,0 +1,29 @@
+/* Admin Bulk Upload */
+.bu-card { padding: 18px 20px; margin-bottom: 16px; }
+.bu-card h3 { margin: 0 0 10px; }
+.bu-card input[type='file'] { font-size: 13px; }
+.bu-note { background: var(--tone-fff7ed); border: 1px solid var(--tone-fdba74); border-radius: 10px; padding: 10px 13px; margin-bottom: 16px; font-size: 12.5px; line-height: 1.5; }
+.bu-fields { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
+.bu-fields > * { flex: 1 1 190px; min-width: 0; }
+.bu-fields > .bu-wide { flex-basis: 270px; }
+.bu-fields > * > span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+.bu select, .bu-table input:not([type='checkbox']) { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; background: var(--color-white); color: var(--ink); }
+.bu [aria-invalid='true'] { border-color: var(--tone-dc2626, #dc2626) !important; }
+.bu-hint { font-size: 12.5px; color: var(--muted); margin: 8px 0; }
+.bu-table { overflow-x: auto; max-height: 620px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; margin: 12px 0; }
+.bu-table table { min-width: 960px; }
+.bu-table th { position: sticky; top: 0; z-index: 1; background: var(--color-white); }
+.bu-table th, .bu-table td { padding: 8px 7px; vertical-align: top; text-align: left; font-size: 13px; }
+.bu-table small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.bu-table small.warn { color: var(--tone-9a6b12, #9a6b12); }
+.bu-table tr.off { opacity: .55; }
+.bu-table input.bu-age:not([type='checkbox']) { width: 60px; }
+.bu-table .bu-sex select { width: 72px; }
+.bu-table td:nth-child(7) select { min-width: 170px; }
+.bu-table .bu-title { min-width: 220px; }
+.bu pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow-y: auto; margin: 6px 0; font-size: 12px; }
+.bu-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 12px 0; font-size: 13px; }
+.bu-progress progress { flex: 1 1 200px; accent-color: var(--teal-d); }
+.bu-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.bu-plain { background: var(--color-white); border: 1px solid var(--line); color: var(--ink); }
+.bu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

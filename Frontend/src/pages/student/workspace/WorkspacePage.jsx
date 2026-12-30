@@ -174,7 +174,7 @@ export default function WorkspacePage() {
   const { dept, chartId } = useParams();
   const navigate = useNavigate();
   const { logout, retryCodeDB } = useSession();
-  const { session, stu, codeDB, dbStatus, submitChart, forgetResult } = useStudent();
+  const { session, stu, codeDB, dbStatus, submitChart, applyScore, forgetResult } = useStudent();
   const userId = session && session.user ? session.user.uid : ''; // device copies are kept per user
   const { ref: lists, error: refError, retry: retryRef } = useReference(); // option lists from the database
   const [loadError, setLoadError] = useState(''); // chart could not be loaded (not a 404)
@@ -961,6 +961,12 @@ export default function WorkspacePage() {
     toast(chart.auditFlow?.actions?.audit?.sent || 'Sent to auditor');
     await refreshResult(); // new state + buttons
   };
+  // The AI analysis scored this submission (chart without an answer key).
+  const onAiScore = (score) => {
+    setChart((c) => ({ ...c, result: { ...(c.result || {}), ...score } }));
+    setResult((x) => x && { ...x, result: { ...x.result, ...score } });
+    applyScore(chart.id, score);
+  };
   // "Correct my coding": take the chart back from the audit; Submit becomes "Continue audit".
   const pauseAudit = async () => {
     try {
@@ -1320,7 +1326,9 @@ export default function WorkspacePage() {
       )}
       {chart.result && !result && (
         <div className="chip score">
-          {chart.result.audit ? 'Audited score' : 'Last score'} {chart.result.accuracy}%
+          {chart.result.accuracy == null
+            ? 'Not scored yet'
+            : `${chart.result.audit ? 'Audited score' : chart.result.scoredBy === 'ai' ? 'AI score' : 'Last score'} ${chart.result.accuracy}%`}
         </div>
       )}
       {chart.result && !result && chart.auditFlow && chart.auditFlow.state && (
@@ -1525,10 +1533,13 @@ export default function WorkspacePage() {
             ? 'Audit result — ' + chart.id
             : chart.workType === 'review'
               ? 'Charges resubmitted'
-              : 'Chart scored'
+              : result.result.accuracy == null
+                ? 'Chart submitted'
+                : 'Chart scored'
       }
       flow={chart.auditFlow}
       aiChart={{ dept, chartId: chart.id }}
+      onAiScore={onAiScore}
       onRequestAudit={requestAudit}
       onReview={() => setResult(null)}
       onBack={() => navigate(deptQueuePath(dept))}
@@ -1756,7 +1767,7 @@ export default function WorkspacePage() {
               onRedo={redoChart}
               toast={toast}
               panel={hasAuditReview ? { open: auditOpen, onToggle: () => setAuditOpen((o) => !o), count: auditFindings } : null}
-              extra={<AiReviewLauncher dept={dept} chartId={chart.id} variant="bar" />}
+              extra={<AiReviewLauncher dept={dept} chartId={chart.id} variant="bar" onScore={onAiScore} />}
             />
           )}
           {!result && hasAuditReview && (
