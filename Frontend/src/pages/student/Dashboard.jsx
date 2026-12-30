@@ -79,7 +79,8 @@ export function Dashboard({ stu, reloadKey, onGoDept }) {
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
                           {d.certified ? 'Certified · ' : ''}
-                          {d.worked > 0 ? d.avg + '% avg accuracy' : 'Not started'}
+                          {d.worked > 0 ? d.avg + '% avg accuracy' : d.status === 'locked' ? 'Locked' : 'Not started'}
+                          {d.locked > 0 && ` · ${d.locked} locked`}
                         </div>
                       </button>
                     ))}

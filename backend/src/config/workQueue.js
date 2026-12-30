@@ -19,6 +19,8 @@ const QUEUE_TABS = Object.freeze([
   { key: 'deferred', label: 'Deferred' },
   { key: 'done', label: 'Completed' },
 ]);
+// Charts whose pack has ended (only shown when there are any). They are in no other tab.
+const LOCKED_TAB = Object.freeze({ key: 'locked', label: 'Locked' });
 
 // The option lists the workspace shows (defer reasons, transfer queues, remit codes, dispositions,
 // MS-DRGs …) are data: they live in the `referencelists` collection (GET /reference/work-queue).
@@ -64,6 +66,7 @@ module.exports = {
   WORK_STATUS,
   WORK_STATUS_LIST,
   QUEUE_TABS,
+  LOCKED_TAB,
   DENIAL_DECISIONS,
   POA_VALUES,
   CHARGE_SESSION,

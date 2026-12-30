@@ -165,7 +165,7 @@ const redoChart = async (student, deptKey, chartId) => {
 
 // The audit report of this chart, once the auditor has sent it (chart list "Report"): { subject, html, sentAt }.
 const getMyReport = async (student, deptKey, chartId) => {
-  await chartWorkService.findChart(student, deptKey, chartId); // via the module, so tests can stub access
+  await chartWorkService.findChart(student, deptKey, chartId, undefined, { allowLocked: true }); // also when the pack has ended; via the module, so tests can stub access
   const { audit, doc, labels } = await auditReport.loadReport(student._id, chartId);
   if (!audit.reportSentAt) throw new ApiError(httpStatus.NOT_FOUND, AUDIT_REPORT.student.notSent);
   return { doc, labels, text: AUDIT_REPORT.student, sentAt: audit.reportSentAt };

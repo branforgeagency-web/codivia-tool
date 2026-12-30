@@ -8,7 +8,7 @@ const { renderEmail, fill } = require('./render');
 const { emailEnabled } = require('./sender');
 const { sendToUser, appLink } = require('./notify');
 
-// Emails about the account itself: welcome (sign-up on the website or here), purchase confirmation, charts added and failed payment.
+// Emails about the account itself: welcome (sign-up on the website or here), purchase confirmation, charts added, package ending and failed payment.
 // Several places may ask for the same email (the website's call, the student's next visit), so each one
 // is claimed in the database first and goes out once.
 
@@ -90,10 +90,15 @@ const buildPaymentFailedEmail = ({ user, payment }) => {
   };
 };
 
+// One chart in a list; mrns: Map chart id → MRN.
+const chartLine = (c, mrns) => {
+  const level = (ALLOCATION_LEVELS.find((l) => l.key === c.difficulty) || { label: c.difficulty }).label;
+  return [c.id, mrns.get(c.id) && mrnLabel(mrns.get(c.id)), c.deptName, c.diseaseName, level].filter(Boolean).join(' · ');
+};
+
 // Pure. charts: [{ id, deptName, diseaseName, difficulty, expiresAt }]; mrns: Map chart id → MRN.
 const buildChartsAddedEmail = ({ user, charts, left, mrns }) => {
   const t = A.chartsAdded;
-  const levelOf = (key) => (ALLOCATION_LEVELS.find((l) => l.key === key) || { label: key }).label;
   const values = {
     count: String(charts.length),
     left: String(left),
@@ -105,9 +110,34 @@ const buildChartsAddedEmail = ({ user, charts, left, mrns }) => {
       heading: t.heading,
       intro: fill(t.intro, { student: nameOf(user) }),
       rows: rowsOf(t, values),
-      blocks: [{ title: t.labels.list, list: charts.map((c) => [c.id, mrns.get(c.id) && mrnLabel(mrns.get(c.id)), c.deptName, c.diseaseName, levelOf(c.difficulty)].filter(Boolean).join(' · ')) }],
+      blocks: [{ title: t.labels.list, list: charts.map((c) => chartLine(c, mrns)) }],
       next: t.next,
       link: { href: appLink(t.path), label: t.labels.button },
+    }),
+  };
+};
+
+// Pure. charts = the ones that lock when the pack ends; unchosen = the balance that is lost then.
+const buildPackEndingEmail = ({ user, pack, charts, unchosen, mrns }) => {
+  const t = A.packEnding;
+  const values = {
+    student: nameOf(user),
+    item: pack.name || 'your package',
+    expiresAt: date(pack.expiresAt),
+    locking: charts.length ? String(charts.length) : '',
+    unchosen: unchosen ? String(unchosen) : '',
+  };
+  const list = charts.slice(0, t.listMax).map((c) => chartLine(c, mrns));
+  if (charts.length > t.listMax) list.push(fill(t.more, { n: charts.length - t.listMax }));
+  return {
+    subject: fill(t.subject, values),
+    ...renderEmail({
+      heading: t.heading,
+      intro: fill(t.intro, values),
+      rows: rowsOf(t, values),
+      blocks: list.length ? [{ title: t.labels.list, list }] : [],
+      next: [unchosen > 0 && t.nextUnchosen, charts.length > 0 && t.nextLock].filter(Boolean).join(' '),
+      link: { href: appLink(unchosen > 0 ? t.pathChoose : t.path), label: unchosen > 0 ? t.labels.choose : t.labels.button },
     }),
   };
 };
@@ -162,4 +192,7 @@ const chartsAddedEmail = (userId, { charts, left }) =>
     return sendToUser(userId, (user) => buildChartsAddedEmail({ user, charts, left, mrns }));
   });
 
-module.exports = { buildWelcomeEmail, buildPurchaseEmail, buildPaymentFailedEmail, buildChartsAddedEmail, chartsAddedEmail, welcomeEmail, purchaseEmails, paymentFailedEmail };
+// The caller has claimed it (packReminder.service.js).
+const packEndingEmail = (userId, data) => quietly('package ending', () => sendToUser(userId, (user) => buildPackEndingEmail({ user, ...data })));
+
+module.exports = { buildWelcomeEmail, buildPurchaseEmail, buildPaymentFailedEmail, buildChartsAddedEmail, buildPackEndingEmail, chartsAddedEmail, packEndingEmail, welcomeEmail, purchaseEmails, paymentFailedEmail };

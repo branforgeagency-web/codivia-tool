@@ -5,7 +5,7 @@ const STORE_TEXT = Object.freeze({
   title: 'Buy Charts',
   subtitle: 'Buy a package, then choose your charts.',
   packagesTitle: 'Buy charts',
-  packagesNote: 'You choose the charts after paying, from any department, system, disease and difficulty.',
+  packagesNote: 'You choose the charts after paying, from any department, system, disease and difficulty. When the access days end, the charts you chose are locked and charts you have not chosen are lost.',
   noPackages: 'No packages are on sale right now.',
   freeBalance: 'You still have {left} chart(s) in your balance. You can choose charts without paying.',
   off: 'Buying is not available right now. Please try again later.',

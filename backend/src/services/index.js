@@ -36,6 +36,7 @@ module.exports.purchaseService = require('./purchase.service');
 module.exports.purchaseGrantService = require('./purchaseGrant.service');
 module.exports.studentAccessService = require('./studentAccess.service');
 module.exports.chartPickService = require('./chartPick.service');
+module.exports.packReminderService = require('./packReminder.service');
 module.exports.couponService = require('./coupon.service');
 module.exports.homePaymentService = require('./homePayment.service');
 module.exports.storeService = require('./store.service');

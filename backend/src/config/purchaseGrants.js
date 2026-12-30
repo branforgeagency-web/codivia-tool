@@ -12,16 +12,16 @@ const GRANT_STATES = Object.freeze({
   refunded: { label: 'Refunded', tone: 'warn' },
 });
 
-// Shown on a chart row (and returned by the API) when the only pack that covers it has ended.
+// Shown on a locked chart row (and returned by the API) when the only pack that covers it has ended.
 // {date} = the expiry / refund date, {pack} = the package name.
 const CHART_LOCKS = Object.freeze({
   expired: {
     label: 'Access expired',
-    hint: 'Your {pack} access ended on {date}. Your saved work and scores are kept; buy a package in My Purchases to get this chart again.',
+    hint: 'Your {pack} access ended on {date}. Your saved work and scores are kept. Unlock it with 1 chart from your balance.',
   },
   refunded: {
     label: 'Refunded',
-    hint: 'The {pack} purchase was refunded on {date}, so this chart is closed. Your scores are kept.',
+    hint: 'The {pack} purchase was refunded on {date}, so this chart is locked. Your scores are kept. Unlock it with 1 chart from your balance.',
   },
 });
 

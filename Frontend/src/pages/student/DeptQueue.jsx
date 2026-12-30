@@ -1,26 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ListLoading } from '../../components/ui/ListLoading.jsx';
 import { DiseaseSelect } from '../../components/diseases/DiseaseSelect.jsx';
 import { SystemSelect } from '../../components/diseases/SystemSelect.jsx';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { PageLoader } from '../../components/ui/PageLoader.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
 import { StatCard } from '../../components/ui/StatCard.jsx';
 import { ELEMENT_LABELS } from '../../config/constants.js';
+import { useSession } from '../../context/SessionContext.jsx';
 import { useStudent } from '../../context/StudentContext.jsx';
 import { useApiList } from '../../hooks/useApiList.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import { PATHS, coderPath, studentReportPath } from '../../routes/paths.js';
 import { post } from '../../services/apiHelper.js';
-import { MY_CHART_REDO, MY_DEPT_CHARTS } from '../../services/endpoints.js';
+import { MY_CHART_REDO, MY_DEPT_CHARTS, MY_PICKS, MY_PICK_UNLOCK } from '../../services/endpoints.js';
 import { errorText } from '../../utils/apiError.js';
 import { useReference, workTypeInfo } from '../../hooks/useReference.js';
+import './choose-charts.css';
 
 // ---- Student: one department's chart queue ----
 // Data: GET /my-charts/:dept/charts — the signed-in student's allocated charts, 10 per page.
-// Tabs follow the student's own work (To do / Deferred / Completed), chips filter by work type
+// Tabs follow the student's own work (To do / Deferred / Completed); Locked = charts whose package has
+// ended (Unlock spends the balance; score and audit report stay readable). Chips filter by work type
 // (new chart, charge review, denial, DRG validation), search covers chart ID, patient and header.
 const TYPE_TONE = {
   navy: { color: 'var(--navy)', background: 'var(--tone-eef1f4)', border: 'var(--tone-dfe4ea)' },
@@ -137,7 +140,29 @@ function AuditActions({ c, buttons, onOpen, onRedo, reportText, onReport }) {
   );
 }
 
-function Cell({ col, c, t, onOpen, buttons, onRedo, reportText, onReport }) {
+// Locked chart: the audit report stays readable, Unlock spends 1 chart (or leads to Buy charts).
+function LockedActions({ c, unlock, onUnlock, reportText, onReport }) {
+  return (
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      {unlock.left > 0 ? (
+        <button className="btn btn-teal" style={{ whiteSpace: 'nowrap' }} title={c.access.hint} onClick={() => onUnlock(c)}>
+          <i className="bi bi-unlock" aria-hidden="true" /> {unlock.text.one}
+        </button>
+      ) : (
+        <Link className="btn btn-teal" style={{ whiteSpace: 'nowrap', textDecoration: 'none' }} title={c.access.hint} to={PATHS.buyCharts}>
+          {unlock.text.buy}
+        </Link>
+      )}
+      {c.reportSentAt && reportText && (
+        <button className="btn btn-ghost" style={{ whiteSpace: 'nowrap' }} title={reportText.hint} onClick={() => onReport(c)}>
+          <i className="bi bi-envelope-paper" aria-hidden="true" /> {reportText.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Cell({ col, c, t, onOpen, buttons, onRedo, reportText, onReport, unlock, onUnlock }) {
   switch (col) {
     case 'mrn':
       return (
@@ -178,12 +203,7 @@ function Cell({ col, c, t, onOpen, buttons, onRedo, reportText, onReport }) {
         </>
       );
     case 'action':
-      if (c.access)
-        return (
-          <button className="btn btn-ghost" style={{ whiteSpace: 'nowrap' }} disabled title={c.access.hint}>
-            <i className="bi bi-lock" aria-hidden="true" /> {c.access.label}
-          </button>
-        );
+      if (c.access) return unlock ? <LockedActions c={c} unlock={unlock} onUnlock={onUnlock} reportText={reportText} onReport={onReport} /> : null;
       if (c.auditActions && buttons) return <AuditActions c={c} buttons={buttons} onOpen={onOpen} onRedo={onRedo} reportText={reportText} onReport={onReport} />;
       return (
         <button className={'btn ' + (c.accuracy !== null ? 'btn-ghost' : 'btn-teal')} style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c)}>
@@ -198,6 +218,8 @@ function Cell({ col, c, t, onOpen, buttons, onRedo, reportText, onReport }) {
 export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   const [q, setQ] = useState('');
   const [redo, setRedo] = useState(null); // the chart whose Redo is being confirmed
+  const [ask, setAsk] = useState(null); // what is being unlocked: { chart } or { all: true }
+  const { refreshAllocations } = useSession();
   const navigate = useNavigate();
   const openReport = (c) => navigate(studentReportPath(dept, c.id)); // audit report page
   const [status, setStatus] = useState('todo');
@@ -208,6 +230,16 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   const { ref } = useReference(); // work-type labels from the database
   // Reload when a chart is submitted (results change), so scores and counts stay current.
   const list = useApiList(MY_DEPT_CHARTS(dept), { params: { status, type, disease, search, sort }, reloadKey: Object.keys(results).length });
+
+  // Nothing open here, only locked charts: start on that tab. Back to To do once none are locked.
+  const sums = list.data && list.data.summary;
+  const landed = useRef(false);
+  useEffect(() => {
+    if (!sums) return;
+    if (!landed.current && !sums.assigned && sums.locked) setStatus('locked');
+    landed.current = true;
+    if (!sums.locked) setStatus((s) => (s === 'locked' ? 'todo' : s));
+  }, [sums]);
 
   if (list.error && !list.data) {
     return (
@@ -225,6 +257,9 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
   const sum = list.data.summary;
   const charts = list.results;
   const columns = list.data.columns || [];
+  const unlock = list.data.unlock; // { count, left, text }, null when nothing is locked
+  const asking = unlock && ask;
+  const askCount = asking ? (ask.all ? unlock.count : 1) : 0;
   const picked = !!disease && disease !== ((list.data.diseases || [])[0] || {}).key; // one disease, not all
 
   return (
@@ -286,6 +321,23 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
             )}
           </span>
         </div>
+        {status === 'locked' && unlock && (
+          <div className="cc-banner queue-unlock" role="status">
+            <span>
+              {unlock.text.note}
+              {unlock.left > 0 && unlock.left < unlock.count && ' ' + unlock.text.short.replace('{left}', unlock.left).replace('{n}', unlock.count)}
+            </span>
+            {unlock.left >= unlock.count ? (
+              <button type="button" className="btn btn-teal" onClick={() => setAsk({ all: true })}>
+                {unlock.text.all} ({unlock.count})
+              </button>
+            ) : (
+              <Link className="btn btn-teal" to={PATHS.buyCharts}>
+                {unlock.text.buy}
+              </Link>
+            )}
+          </div>
+        )}
         {/* Filter / search / sort switch: old rows fade under a spinner until the new list arrives. */}
         <ListLoading list={list} label="Loading charts…">
           <div className="queue-table-scroll" role="region" aria-label="Chart queue" tabIndex={0}>
@@ -307,7 +359,7 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
                     <tr key={c.id}>
                       {columns.map((h) => (
                         <td key={h.key}>
-                          <Cell col={h.key} c={c} t={t} onOpen={onOpen} buttons={list.data.auditButtons} onRedo={setRedo} reportText={list.data.reportText} onReport={openReport} />
+                          <Cell col={h.key} c={c} t={t} onOpen={onOpen} buttons={list.data.auditButtons} onRedo={setRedo} reportText={list.data.reportText} onReport={openReport} unlock={unlock} onUnlock={(chart) => setAsk({ chart })} />
                         </td>
                       ))}
                     </tr>
@@ -318,9 +370,9 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
           </div>
           {list.total === 0 ? (
             <div style={{ textAlign: 'center', padding: '14px', color: 'var(--muted)', fontSize: 13 }}>
-              <strong>{!sum.assigned ? 'No open charts here' : picked ? 'No charts of this system or disease in this tab' : status === 'deferred' ? 'Nothing deferred' : status === 'done' ? 'No completed charts yet' : 'No matching charts'}</strong>
-              <p>{!sum.assigned ? 'Choose charts for this department on the Choose Charts page, or ask your trainer.' : picked ? 'Try another tab, system or disease.' : search || type !== 'all' ? 'Try a different search.' : status === 'todo' ? 'Everything in this list is worked. Nice!' : ''}</p>
-              {sum.assigned > 0 && (search || type !== 'all' || picked) && (
+              <strong>{!sum.assigned && status !== 'locked' ? 'No open charts here' : picked ? 'No charts of this system or disease in this tab' : status === 'deferred' ? 'Nothing deferred' : status === 'done' ? 'No completed charts yet' : 'No matching charts'}</strong>
+              <p>{!sum.assigned && status !== 'locked' ? 'Choose charts for this department on the Choose Charts page, or ask your trainer.' : picked ? 'Try another tab, system or disease.' : search || type !== 'all' ? 'Try a different search.' : status === 'todo' ? 'Everything in this list is worked. Nice!' : ''}</p>
+              {(sum.assigned > 0 || status === 'locked') && (search || type !== 'all' || picked) && (
                 <button
                   className="btn btn-ghost"
                   onClick={() => {
@@ -340,6 +392,33 @@ export function DeptQueue({ dept, results, onBack, onOpen, onRedone }) {
           )}
         </ListLoading>
       </div>
+      {asking && (
+        <ConfirmDialog
+          title={ask.all ? `Unlock ${askCount} chart${askCount === 1 ? '' : 's'}?` : `Unlock ${ask.chart.id}?`}
+          subtitle={d.name}
+          tone="warn"
+          warning={unlock.text.confirmNote}
+          confirmLabel={ask.all ? unlock.text.all : unlock.text.one}
+          busyLabel="Unlocking…"
+          onConfirm={async () => {
+            try {
+              await (ask.all ? post(MY_PICK_UNLOCK, { dept, left: unlock.left }) : post(MY_PICKS, { charts: [ask.chart.id], left: unlock.left }));
+            } catch (e) {
+              list.reload();
+              throw new Error(errorText(e, 'Could not unlock. Please try again.'));
+            }
+          }}
+          onDone={() => {
+            list.reload();
+            refreshAllocations();
+          }}
+          onClose={() => setAsk(null)}
+        >
+          <p className="cc-ask">
+            You will have <b>{unlock.left - askCount}</b> left to choose.
+          </p>
+        </ConfirmDialog>
+      )}
       {redo && list.data.auditButtons && (
         <ConfirmDialog
           title={list.data.auditButtons.redo.title}

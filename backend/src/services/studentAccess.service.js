@@ -5,8 +5,8 @@ const { chartsOf, deptsOf, grantsOf, isGrantOpen, packView, lockOf } = require('
 
 // ---------- Which charts a student can open in a department ----------
 // Sources: the admin allocation (never ends) + purchase grants (end on expiry / refund).
-// A chart is open when any open source covers it. Charts only ended packs cover are left out of the
-// lists (scores stay on My Progress); access(id) still says why, for a direct link to one.
+// A chart is open when any open source covers it. Charts only ended packs cover are `locked`: never in
+// `charts`, `match` or the counts, but listed as locked in My Charts; access(id) says why.
 
 // A pack's charts in one department (kept by chart ID), or null when it has none there.
 const grantScope = (g, dept) => {
@@ -18,7 +18,7 @@ const grantScope = (g, dept) => {
 
 /**
  * One department for one student. levels = countLevels() result.
- * → { charts: [{ _id, position }], open: Set, access(id) → null | lock, has(chart), match, packs, range, level, pool, assigned, anyOpen }
+ * → { charts: [{ _id, position }], locked: [{ _id, position }], open: Set, access(id) → null | lock, has(chart), match, packs, range, level, pool, assigned, anyOpen }
  */
 const buildAccess = async ({ dept, allocation, grants, levels, now = new Date() }) => {
   const poolFor = (a) => poolOf(levels, { ...a, dept });
@@ -41,6 +41,7 @@ const buildAccess = async ({ dept, allocation, grants, levels, now = new Date() 
   const admin = sources.find((s) => s.admin);
   return {
     charts,
+    locked: found.filter((c) => locks.has(c._id)),
     open,
     access: (id) => locks.get(id) || null,
     has: (c) => ids.has(c._id),

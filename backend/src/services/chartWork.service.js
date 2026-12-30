@@ -22,15 +22,15 @@ const DUPLICATE_KEY = 11000;
 const MAX_TIME_SPENT = 24 * 60 * 60; // seconds
 
 // The chart if the student's allocation or one of their packs covers it (404 otherwise); a chart only
-// ended packs cover is closed (403 with the reason).
-const findChart = async (student, deptKey, chartId, select = '_id dept deptName position difficulty disease workType') => {
+// ended packs cover is locked (403 with the reason). allowLocked: only for reading a result the student earned.
+const findChart = async (student, deptKey, chartId, select = '_id dept deptName position difficulty disease workType', { allowLocked = false } = {}) => {
   const filter = { _id: chartId };
   if (deptKey) filter.dept = deptKey;
   const chart = await Chart.findOne(filter).select(select).lean();
   if (!chart) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
   const access = await chartAccess(student, chart);
   if (!access) throw new ApiError(httpStatus.NOT_FOUND, 'Chart not found in your allocation');
-  if (!access.open) throw new ApiError(httpStatus.FORBIDDEN, access.hint, [{ field: 'access', message: access.label }]);
+  if (!access.open && !allowLocked) throw new ApiError(httpStatus.FORBIDDEN, access.hint, [{ field: 'access', message: access.label }]);
   return chart;
 };
 

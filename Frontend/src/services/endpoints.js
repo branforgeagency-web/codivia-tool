@@ -49,6 +49,7 @@ export const STORE_VERIFY = `${STORE}/verify`; // POST Razorpay's signed answer 
 export const MY_PICKS = '/my-picks'; // GET balance, packs, departments, limits; POST { charts }
 export const MY_PICK_CHARTS = `${MY_PICKS}/charts`; // GET ?dept=&disease=&level=&state=&search=&page=&limit=
 export const MY_PICK_NEXT = `${MY_PICKS}/next`; // POST { dept, disease, level, count }
+export const MY_PICK_UNLOCK = `${MY_PICKS}/unlock`; // POST { dept, left }: every locked chart of a department
 export const MY_PICK = (chartId) => `${MY_PICKS}/${encodeURIComponent(chartId)}`; // DELETE an unopened chart
 export const MY_PROGRESS = '/my-progress';
 // A student's saved chart scores: { results: { chartId: {...} } }

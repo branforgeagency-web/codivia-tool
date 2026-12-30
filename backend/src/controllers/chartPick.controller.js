@@ -17,8 +17,12 @@ const pickNext = async (req, res) => {
   res.status(httpStatus.OK).json(await chartPickService.pickNext(req.user, req.body));
 };
 
+const unlockCharts = async (req, res) => {
+  res.status(httpStatus.OK).json(await chartPickService.unlockCharts(req.user, req.body));
+};
+
 const removePick = async (req, res) => {
   res.status(httpStatus.OK).json(await chartPickService.removePick(req.user, req.params.chartId));
 };
 
-module.exports = { getOverview, getCharts, pickCharts, pickNext, removePick };
+module.exports = { getOverview, getCharts, pickCharts, pickNext, unlockCharts, removePick };
