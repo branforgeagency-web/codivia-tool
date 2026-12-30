@@ -9,6 +9,7 @@ import { useSession } from '../context/SessionContext.jsx';
 import { StudentProvider } from '../context/StudentContext.jsx';
 import { AdminLayout } from '../layouts/AdminLayout.jsx';
 import { AuditorLayout } from '../layouts/AuditorLayout.jsx';
+import { BillerLayout } from '../layouts/BillerLayout.jsx';
 import { StudentLayout } from '../layouts/StudentLayout.jsx';
 import { PATHS, deptQueuePath } from './paths.js';
 
@@ -34,6 +35,7 @@ const AdminDepartments = lazy(() => import('../pages/admin/Departments.jsx'));
 const AdminCharts = lazy(() => import('../pages/admin/Charts.jsx'));
 const AdminStudents = lazy(() => import('../pages/admin/Students.jsx'));
 const AdminUpload = lazy(() => import('../pages/admin/Upload.jsx'));
+const AdminBulkUpload = lazy(() => import('../pages/admin/BulkUpload.jsx'));
 const AdminQueries = lazy(() => import('../pages/admin/Queries.jsx'));
 const AdminActivity = lazy(() => import('../pages/admin/Activity.jsx'));
 const AdminAudit = lazy(() => import('../pages/admin/AuditLog.jsx'));
@@ -49,7 +51,10 @@ const AuditorStudents = lazy(() => import('../pages/auditor/AuditorStudents.jsx'
 const AuditReview = lazy(() => import('../pages/auditor/AuditReview.jsx'));
 const AuditorReportPage = lazy(() => import('../pages/auditor/AuditReportPage.jsx'));
 
-// medical billing pages (own folder: pages/billing), for students with billing access
+// medical billing pages (own folder: pages/billing), for billers = students with billing access
+const BillingDashboard = lazy(() => import('../pages/billing/dashboard/BillingDashboard.jsx'));
+const BillingPurchases = lazy(() => import('../pages/billing/purchases/BillingPurchases.jsx'));
+const BillingCertificate = lazy(() => import('../pages/billing/certificate/BillingCertificate.jsx'));
 const BillingClaims = lazy(() => import('../pages/billing/claims/ClaimsList.jsx'));
 const BillingWorkarea = lazy(() => import('../pages/billing/workarea/BillingWorkarea.jsx'));
 const BillingClaimEdit = lazy(() => import('../pages/billing/claim-edit/ClaimEdit.jsx'));
@@ -70,8 +75,6 @@ function StudentHome() {
 }
 
 function StudentRoutes() {
-  const { session } = useSession();
-  const billing = Boolean(session.user.billingAccess);
   return (
     <Routes>
       <Route element={<StudentProvider />}>
@@ -93,12 +96,29 @@ function StudentRoutes() {
           <Route path={PATHS.myPurchasesBuy} element={<MyPurchases tab="buy" />} />
           <Route path={PATHS.resume} element={<ResumeBuilder />} />
           <Route path={PATHS.profile} element={<MyProfile />} />
-          {billing && <Route path={PATHS.billingClaims} element={<BillingClaims />} />}
         </Route>
         <Route path={PATHS.charts + '/:dept/:chartId'} element={<Coder />} />
-        {billing && <Route path={PATHS.billingClaims + '/:accountId'} element={<BillingWorkarea />} />}
-        {billing && <Route path={PATHS.billingClaims + '/:accountId/claim/:invoice'} element={<BillingClaimEdit />} />}
         <Route path="*" element={<StudentHome />} />
+      </Route>
+    </Routes>
+  );
+}
+
+// Medical biller: billing screens only. Any coding address opens the billing dashboard.
+function BillerRoutes() {
+  return (
+    <Routes>
+      <Route element={<StudentProvider />}>
+        <Route element={<BillerLayout />}>
+          <Route path={PATHS.dashboard} element={<BillingDashboard />} />
+          <Route path={PATHS.billingClaims} element={<BillingClaims />} />
+          <Route path={PATHS.myPurchases} element={<BillingPurchases />} />
+          <Route path={PATHS.certificate} element={<BillingCertificate />} />
+          <Route path={PATHS.profile} element={<MyProfile billing />} />
+        </Route>
+        <Route path={PATHS.billingClaims + '/:accountId'} element={<BillingWorkarea />} />
+        <Route path={PATHS.billingClaims + '/:accountId/claim/:invoice'} element={<BillingClaimEdit />} />
+        <Route path="*" element={<Navigate to={PATHS.dashboard} replace />} />
       </Route>
     </Routes>
   );
@@ -114,6 +134,7 @@ function AdminRoutes() {
         <Route path="charts" element={<AdminCharts />} />
         <Route path="students" element={<AdminStudents />} />
         <Route path="upload" element={<AdminUpload />} />
+        <Route path="bulk-upload" element={<AdminBulkUpload />} />
         <Route path="queries" element={<AdminQueries />} />
         <Route path="activity" element={<AdminActivity />} />
         <Route path="audit" element={<AdminAudit />} />
@@ -154,7 +175,7 @@ export function AppRoutes() {
   return (
     <ErrorBoundary resetKey={pathname}>
       <Suspense fallback={<RouteLoading />}>
-        {session.role === 'student' && <StudentRoutes />}
+        {session.role === 'student' && (session.user.billingAccess ? <BillerRoutes /> : <StudentRoutes />)}
         {session.role === 'admin' && <AdminRoutes />}
         {session.role === 'auditor' && <AuditorRoutes />}
         {!['student', 'admin', 'auditor'].includes(session.role) && (

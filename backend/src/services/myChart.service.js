@@ -1,6 +1,6 @@
 const { Allocation, Certificate, Chart, ChartAudit, ChartResult, ChartWork, Department } = require('../models');
 const { OPEN_DEPARTMENT } = require('../config/departments');
-const { CERT_THRESHOLD } = require('../config/certificates');
+const { CERT_THRESHOLD, CODING_CERTIFICATE } = require('../config/certificates');
 const { AUDIT_REPORT, STUDENT_AUDIT_ACTIONS } = require('../config/auditors');
 const { LOCKED_TAB, QUEUE_TABS, WORK_STATUS, WORK_TYPES, WORK_TYPE_LIST } = require('../config/workQueue');
 const chartWorkService = require('./chartWork.service');
@@ -33,7 +33,11 @@ const { MSDRG_TEXT } = require('../config/msdrg');
 // ---------- Student "My Charts" ----------
 // Only the signed-in student's own allocated departments and charts. Never returns answer keys.
 
-const average = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0);
+// null = submitted but not scored yet: left out of the average.
+const average = (all) => {
+  const list = all.filter((n) => n != null);
+  return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
+};
 const notAllocated = () => new ApiError(httpStatus.NOT_FOUND, 'This department is not allocated to you');
 
 // locked = nothing open here, only charts of ended packs.
@@ -124,7 +128,7 @@ const buildCards = async (student) => {
 const overallStats = async (student) => {
   const [[scores], certificates] = await Promise.all([
     ChartResult.aggregate([{ $match: { student: student._id } }, { $group: { _id: null, n: { $sum: 1 }, avg: { $avg: '$accuracy' } } }]),
-    Certificate.find({ student: student._id }).select('dept').lean(),
+    Certificate.find({ student: student._id, ...CODING_CERTIFICATE }).select('dept').lean(),
   ]);
   return {
     totalWorked: scores ? scores.n : 0,
@@ -352,6 +356,7 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
         ...queueColumns(c),
         tab: tabOf(work, !!score),
         access: scope.access(c._id), // null = open; else { key: expired | refunded, label, hint, at }
+        submitted: Boolean(score), // true with accuracy null = not scored yet (chart without an answer key)
         accuracy: score ? score.accuracy : null,
         audited: Boolean(score && score.audit), // an auditor reviewed this submission
         auditState: studentAuditState(score, auditOf.get(c._id)), // { key, label, tone, hint } or null (not submitted)

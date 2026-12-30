@@ -80,7 +80,7 @@ const chartColumns = (deptName) => [
     sortValue: (r) => (r.audit ? 1 : 0),
     render: (r) =>
       r.audit ? (
-        <span title={`${r.audit.auditorName} · auto ${r.audit.autoAccuracy}%`}>{r.audit.verdict === 'adjusted' ? `Adjusted from ${r.audit.autoAccuracy}%` : 'Agreed'}</span>
+        <span title={r.audit.auditorName + (r.audit.autoAccuracy == null ? '' : ` · auto ${r.audit.autoAccuracy}%`)}>{r.audit.autoAccuracy == null ? 'Scored by auditor' : r.audit.verdict === 'adjusted' ? `Adjusted from ${r.audit.autoAccuracy}%` : 'Agreed'}</span>
       ) : (
         <span className="pf-none">—</span>
       ),

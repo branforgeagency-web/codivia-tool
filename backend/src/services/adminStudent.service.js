@@ -70,7 +70,7 @@ const buildCards = async () => {
     PurchaseGrant.find({ student: { $in: ids } }).select('student free mode chartCount charts.dept expiresAt revokedAt').lean(),
     ChartResult.aggregate([
       { $match: { student: { $in: ids } } },
-      { $group: { _id: { student: '$student', dept: '$dept' }, n: { $sum: 1 }, sum: { $sum: '$accuracy' } } },
+      { $group: { _id: { student: '$student', dept: '$dept' }, n: { $sum: 1 }, scored: { $sum: { $cond: [{ $gte: ['$accuracy', 0] }, 1, 0] } }, sum: { $sum: '$accuracy' } } }, // scored: accuracy null = not scored yet
     ]),
     countLevels(),
     Department.find(LISTED_DEPARTMENT).select('name order').lean(),
@@ -81,7 +81,7 @@ const buildCards = async () => {
   const allocBy = groupBy(allocations, 'student');
   const grantsBy = groupBy(grants, 'student');
   const now = new Date();
-  const scoresBy = groupBy(scores.map((s) => ({ ...s._id, n: s.n, sum: s.sum })), 'student');
+  const scoresBy = groupBy(scores.map((s) => ({ ...s._id, n: s.n, scored: s.scored, sum: s.sum })), 'student');
 
   return students.map((s) => {
     const myScores = scoresBy.get(String(s._id)) || [];
@@ -129,7 +129,7 @@ const buildCards = async () => {
     const progress = {
       worked,
       allocated: depts.reduce((n, d) => n + d.assigned, 0),
-      avg: average(myScores.reduce((n, x) => n + x.sum, 0), worked),
+      avg: average(myScores.reduce((n, x) => n + x.sum, 0), myScores.reduce((n, x) => n + x.scored, 0)),
     };
     const view = studentView(s);
     const status = view.accountStatus === USER_STATUS.DISABLED ? 'disabled' : !depts.length && balance.total === balance.free ? 'unallocated' : worked > 0 ? 'active' : 'idle';

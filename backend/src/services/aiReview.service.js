@@ -5,6 +5,7 @@ const { settingOf } = require('../config/codingSettings');
 const { WORK_LIMITS } = require('../config/workQueue');
 const ai = require('../ai');
 const { findChart } = require('./chartWork.service');
+const certificateService = require('./certificate.service');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 
@@ -29,7 +30,7 @@ const chartSetting = async (chart) => {
   return settingOf(chart, dept?.elements || []);
 };
 
-const deps = { generate: ai.generate, configured: ai.aiConfigured, prompt: (setting) => AI_REVIEW_PROMPTS[setting] || '', chartSetting, findChart };
+const deps = { generate: ai.generate, configured: ai.aiConfigured, prompt: (setting) => AI_REVIEW_PROMPTS[setting] || '', chartSetting, findChart, issueCertificate: certificateService.issueIfEarned };
 
 const promptFor = async (chart) => String(deps.prompt(await deps.chartSetting(chart)) || '').trim();
 
@@ -105,11 +106,31 @@ const takeSlot = async (base, first = 1) => {
   return null;
 };
 
+// The score in the AI's answer (config AI_REVIEW_VIEW.summary.score), 0 to 100, or null when it has none.
+const aiScoreOf = (data) => {
+  const v = AI_REVIEW_VIEW.summary.score.split('.').reduce((o, k) => (o == null ? o : o[k]), data);
+  const n = v == null || v === '' || typeof v === 'boolean' ? NaN : Number(v);
+  return n >= 0 && n <= 100 ? Math.round(n) : null;
+};
+
+// A chart without an answer key is not scored on submit (accuracy null): the first AI analysis of that
+// submission scores it. Charts with a key, audited charts and newer submissions are never touched.
+// Returns { accuracy, scoredBy } when it set the score, else null.
+const scoreFromAi = async (student, chart, result, data) => {
+  if (result.accuracy !== null) return null;
+  const accuracy = aiScoreOf(data);
+  if (accuracy === null) return null;
+  const { modifiedCount } = await ChartResult.updateOne({ student: student._id, chart: chart._id, at: result.at, accuracy: null }, { $set: { accuracy, scoredBy: 'ai' } });
+  if (!modifiedCount) return null;
+  await deps.issueCertificate(student, chart.dept, chart.deptName);
+  return { accuracy, scoredBy: 'ai' };
+};
+
 /** POST …/ai-reviews: run one analysis of the latest submission; returns the run + the new status. */
 const runMyReview = async (student, deptKey, chartId) => {
   const chart = await deps.findChart(student, deptKey, chartId, CHART_FIELDS);
   await expireStale(student._id, chartId);
-  const result = await ChartResult.findOne({ student: student._id, chart: chartId }).select('at attempt round submission').lean();
+  const result = await ChartResult.findOne({ student: student._id, chart: chartId }).select('at attempt round submission accuracy').lean();
   const prompt = await promptFor(chart);
   const before = statusOf(result, await historyOf(student._id, chartId), prompt);
   if (!before.enabled) throw new ApiError(before.running || !before.left ? httpStatus.CONFLICT : httpStatus.BAD_REQUEST, before.reason);
@@ -157,7 +178,12 @@ const runMyReview = async (student, deptKey, chartId) => {
       { $push: { activity: { $each: [{ at: new Date(), kind: 'ai', text: 'AI analysis run ' + run.slot }], $slice: -WORK_LIMITS.activity } } }
     );
     const runs = await historyOf(student._id, chartId);
-    return { run: view(done), status: statusOf(result, runs, prompt) };
+    // The analysis is saved either way: a problem while scoring must not turn it into a failed run.
+    const score = await scoreFromAi(student, chart, result, done.data).catch((e) => {
+      console.error('[ai-review] could not save the AI score:', e.message);
+      return null;
+    });
+    return { run: view(done), status: statusOf(result, runs, prompt), score };
   } catch (e) {
     // Not counted: the slot is given back; the failure stays in the history.
     await AiReview.updateOne({ _id: run._id }, { $set: { status: AI_REVIEW_STATUS.FAILED, error: String(e.message).slice(0, 500), durationMs: Date.now() - started, finishedAt: new Date() }, $unset: { slot: 1 } });

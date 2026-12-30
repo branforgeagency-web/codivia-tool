@@ -153,6 +153,9 @@ const STUDENT_HIDDEN_RESULT_FIELDS = Object.freeze(['submission', 'checks', 'mis
 // Score screen actions and wording (sent with the chart as `auditFlow`).
 const RESULT_ACTIONS = Object.freeze({
   note: 'Your coding has been scored. Send it to your auditor: the issues they find appear on this chart once the audit is done.',
+  // Chart without an answer key: no score until the AI analysis (or the auditor) gives one.
+  unscoredNote: 'This chart has no score yet. Run “Validate using AI” to get your score, or send it to your auditor to be scored.',
+  aiScoredNote: 'This score comes from the AI analysis and can be wrong. Send the chart to your auditor for the final score.',
   ai: { label: 'Validate using AI', hint: 'Coming soon', enabled: false },
   audit: {
     label: 'Submit to Audit',
@@ -283,7 +286,7 @@ const AUDIT_REPORT = Object.freeze({
       verified: 'Verified & completed',
     },
     scores: { auto: 'Automatic score', final: 'Final audited score', verdict: 'Auditor decision', findings: 'Findings' },
-    verdicts: { agree: 'Agreed with the automatic score', adjusted: 'Score adjusted by the auditor' },
+    verdicts: { agree: 'Agreed with the automatic score', adjusted: 'Score adjusted by the auditor', set: 'Score set by the auditor' }, // set: there was no automatic score
     findingCols: { n: '#', code: 'Code', type: 'Finding', comment: 'Auditor comment' },
     appealCols: { code: 'Code', reason: 'Student’s reason', decision: 'Decision', reply: 'Auditor reply' },
     wholeChart: 'Whole chart',

@@ -128,6 +128,8 @@ export const ADMIN_WORK_NOTES =(workId) => `${ADMIN_WORK}/${encodeURIComponent(w
 export const ADMIN_UPLOADS = '/admin/uploads';
 export const ADMIN_UPLOADS_NEXT_MRN = `${ADMIN_UPLOADS}/next-mrn`; // GET { mrn } the next saved chart will get
 export const ADMIN_UPLOADS_EXTRACT = `${ADMIN_UPLOADS}/extract`;
+export const ADMIN_UPLOADS_BULK = `${ADMIN_UPLOADS}/bulk`; // POST reviewed charts into one department; a result per chart
+export const ADMIN_UPLOADS_BULK_EXTRACT = `${ADMIN_UPLOADS_BULK}/extract`; // POST one file → its charts (nothing saved)
 export const ADMIN_UPLOAD = (uploadId) => `${ADMIN_UPLOADS}/${encodeURIComponent(uploadId)}`;
 export const ADMIN_UPLOAD_STATUS = (uploadId) => `${ADMIN_UPLOAD(uploadId)}/status`;
 export const ADMIN_UPLOAD_DIFFICULTY = (uploadId) => `${ADMIN_UPLOAD(uploadId)}/difficulty`;
@@ -177,6 +179,7 @@ export const MY_PURCHASES = '/my-purchases'; // GET the signed-in student's purc
 
 // ---- Medical billing (biller role) ----
 export const BILLING_META = '/billing/meta'; // GET tabs, toolbar, bucket kinds/columns/statuses, wording
-export const BILLING_ACCOUNTS = '/billing/accounts'; // GET ?search=&page=&limit= (Claims list)
+export const BILLING_DASHBOARD = '/billing/dashboard'; // GET { totals, balances, statuses, payers, attention }
+export const BILLING_ACCOUNTS = '/billing/accounts'; // GET ?search=&page=&limit= (My Claims list)
 export const BILLING_CLAIM = (accountId, invoice) => `/billing/accounts/${encodeURIComponent(accountId)}/claims/${encodeURIComponent(invoice)}`; // GET Claim Edit view
 export const BILLING_ACCOUNT = (accountId) => `${BILLING_ACCOUNTS}/${encodeURIComponent(accountId)}`; // GET { account, position }

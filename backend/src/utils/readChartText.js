@@ -95,8 +95,7 @@ function readPrevious(list) {
     const body = lines
       .filter((_, li) => !used.has(li))
       .join('\n')
-      .replace(/^\s*\n+|\n+\s*$/g, '')
-      .slice(0, CASE_LIMITS.docBody);
+      .replace(/^\s*\n+|\n+\s*$/g, '');
     const rec = { key: 'prev' + (i + 1), title, body: body || title, codes: codesBilled };
     ['dos', 'provider', 'facility', 'episode', 'noteType', 'arrival', 'departure', 'acuity', 'disposition'].forEach((k) => P['previous.' + k] && (rec[k] = clip(P['previous.' + k])));
     return rec;
@@ -128,7 +127,7 @@ function noteDoc(key, n, visit) {
   const author = clip(n.author) || visit.provider || '';
   const date = clip(n.date) || visit.date || '';
   const type = clip(n.type) || 'Progress Notes';
-  const doc = { key, title: clip(n.title, CASE_LIMITS.docTitle) || type, sub: [date, author].filter(Boolean).join(' · '), type, author, specialty: clip(n.specialty) || (n.author ? '' : visit.specialty || ''), date, status: clip(n.status), recipient: clip(n.recipient), body: String(n.body).slice(0, CASE_LIMITS.docBody) };
+  const doc = { key, title: clip(n.title, CASE_LIMITS.docTitle) || type, sub: [date, author].filter(Boolean).join(' · '), type, author, specialty: clip(n.specialty) || (n.author ? '' : visit.specialty || ''), date, status: clip(n.status), recipient: clip(n.recipient), body: String(n.body) };
   Object.keys(doc).forEach((k) => doc[k] === '' && k !== 'sub' && delete doc[k]);
   return doc;
 }
@@ -232,8 +231,7 @@ function readChartText(text, { departments = [] } = {}) {
   const record = blocks.chart
     .filter((_, i) => !setupLines.has(i))
     .join('\n')
-    .replace(/^\s*\n+|\n+\s*$/g, '')
-    .slice(0, UPLOAD_LIMITS.record);
+    .replace(/^\s*\n+|\n+\s*$/g, '');
 
   // Department: its key or its name.
   const deptText = norm(L['setup.dept']);
@@ -348,8 +346,7 @@ function readChartText(text, { departments = [] } = {}) {
   // The record keeps every note's text too (admin preview, search, audits).
   const fullRecord = [record, ...documents.filter((d) => d.key !== 'n0').map((d) => `${d.type.toUpperCase()}: ${d.title}\n${d.body}`)]
     .filter(Boolean)
-    .join('\n\n')
-    .slice(0, UPLOAD_LIMITS.record);
+    .join('\n\n');
   const previousRecords = readPrevious(blocks.lists.previous || []);
   const episodes = readEpisodes(blocks.lists.episode || [], [encounter.episode, ...previousRecords.map((r) => r.episode)]);
   const fields = {

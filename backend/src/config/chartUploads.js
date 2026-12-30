@@ -4,11 +4,14 @@ const CHART_UPLOAD = Object.freeze({
   idBase: 900000, // published IDs are DEPT-900001, DEPT-900002…, clear of built-in DEPT-0001…
 });
 
+// The chart's text (record, note bodies) has no character limit. MongoDB stores at most 16 MB per
+// document, so the save request is capped just under that.
+const CHART_BODY_LIMIT = '15mb';
+
 const UPLOAD_LIMITS = Object.freeze({
   fileBytes: 10 * 1024 * 1024,
   pdfPages: 300,
   title: 200,
-  record: 200000, // characters of extracted record text
   rows: 100, // answer key rows
   code: 30,
   type: 10,
@@ -28,11 +31,10 @@ const CASE_LIMITS = Object.freeze({
   episodes: 10,
   clinicalRows: 100, // per kind (labs, meds, orders …)
   docTitle: 120,
-  docBody: 100000,
   short: 200,
   code: 30,
   desc: 500,
   why: 2000,
 });
 
-module.exports = { CHART_UPLOAD, UPLOAD_LIMITS, CASE_LIMITS };
+module.exports = { CHART_BODY_LIMIT, CHART_UPLOAD, UPLOAD_LIMITS, CASE_LIMITS };

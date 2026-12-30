@@ -37,7 +37,7 @@ const buildAuditEmail = (kind, data) => {
     actionAt: date(data.at || Date.now()),
     round: result.round > 1 ? String(result.round) : '',
     status: t.status,
-    verdict: EMAIL_VERDICTS[data.verdict],
+    verdict: EMAIL_VERDICTS[data.verdict && autoScore === null ? 'set' : data.verdict], // null = there was no automatic score
     autoScore: autoScore != null && autoScore !== score ? pct(autoScore) : '',
     score: scoreBefore != null && scoreBefore !== score ? fill(F.scoreChange, { before: scoreBefore, after: score }) : pct(score),
     findingCount: String(findings.length),

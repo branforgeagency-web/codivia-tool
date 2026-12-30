@@ -13,6 +13,7 @@ const {
   PAYMENT_METHODS,
   PURCHASE_TEXT,
 } = require('../config/purchases');
+const { BILLING_DEPT, BILLING_PURCHASES } = require('../config/billing');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 
@@ -158,4 +159,23 @@ const userPurchases = async (userId) => {
   };
 };
 
-module.exports = { getMeta, queryPurchases, userPurchases, stateOf };
+// A biller's own page: medical billing packages only, without the coding charts a purchase unlocks.
+const billerPurchases = async (userId) => {
+  const now = new Date();
+  const base = { user: asId(userId), 'packageSnapshot.dept': BILLING_DEPT };
+  const [docs, summary] = await Promise.all([
+    Payment.find({ ...base, status: { $in: PURCHASE_STATUSES } }).sort(NEWEST).lean(),
+    summarise(base, now),
+  ]);
+  return {
+    results: docs.map((p) => view(p, now, false, null)),
+    statistics: { ...summary.counts, revenue: summary.revenue },
+    states: PURCHASE_STATES,
+    currency: PACKAGE_CURRENCY,
+    text: { ...PURCHASE_TEXT, ...BILLING_PURCHASES },
+  };
+};
+
+const myPurchases = (user) => (user.billingAccess ? billerPurchases(user._id) : userPurchases(user._id));
+
+module.exports = { getMeta, queryPurchases, userPurchases, myPurchases, stateOf };

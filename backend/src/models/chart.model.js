@@ -68,10 +68,9 @@ const chartSchema = new mongoose.Schema(
       details: { type: mongoose.Schema.Types.Mixed, default: undefined }, // demographics (config/demographics.js)
     },
     record: { type: String, required: true },
-    answerKey: {
-      type: [answerSchema],
-      validate: [(v) => v.length > 0, 'answerKey must have at least one code'],
-    },
+    // Optional: a chart without a key is not graded on submit; the student's AI analysis gives the
+    // score instead (services/aiReview.service.js) and an auditor can always set it.
+    answerKey: { type: [answerSchema], default: [] },
     handwritten: { type: Boolean, default: false },
     source: { type: String, enum: SOURCES, default: 'builtin' },
 

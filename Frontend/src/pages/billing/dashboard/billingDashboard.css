@@ -1,0 +1,11 @@
+/* Biller's dashboard. Colours and cards come from billing.css. */
+.bl-dash-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bl-dash-head .btn { text-decoration: none; }
+.bl-dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; align-items: start; }
+.bl-dash-grid > .bl-card { margin-top: 0; min-width: 0; }
+.bl-dash-grid > .wide { grid-column: 1 / -1; }
+.bl-dash-grid .bl-card-body, .bl-dash-scroll { overflow-x: auto; }
+.bl-dash-balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 6px 0 0; }
+.bl-dash-balances dt { color: var(--bl-muted); font-weight: 400; }
+.bl-dash-balances dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+@media (max-width: 900px) { .bl-dash-grid { grid-template-columns: 1fr; } }

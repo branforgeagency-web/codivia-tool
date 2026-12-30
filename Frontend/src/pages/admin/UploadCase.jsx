@@ -175,7 +175,8 @@ export function toCasePayload(c, { inpatient }) {
 const EXTRA_WHY_LINE = /^\s*([A-Z0-9.]+)\s*[:—-]\s*(.+)$/i;
 const wholeIn = (v, min, max) => /^\d+$/.test(String(v).trim()) && Number(v) >= min && Number(v) <= max;
 const amount = (v) => /^\d+(\.\d{1,2})?$/.test(String(v).trim());
-export function caseIssues(c, { inpatient, publish }) {
+// hasKey: the chart has answer key codes; without any, nothing is graded and the decision is optional.
+export function caseIssues(c, { inpatient, publish, hasKey = true }) {
   const p = [];
   const add = (path, msg) => p.push({ path, msg });
   const type = c.workType;
@@ -208,7 +209,7 @@ export function caseIssues(c, { inpatient, publish }) {
     if (!o.lines.some((l) => l.code.trim())) add('original.lines', 'A denial needs the charge lines as billed.');
     else if (!o.lines.some((l) => l.remit)) add('original.lines', 'A denial needs at least one remit (reason) code on the billed lines.');
     if (!c.denial.invoice.num.trim()) add('denial.invoice.num', 'A denial needs the invoice / claim number.');
-    if (!c.keyMeta.decision) add('keyMeta.decision', 'A denial needs the correct decision.');
+    if (hasKey && !c.keyMeta.decision) add('keyMeta.decision', 'A denial needs the correct decision.');
   }
   if (type !== 'code') {
     const badCodes = [...o.dx.map((d) => d.code), ...o.lines.map((l) => l.code), ...list(o.pcs)].filter((x) => x.trim() && validateCode(x) === false);

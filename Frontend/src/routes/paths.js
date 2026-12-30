@@ -22,6 +22,7 @@ export const PATHS = {
   adminCharts: '/admin/charts',
   adminStudents: '/admin/students',
   adminUpload: '/admin/upload',
+  adminBulkUpload: '/admin/bulk-upload',
   adminQueries: '/admin/queries',
   adminActivity: '/admin/activity',
   adminAudit: '/admin/audit',

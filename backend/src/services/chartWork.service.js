@@ -299,7 +299,8 @@ const submitWork = async (student, chartId, submission) => {
   const set = { status: WORK_STATUS.DONE, submittedAt: new Date() };
   if (submission.draft) set.draft = submission.draft;
   if (submission.timeSpent != null) set.timeSpent = Math.min(MAX_TIME_SPENT, submission.timeSpent);
-  const logText = continuing ? `Continued audit (round ${round}) — ${result.accuracy}%` : `Submitted — ${result.accuracy}%`;
+  const scoreText = result.accuracy == null ? 'not scored yet' : `${result.accuracy}%`; // null: chart without an answer key
+  const logText = continuing ? `Continued audit (round ${round}) — ${scoreText}` : `Submitted — ${scoreText}`;
   await upsertWork(student, chart, { $set: set, ...pushActivity(activity('submit', logText)) });
 
   const certificate = await certificateService.issueIfEarned(student, chart.dept, chart.deptName);

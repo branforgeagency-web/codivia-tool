@@ -86,7 +86,6 @@ const extractPdfText = async (buffer) => {
       throw new ApiError(httpStatus.PAYLOAD_TOO_LARGE, `PDFs may contain at most ${UPLOAD_LIMITS.pdfPages} pages.`);
     }
     const pages = [];
-    let length = 0;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -103,12 +102,8 @@ const extractPdfText = async (buffer) => {
         lastY = y;
       });
       pages.push(text);
-      length += text.length;
-      if (length > UPLOAD_LIMITS.record) {
-        throw new ApiError(httpStatus.PAYLOAD_TOO_LARGE, 'Extracted text exceeds the 200,000 character limit.');
-      }
     }
-    return pages.join('\n\n');
+    return pages;
   } finally {
     await pdf.destroy();
   }
@@ -122,12 +117,14 @@ const extractFileText = async (file) => {
   }
 
   let text;
+  let pages = null; // PDFs only
   try {
     if (extension === '.pdf') {
       if (!buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
         throw new ApiError(httpStatus.BAD_REQUEST, 'The file does not appear to be a valid PDF.');
       }
-      text = await extractPdfText(buffer);
+      pages = await extractPdfText(buffer);
+      text = pages.join('\n\n');
     } else if (extension === '.docx') {
       if (!isMagic(buffer, Buffer.from('504b0304', 'hex'))) {
         throw new ApiError(httpStatus.BAD_REQUEST, 'The file does not appear to be a valid DOCX document.');
@@ -155,10 +152,7 @@ const extractFileText = async (file) => {
   if (!normalized) {
     throw new ApiError(httpStatus.BAD_REQUEST, 'No text could be extracted. Scanned PDFs require OCR or manual text entry.');
   }
-  if (normalized.length > UPLOAD_LIMITS.record) {
-    throw new ApiError(httpStatus.PAYLOAD_TOO_LARGE, 'Extracted text exceeds the 200,000 character limit.');
-  }
-  return { fileName: path.basename(file.originalname), text: normalized };
+  return { fileName: path.basename(file.originalname), text: normalized, pages };
 };
 
 // Extract the file, then read its labels into the form fields (config/chartImport.js), so the
@@ -171,7 +165,8 @@ const importChartFile = async (file) => {
   return { fileName, text: record, fields, found };
 };
 
-// Publishing needs a complete answer key: every row with a code, type, description and rationale.
+// The answer key is optional (without one the AI analysis scores the work). When there is one it must be
+// complete: every row with a code, type, description and rationale.
 const checkPublishable = (upload) => {
   const bad = (msg, field) => {
     throw new ApiError(httpStatus.BAD_REQUEST, msg, field ? [{ field, message: msg }] : undefined);
@@ -181,15 +176,14 @@ const checkPublishable = (upload) => {
   if (!ENCOUNTER_TYPE_LIST.includes(upload.encounterType)) bad('Choose the encounter type (OP – Outpatient or IP – Inpatient)', 'encounterType');
   if (upload.encounterType === ENCOUNTER_TYPES.IP && !upload.billingType) bad('Choose the billing type of this inpatient chart (hospital facility or professional)', 'billingType');
   const key = upload.answerKey || [];
-  if (!key.length) bad('Add at least one code before publishing');
   const incomplete = key.filter((r) => !r.code || !r.type || !r.desc?.trim() || !r.why?.trim());
   if (incomplete.length) bad(`${incomplete.length} answer key row(s) need a code, type, description and rationale before publishing`);
   // Same rules as the Upload form, so publishing a draft from the list can't skip them.
   const term = upload.encounterType === ENCOUNTER_TYPES.IP ? 'principal diagnosis' : 'primary (first-listed) diagnosis';
   const pdx = key.filter((r) => r.type === 'PDx');
-  if (!pdx.length) bad(`One code must be marked PDx (${term}) before publishing`);
+  if (key.length && !pdx.length) bad(`One code must be marked PDx (${term}) before publishing`);
   if (pdx.length > 1) bad(`Only one code can be marked PDx (${term}); mark the others SDx`);
-  if (pdx[0].uncertain && upload.encounterType !== ENCOUNTER_TYPES.IP) {
+  if (pdx.length && pdx[0].uncertain && upload.encounterType !== ENCOUNTER_TYPES.IP) {
     bad('The primary diagnosis of an outpatient chart cannot be an uncertain diagnosis: outpatient coding reports the signs and symptoms instead');
   }
   // What each work type needs so the student workspace can show it.
@@ -201,7 +195,7 @@ const checkPublishable = (upload) => {
     if (!(o.lines || []).length) bad('A denial needs the charge lines as billed (with remit codes)');
     if (!(o.lines || []).some((l) => l.remit)) bad('A denial needs at least one remit (reason) code on the billed lines');
     if (!upload.denial || !upload.denial.invoice || !upload.denial.invoice.num) bad('A denial needs the invoice / claim number');
-    if (!upload.keyMeta || !upload.keyMeta.decision) bad('A denial needs the correct decision (correct, appeal or write off)');
+    if (key.length && (!upload.keyMeta || !upload.keyMeta.decision)) bad('A denial needs the correct decision (correct, appeal or write off)');
   }
 };
 
@@ -351,6 +345,11 @@ const removeFromPool = async (chartId) => {
   for (const c of later) await Chart.updateOne({ _id: c._id }, { $set: { position: c.position - 1 } });
 };
 
+// Charts of one bulk upload share their original file: it goes only with the last of them.
+const dropSourceFile = async (key) => {
+  if (key && !(await ChartUpload.exists({ 'sourceFile.key': key }))) await deleteFile(key);
+};
+
 // publish() creates the chart before the upload is saved: validate first, and if the save still
 // fails, take the new chart back out, so a failed publish never leaves a chart without its upload.
 const publishAndSave = async (upload, deptName) => {
@@ -486,7 +485,7 @@ const updateUpload = async (id, { dept: newDept, sourceName, sourceFile, confirm
     if (chart) changed = await applyChartFields(chart, chartFields(upload.toObject()), { confirmed: confirmEncounterChange, actor });
   }
   await upload.save();
-  if (replacedKey) await deleteFile(replacedKey);
+  if (replacedKey) await dropSourceFile(replacedKey);
   return { ...toView(upload.toObject(), dept.name), encounterChange: changed };
 };
 
@@ -550,7 +549,7 @@ const deleteUpload = async (id) => {
   const upload = await findUpload(id);
   await unpublish(upload); // refused if students have submitted it
   await upload.deleteOne();
-  if (upload.sourceFile && upload.sourceFile.key) await deleteFile(upload.sourceFile.key);
+  await dropSourceFile(upload.sourceFile && upload.sourceFile.key);
 };
 
-module.exports = { removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };
+module.exports = { findDepartment, removeFromPool, extractFileText, importChartFile, listUploads, createUpload, getUpload, updateUpload, setStatus, setDifficulty, setDepartment, getSourceFile, deleteUpload, chartFields, checkPublishable, applyUploadEdits, applyChartFields };

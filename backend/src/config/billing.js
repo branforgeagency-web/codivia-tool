@@ -2,6 +2,9 @@
 // the coding workspace. Every label, tab, column and colour the billing screens show comes from
 // here (sent by GET /billing/meta), so the UI has no fixed wording.
 
+// Department key of the billing packages (data/chartLibrary.data.js): a biller sees only purchases made for it.
+const BILLING_DEPT = 'BILL';
+
 const BILLING_LIMITS = Object.freeze({ search: 80, defaultLimit: 20, maxLimit: 100 });
 
 // Workarea tabs, in order. ready: false = shows the "not built yet" note until that tab exists.
@@ -843,7 +846,7 @@ const WRITE_OFF_SOURCES = Object.freeze({
 
 // Every other piece of wording on the billing screens.
 const BILLING_TEXT = Object.freeze({
-  claimsTitle: 'Claims',
+  claimsTitle: 'My Claims',
   brand: 'CODIVIA',
   badge: 'Billing',
   itemLabel: 'accounts',
@@ -1004,7 +1007,73 @@ const BILLING_TEXT = Object.freeze({
 
 const BILLING_CURRENCY = 'USD';
 
+// Biller dashboard. Tiles: key = figure of GET /billing/dashboard `totals`; caption {x} = another total.
+const BILLING_DASHBOARD = Object.freeze({
+  attentionRows: 8, // follow-ups listed under "Needs attention"
+  tiles: [
+    { key: 'accounts', label: 'My claims', caption: 'hospital accounts to work' },
+    { key: 'openClaims', label: 'Open claims', caption: 'of {claims} insurance claims' },
+    { key: 'balance', label: 'Balance to collect', caption: 'across all accounts', type: 'money' },
+    { key: 'openFollowUps', label: 'Open follow-ups', caption: '{underpaid} underpaid', captionType: 'money' },
+  ],
+  attentionColumns: [
+    { key: 'accountNo', label: 'Account' },
+    { key: 'patient', label: 'Patient' },
+    { key: 'payer', label: 'Payer' },
+    { key: 'kind', label: 'Follow-up' },
+    { key: 'amount', label: 'Amount', type: 'money' },
+    { key: 'appealDays', label: 'Appeal by', type: 'days' },
+  ],
+  statusColumns: [
+    { key: 'label', label: 'Claim status' },
+    { key: 'count', label: 'Claims', type: 'num' },
+    { key: 'balance', label: 'Balance', type: 'money' },
+  ],
+  payerColumns: [
+    { key: 'payer', label: 'Payer' },
+    { key: 'count', label: 'Claims', type: 'num' },
+    { key: 'balance', label: 'Balance', type: 'money' },
+  ],
+  text: {
+    welcome: 'Welcome back, {name}',
+    intro: 'Your hospital claims, what is still owed on them and what needs follow-up.',
+    openClaims: 'Go to My Claims',
+    attention: 'Needs attention',
+    attentionEmpty: 'No open follow-ups.',
+    status: 'Claims by status',
+    payer: 'Balance by payer',
+    balances: 'Balance by bucket',
+    empty: 'No claims yet.',
+    noPayer: 'No payer',
+    daysLeft: '{n} days left',
+    dayLeft: '1 day left',
+    due: 'Due now or passed',
+  },
+});
+
+// Biller's Certificate page. Certificates are issued once billing claims are audited (not built yet).
+const BILLING_CERTIFICATE = Object.freeze({
+  title: 'Certificate',
+  issuedIntro: 'Your issued medical billing certificates. Download a copy as PDF.',
+  lockedIntro: 'Your medical billing certificate appears here once you have earned it.',
+  lockedTitle: 'No certificate yet',
+  lockedText: 'It is earned from claims you have worked and had audited.',
+});
+
+// Biller's My Purchases page.
+const BILLING_PURCHASES = Object.freeze({
+  title: 'My Purchases',
+  subtitle: 'The medical billing packages you bought and when they end.',
+  myTitle: 'What you bought',
+  mySubtitle: 'Your medical billing packages.',
+  empty: 'No medical billing purchases yet.',
+});
+
 module.exports = {
+  BILLING_DEPT,
+  BILLING_DASHBOARD,
+  BILLING_CERTIFICATE,
+  BILLING_PURCHASES,
   BILLING_LIMITS,
   BILLING_TABS,
   BILLING_DEFAULT_TAB,

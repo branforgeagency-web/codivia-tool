@@ -90,6 +90,7 @@ const chartUploadSchema = new mongoose.Schema(
       ),
       default: undefined,
     },
+    importHash: { type: String, default: undefined }, // bulk upload: hash of the record as imported, to skip repeats
     status: { type: String, enum: Object.values(UPLOAD_STATUS), default: UPLOAD_STATUS.DRAFT },
     chart: { type: String, ref: 'Chart', default: null }, // the published Chart's ID
     createdBy: { type: ObjectId, ref: 'User', default: null },
@@ -99,6 +100,7 @@ const chartUploadSchema = new mongoose.Schema(
 
 chartUploadSchema.index({ status: 1, createdAt: -1 });
 chartUploadSchema.index({ mrn: 1 }, { unique: true, partialFilterExpression: { mrn: { $type: 'string' } } });
+chartUploadSchema.index({ dept: 1, importHash: 1 }, { partialFilterExpression: { importHash: { $type: 'string' } } });
 chartUploadSchema.plugin(toJSON);
 
 module.exports = mongoose.model('ChartUpload', chartUploadSchema);

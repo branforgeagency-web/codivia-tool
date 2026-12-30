@@ -58,7 +58,7 @@ const buildReportDoc = ({ student = {}, chart, result = {}, audit, auditorName =
     scores: {
       auto: audit.autoAccuracy ?? null,
       final: audit.finalAccuracy ?? null,
-      verdict: D.verdicts[audit.verdict] || '',
+      verdict: D.verdicts[audit.verdict && audit.autoAccuracy == null ? 'set' : audit.verdict] || '',
       findings: findings.length,
     },
     findings,

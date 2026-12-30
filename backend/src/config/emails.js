@@ -50,7 +50,7 @@ const EMAIL_LABELS = {
   noCode: 'Whole chart',
 };
 
-const EMAIL_VERDICTS = { agree: 'Agreed with the automatic score', adjusted: 'Score adjusted by the auditor' };
+const EMAIL_VERDICTS = { agree: 'Agreed with the automatic score', adjusted: 'Score adjusted by the auditor', set: 'Score set by the auditor' }; // set: there was no automatic score
 
 // Each email: wording, then which detail rows and text blocks it shows (in order). Rows without a value are left out.
 const CHART_ROWS = ['title', 'chartId', 'department', 'disease', 'level', 'submitted', 'actionAt'];

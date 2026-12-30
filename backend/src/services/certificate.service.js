@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { Certificate, ChartResult, Department } = require('../models');
 const { MANAGER_ROLES } = require('../config/roles');
-const { CERT_THRESHOLD, CERT_NUMBER } = require('../config/certificates');
+const { CERT_THRESHOLD, CERT_NUMBER, CERT_KIND, CODING_CERTIFICATE } = require('../config/certificates');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
 
@@ -20,7 +20,8 @@ const newCertificateNo = (date) => {
 // Issues the department's certificate if the student has just qualified.
 // Returns it when newly issued, otherwise null. Safe to call after every submission.
 const issueIfEarned = async (student, dept, fallbackDeptName) => {
-  const scores = await ChartResult.find({ student: student._id, dept }).select('accuracy').lean();
+  // Charts not scored yet (no answer key and no AI analysis or audit so far) don't count.
+  const scores = (await ChartResult.find({ student: student._id, dept }).select('accuracy').lean()).filter((s) => s.accuracy != null);
   if (scores.length < CERT_THRESHOLD) return null;
   if (await Certificate.exists({ student: student._id, dept })) return null;
 
@@ -51,9 +52,12 @@ const issueIfEarned = async (student, dept, fallbackDeptName) => {
   throw new ApiError(httpStatus.INTERNAL_SERVER_ERROR, 'Could not generate a certificate number');
 };
 
+// A student's own certificates: a biller's are the billing ones only, a coder's never include them.
+const ownFilter = (actor) => ({ student: actor._id, ...(actor.billingAccess ? { kind: CERT_KIND.BILLING } : CODING_CERTIFICATE) });
+
 // Students see their own certificates; managers see everyone's and can filter.
 const queryCertificates = async ({ student, dept, sortBy = 'issuedAt', order = 'desc', page = 1, limit = 10 }, actor) => {
-  const filter = isManager(actor) ? {} : { student: actor._id };
+  const filter = isManager(actor) ? {} : ownFilter(actor);
   if (student && isManager(actor)) filter.student = student;
   if (dept) filter.dept = dept;
   const [results, totalResults] = await Promise.all([
@@ -67,7 +71,7 @@ const queryCertificates = async ({ student, dept, sortBy = 'issuedAt', order = '
 };
 
 const getCertificate = async (id, actor) => {
-  const certificate = await Certificate.findOne({ _id: id, ...(isManager(actor) ? {} : { student: actor._id }) });
+  const certificate = await Certificate.findOne({ _id: id, ...(isManager(actor) ? {} : ownFilter(actor)) });
   if (!certificate) throw notFound();
   return certificate;
 };

@@ -14,7 +14,7 @@ const getUserPurchases = async (req, res) => {
 };
 
 const getMyPurchases = async (req, res) => {
-  res.status(httpStatus.OK).json(await purchaseService.userPurchases(req.user._id));
+  res.status(httpStatus.OK).json(await purchaseService.myPurchases(req.user));
 };
 
 module.exports = { getMeta, getPurchases, getUserPurchases, getMyPurchases };

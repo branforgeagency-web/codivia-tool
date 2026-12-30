@@ -11,7 +11,9 @@ const chartResultSchema = new mongoose.Schema(
     student: { type: ObjectId, ref: 'User', required: true },
     chart: { type: String, ref: 'Chart', required: true },
     dept: { type: String, required: true },
-    accuracy: { type: Number, required: true, min: 0, max: 100 },
+    // null = submitted but not scored yet (chart without an answer key). Leave nulls out of every average.
+    accuracy: { type: Number, default: null, min: 0, max: 100 },
+    scoredBy: { type: String, enum: ['ai'], default: undefined }, // 'ai' = the automatic score came from the AI analysis
     total: { type: Number, required: true, min: 0 },
     correct: { type: Number, required: true, min: 0 }, // how many codes were right
     at: { type: Number, required: true }, // when submitted, ms since epoch
@@ -23,7 +25,7 @@ const chartResultSchema = new mongoose.Schema(
     submission: { type: Mixed, default: undefined }, // the submitted coding sheet (dx, lines, pcs, drg …)
     checks: { type: [Mixed], default: undefined }, // gradeWork checklist: [{ ok, title, why, kind }]
     // Set when an auditor completes an audit of THIS submission (a new submission replaces the row).
-    // `accuracy` then holds the audited score and autoAccuracy the automatic one.
+    // `accuracy` then holds the audited score and autoAccuracy the automatic one (null = there was none).
     autoAccuracy: { type: Number, min: 0, max: 100, default: undefined },
     audit: { type: Mixed, default: undefined }, // { verdict, finalAccuracy, autoAccuracy, findings, feedback, auditorName, at, appeal, appeals, finalizedAt }
     auditPausedAt: { type: Date, default: undefined }, // "Correct my coding": taken back from the audit

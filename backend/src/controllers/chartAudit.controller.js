@@ -29,8 +29,10 @@ const saveAudit = async (req, res) => {
     const label = await audit.labelOf('student', studentId);
     await audit.record(req.user, 'audit.complete', {
       target: { type: 'student', id: studentId, label: `${chartId} · ${label}` },
-      summary: `${out.wasCompleted ? 'Updated' : 'Completed'} audit — ${req.body.verdict === 'agree' ? 'agreed with' : 'adjusted'} ${out.autoAccuracy}%${
-        req.body.verdict === 'agree' ? '' : ' → ' + out.finalAccuracy + '%'
+      summary: `${out.wasCompleted ? 'Updated' : 'Completed'} audit — ${
+        out.autoAccuracy == null
+          ? `score set to ${out.finalAccuracy}%`
+          : `${req.body.verdict === 'agree' ? 'agreed with' : 'adjusted'} ${out.autoAccuracy}%${req.body.verdict === 'agree' ? '' : ' → ' + out.finalAccuracy + '%'}`
       }`,
       details: { chart: chartId, verdict: req.body.verdict, autoAccuracy: out.autoAccuracy, finalAccuracy: out.finalAccuracy, findings: req.body.findings.length },
     });

@@ -152,6 +152,16 @@ const buildAuditItems = ({ chart = {}, profile = {}, sub = {}, sheet = {} }) => 
     push(s.key, 'none', { label: F.none, text: F.none }, keyHas ? { text: 'The key has codes here' } : { text: F.none }, keyHas ? 'diff' : 'none');
   });
 
+  // No answer key: nothing to compare with, so the student's rows are shown for review, not as errors.
+  if (!key.length) {
+    AUDIT_SECTIONS.forEach((s) =>
+      out[s.key].forEach((it) => {
+        if (it.state === 'extra') Object.assign(it, { state: 'info', finding: findingOf[s.key] });
+        else if (it.state === 'none') Object.assign(it, { state: 'info', answer: null });
+      })
+    );
+  }
+
   const applies = (s) => !s.when || (s.when === 'lines' ? hasLines : s.when === 'facility' ? !!profile.facilityIP : chart.workType === 'denial');
   return AUDIT_SECTIONS.filter((s) => applies(s) || out[s.key].length).map((s) => ({
     key: s.key,
