@@ -13,7 +13,7 @@ import './chart-browser.css';
 // ---- Browse charts by department, system, disease, difficulty and MRN or chart ID (Choose Charts).
 // endpoint: GET ?dept=&disease=&level=&state=&search=&page=&limit= → { results, filters, … }
 // info:     { departments (each with diseases [{ key, name }], "all" first), levels, states, limits } from the page's own API
-// version:  change it to load the list again · expiredNote: shown on the "access ended" filter
+// version:  change it to load the list again · expiredNote: shown on the "you had before" filter
 // tools({ dept, disease, level, available }) (available = charts left to add there; undefined while unknown), header(rows), check(chart), action(chart), rowOn(chart): the page's own parts ----
 
 export function ChartBrowser({ endpoint, info, version, busy = false, expiredNote, tools, header, check, action, rowOn }) {
@@ -35,7 +35,7 @@ export function ChartBrowser({ endpoint, info, version, busy = false, expiredNot
   }, [departments, dept]);
 
   const list = useApiList(endpoint, { params: { dept, disease, level, state, search }, limit: limits.defaultLimit, enabled: Boolean(dept), reloadKey: version });
-  const available = !search && !list.loading && !list.stale ? list.data?.filters.find((f) => f.key === 'available')?.count : undefined; // the counts follow the search
+  const available = !search && !list.loading && !list.stale ? list.data?.newCount : undefined; // the counts follow the search
   const stateOf = (key) => states.find((s) => s.key === key) || { label: key, tone: 'muted' };
 
   if (!departments.length) {
@@ -125,6 +125,7 @@ export function ChartBrowser({ endpoint, info, version, busy = false, expiredNot
                           {[mrnLabel(c.mrn), c.disease, c.difficulty, c.encounterType, c.patient.age != null && `${c.patient.age} ${c.patient.sex}`].filter(Boolean).join(' · ')}
                         </span>
                       </Main>
+                      {s.note && <span className="cc-meta">{s.note}</span>}
                       <span className={'dc-badge ' + s.tone}>{s.label}</span>
                       {action && action(c)}
                     </li>

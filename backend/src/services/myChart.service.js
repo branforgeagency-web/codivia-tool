@@ -2,7 +2,7 @@ const { Allocation, Certificate, Chart, ChartAudit, ChartResult, ChartWork, Depa
 const { OPEN_DEPARTMENT } = require('../config/departments');
 const { CERT_THRESHOLD } = require('../config/certificates');
 const { AUDIT_REPORT, STUDENT_AUDIT_ACTIONS } = require('../config/auditors');
-const { QUEUE_TABS, WORK_STATUS, WORK_TYPES, WORK_TYPE_LIST } = require('../config/workQueue');
+const { LOCKED_TAB, QUEUE_TABS, WORK_STATUS, WORK_TYPES, WORK_TYPE_LIST } = require('../config/workQueue');
 const chartWorkService = require('./chartWork.service');
 const studentAuditService = require('./studentAudit.service');
 const { studentAuditState, studentAuditActions } = studentAuditService;
@@ -13,6 +13,7 @@ const { countLevels } = require('./allocation.service');
 const { buildAccess } = require('./studentAccess.service');
 const { syncGrants, grantsOf, deptsOf, balanceOf } = require('./purchaseGrant.service');
 const { markOpened } = require('./chartPick.service');
+const { UNLOCK_TEXT } = require('../config/chartPicks');
 const { ALL_LEVELS } = require('../config/allocations');
 const ApiError = require('../utils/ApiError');
 const httpStatus = require('../utils/httpStatus');
@@ -35,14 +36,17 @@ const { MSDRG_TEXT } = require('../config/msdrg');
 const average = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0);
 const notAllocated = () => new ApiError(httpStatus.NOT_FOUND, 'This department is not allocated to you');
 
-const statusOf = (assigned, worked) => (assigned > 0 && worked >= assigned ? 'complete' : worked ? 'active' : 'new');
+// locked = nothing open here, only charts of ended packs.
+const statusOf = (assigned, worked, locked = 0) => (!assigned && locked ? 'locked' : assigned > 0 && worked >= assigned ? 'complete' : worked ? 'active' : 'new');
 
 const MY_CHART_FILTERS = [
   { key: 'all', label: 'All departments' },
   { key: 'active', label: 'In progress' },
   { key: 'new', label: 'Not started' },
   { key: 'complete', label: 'Completed' },
+  { key: 'locked', label: 'With locked charts' }, // only shown when there are any
 ];
+const inFilter = (d, key) => key === 'all' || (key === 'locked' ? d.locked > 0 : d.status === key);
 
 // The student's scores in these departments, each with the chart's position (allocations are by position).
 const scoresWithPosition = (studentId, depts) =>
@@ -59,9 +63,9 @@ const scoresWithPosition = (studentId, depts) =>
     { $project: { _id: 0, chart: 1, dept: 1, accuracy: 1, position: { $arrayElemAt: ['$chart.position', 0] } } },
   ]);
 
-// Every allocated or purchased, active department the student can still work in, as a card with
-// progress. Ordered like the admin list. Charts = admin allocation + open packs (studentAccess.service);
-// a department whose packs have all ended (and no admin allocation) drops off.
+// Every allocated or purchased, active department as a card with progress (open charts only) and the
+// number of locked charts. Ordered like the admin list. Charts = admin allocation + open packs (studentAccess.service);
+// a department whose packs have all ended stays, as "locked".
 const buildCards = async (student) => {
   const [allocations, grants] = await Promise.all([
     Allocation.find({ student: student._id }).select('dept start end level disease').lean(),
@@ -85,7 +89,7 @@ const buildCards = async (student) => {
 
   const names = await diseaseNames(allocations.map((a) => a.disease).filter((key) => key && key !== ALL_DISEASES && key !== NO_DISEASE));
   return built
-    .filter(({ acc }) => acc.anyOpen && (acc.charts.length || acc.packs.length))
+    .filter(({ acc }) => acc.charts.length || acc.locked.length || (acc.anyOpen && acc.packs.length))
     .map(({ d, acc }) => {
       const inRange = scores.filter((s) => s.dept === d._id && acc.has({ _id: s.chart }));
       const assigned = acc.charts.length;
@@ -106,7 +110,8 @@ const buildCards = async (student) => {
         remaining: Math.max(0, assigned - worked),
         avg: average(inRange.map((s) => s.accuracy)),
         percent: assigned ? Math.round((worked / assigned) * 100) : 0,
-        status: statusOf(assigned, worked),
+        locked: acc.locked.length, // charts of ended packs: not in assigned / worked / remaining
+        status: statusOf(assigned, worked, acc.locked.length),
         packs: acc.packs, // bought packs: state, expiry, days left, charts available
       };
     })
@@ -140,7 +145,7 @@ const getMyDepartments = async (student, { search, status = 'all', page = 1, lim
   const all = cards.map((d) => ({ ...d, certified: certified.has(d.key) }));
   const term = (search || '').toLowerCase();
   const searched = term ? all.filter((d) => `${d.name} ${d.key}`.toLowerCase().includes(term)) : all;
-  const matched = status === 'all' ? searched : searched.filter((d) => d.status === status);
+  const matched = status === 'all' ? searched : searched.filter((d) => inFilter(d, status));
   const sum = (field) => all.reduce((n, d) => n + d[field], 0);
   return {
     results: matched.slice((page - 1) * limit, page * limit),
@@ -149,21 +154,22 @@ const getMyDepartments = async (student, { search, status = 'all', page = 1, lim
     totalPages: Math.max(1, Math.ceil(matched.length / limit)),
     totalResults: matched.length,
     balance: balanceOf(grants), // bought + free charts still to choose (Choose Charts page)
-    filters: MY_CHART_FILTERS.map((f) => ({ ...f, count: f.key === 'all' ? all.length : all.filter((d) => d.status === f.key).length })),
+    filters: MY_CHART_FILTERS.map((f) => ({ ...f, count: all.filter((d) => inFilter(d, f.key)).length })).filter((f) => f.key !== 'locked' || f.count),
     statistics: {
       assigned: sum('assigned'),
       worked: sum('worked'),
       remaining: sum('remaining'),
+      locked: sum('locked'),
       departments: all.length,
       // Dashboard "Accuracy by department": every allocated department, not just this page.
-      deptAccuracy: all.map(({ key, name, worked, assigned, avg }) => ({ key, name, worked, assigned, avg })),
+      deptAccuracy: all.filter((d) => d.status !== 'locked').map(({ key, name, worked, assigned, avg }) => ({ key, name, worked, assigned, avg })),
       ...overall,
     },
   };
 };
 
 // The student's charts in one department (admin allocation + bought packs), or 404.
-// scope = { match (Chart filter), has(chart), access(id) → null | lock, packs, assigned, range, level }.
+// scope = { match (Chart filter of the open charts), locked, has(chart), access(id) → null | lock, packs, assigned, range, level }.
 const findMyRange = async (student, deptKey) => {
   const [allocation, grants, department, levels] = await Promise.all([
     Allocation.findOne({ student: student._id, dept: deptKey }).select('dept start end level disease').lean(),
@@ -233,39 +239,43 @@ const pickSetting = (counts) => {
 
 // Chart queue for one department: all of the student's allocated charts, 10 per page (no OP / IP
 // picker since 2026-12-18). Tabs follow the student's own work
-// (to do / deferred / completed), chips filter by work type, search covers the chart ID, patient
+// (to do / deferred / completed) + locked (ended packs), chips filter by work type, search covers the chart ID, patient
 // name and record header.
 const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'all', disease = ALL_DISEASES, sort = 'position', page = 1, limit = 10 } = {}) => {
   const sortBy = (QUEUE_SORTS.find((x) => x.key === sort) || QUEUE_SORTS[0]).by;
   await syncGrants(student);
   const { department, pool, scope, range } = await findMyRange(student, deptKey);
-  const inRange = scope.match;
+  const lockedIds = new Set(scope.locked.map((c) => c._id));
 
-  const [allCharts, results, works, audits] = await Promise.all([
-    Chart.find(inRange).select('_id workType encounterType billingType disease').lean(),
+  const [everyChart, balance, results, works, audits] = await Promise.all([
+    Chart.find({ dept: deptKey, _id: { $in: [...scope.charts, ...scope.locked].map((c) => c._id) } }).select('_id workType encounterType billingType disease').lean(),
+    lockedIds.size ? grantsOf(student._id).then((g) => balanceOf(g)) : null, // what unlocking can use
     ChartResult.find({ student: student._id, dept: deptKey }).select('chart accuracy at audit.verdict audit.appeal.status audit.finalizedAt auditRequestedAt auditPausedAt ip.drg').lean(),
     ChartWork.find({ student: student._id, dept: deptKey }).select('chart status defer transfer updatedAt queries.answer queries.answeredAt').lean(),
     ChartAudit.find({ student: student._id, dept: deptKey }).select('chart status resultAt finalizedAt reportSentAt').lean(), // "Audit in progress"
   ]);
+  const allCharts = everyChart.filter((c) => !lockedIds.has(c._id)); // open: every count and tile uses these
+  const lockedCharts = everyChart.filter((c) => lockedIds.has(c._id));
   const scoreOf = new Map(results.map((r) => [r.chart, r]));
   const auditOf = new Map(audits.map((a) => [a.chart, a]));
   const workOf = new Map(works.map((w) => [w.chart, w]));
   const settingCounts = Object.fromEntries(CODING_SETTING_LIST.map((k) => [k, 0]));
-  const settingById = new Map(allCharts.map((c) => [c._id, settingOf(c, department.elements)]));
+  const settingById = new Map((allCharts.length ? allCharts : lockedCharts).map((c) => [c._id, settingOf(c, department.elements)]));
   settingById.forEach((k) => settingCounts[k]++);
   const setting = pickSetting(settingCounts);
   const rangeCharts = allCharts;
   // The student's own charts per system and disease, for the filters.
   const diseaseCounts = new Map();
-  allCharts.forEach((c) => diseaseCounts.set(diseaseKeyOf(c), (diseaseCounts.get(diseaseKeyOf(c)) || 0) + 1));
+  everyChart.forEach((c) => diseaseCounts.set(diseaseKeyOf(c), (diseaseCounts.get(diseaseKeyOf(c)) || 0) + 1));
   const [diseases, diseaseName, inDisease] = await Promise.all([
     countedChoices([...diseaseCounts]),
-    diseaseNames(allCharts.map((c) => c.disease)),
+    diseaseNames(everyChart.map((c) => c.disease)),
     diseaseTest(disease),
   ]);
   const byTab = { todo: [], deferred: [], done: [] };
   const shownCharts = rangeCharts.filter(inDisease);
   shownCharts.forEach((c) => byTab[tabOf(workOf.get(c._id), scoreOf.has(c._id))].push(c));
+  byTab[LOCKED_TAB.key] = lockedCharts.filter(inDisease);
   const inTab = status === 'all' ? shownCharts : byTab[status];
   const typeCounts = WORK_TYPE_LIST.map((t) => ({ key: t, count: inTab.filter((c) => (c.workType || WORK_TYPES.CODE) === t).length }));
   const ids = inTab.filter((c) => type === 'all' || (c.workType || WORK_TYPES.CODE) === type).map((c) => c._id);
@@ -314,12 +324,14 @@ const getMyQueue = async (student, deptKey, { search, status = 'todo', type = 'a
       level: scope.level || ALL_LEVELS,
       packs: scope.packs, // bought packs for this department (state, expiry, days left)
       assigned,
+      locked: lockedCharts.length,
       worked: stats.worked,
       avg: stats.avg,
       percent: stats.percent,
       tiles: SETTING_INFO[setting].tiles.map((t) => tileOf(t, stats)),
     },
-    filters: QUEUE_TABS.map((f) => ({ ...f, count: byTab[f.key].length })),
+    unlock: lockedCharts.length ? { count: lockedCharts.length, left: balance.left, text: UNLOCK_TEXT } : null, // Locked tab
+    filters: [...QUEUE_TABS, ...(lockedCharts.length ? [LOCKED_TAB] : [])].map((f) => ({ ...f, count: byTab[f.key].length })),
     diseases, // [{ key, name, count }] for the disease filter
     auditButtons: STUDENT_AUDIT_ACTIONS, // labels / confirm wording for Open, Pause, Redo
     reportText: AUDIT_REPORT.student, // "Report" button + popup wording

@@ -23,6 +23,17 @@ Read before any work on packages, purchases, chart picking, coupons or the link 
 - Signed-out students are sent to sign in, then back to the page they wanted (`location.state.from`).
 - The gateway cannot take less than ₹1, so a 100% coupon still charges ₹1.
 
+## When a pack ends (user, 2026-12-30; don't undo)
+
+- Only that pack's charts lock, unless another open pack or the admin allocation also covers them. Two buys of the same package are two packs, each with its own end date. Refunded packs lock the same way.
+- **My Charts** shows them as locked: `Locked` tab in the department queue (`LOCKED_TAB`, opened first when nothing else is open), count on the card; a department with only locked charts stays (`status: locked`). They count in no total.
+- **Choose Charts** shows them as **Available** with "You had this before" (internal state `expired`); own filter. "Add next N" never takes them (`newCount`).
+- **Unlock = choosing the chart again**: 1 chart of the balance each, never automatic after a new purchase. One: `POST /my-picks`; all of a department: `POST /my-picks/unlock` { dept, left }. Work and scores are kept. No balance → Buy charts.
+- Score and audit report stay readable (`findChart(…, { allowLocked: true })`, only in `getMyReport`); coding, redo and appeals are refused.
+- Charts not chosen before the end are lost (said on Choose Charts, Buy Charts, the website's purchase dialog and in the emails).
+- **Reminder emails 7 days and 1 day before** (`ACCOUNT_EMAILS.packEnding`): `packReminder.service.js`, checked hourly by the running server (`index.js`), claimed in `PurchaseGrant.reminded`, so each goes out once. A pack no longer than a step skips it. On hosting that sleeps the email waits for the next wake-up.
+- Tests: `test/packExpiry.test.js`.
+
 ## Where
 
 | Part | Backend | Frontend |

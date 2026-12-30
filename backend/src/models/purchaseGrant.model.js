@@ -39,6 +39,8 @@ const purchaseGrantSchema = new mongoose.Schema(
     paidAt: { type: Date, default: null },
     expiresAt: { type: Date, default: null }, // null = never
     revokedAt: { type: Date, default: null }, // set when the payment is refunded
+    // Last "ends soon" email: { days before the end, the end date it was about } (services/packReminder.service.js)
+    reminded: { type: new mongoose.Schema({ days: Number, expiresAt: Date }, { _id: false }), default: null },
     emailedAt: { type: Date, default: null }, // confirmation email sent (email/account.js)
   },
   { timestamps: true }
@@ -47,6 +49,7 @@ const purchaseGrantSchema = new mongoose.Schema(
 purchaseGrantSchema.index({ payment: 1 }, { unique: true });
 purchaseGrantSchema.index({ student: 1, dept: 1 });
 purchaseGrantSchema.index({ 'charts.chart': 1 });
+purchaseGrantSchema.index({ expiresAt: 1 });
 purchaseGrantSchema.plugin(toJSON);
 
 module.exports = mongoose.model('PurchaseGrant', purchaseGrantSchema);

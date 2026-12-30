@@ -1,7 +1,7 @@
 const { Allocation, Chart, Department, PurchaseGrant } = require('../models');
 const { OPEN_DEPARTMENT } = require('../config/departments');
 const { ALL_LEVELS, ALLOCATION_LEVELS } = require('../config/allocations');
-const { GRANT_MODE, PICK_ERRORS, PICK_FILTERS, PICK_LIMITS, PICK_STATE, PICK_STATES, PICK_TEXT, PICKS_REMOVABLE } = require('../config/chartPicks');
+const { GRANT_MODE, PICK_ERRORS, PICK_FILTERS, PICK_LIMITS, PICK_STATE, PICK_STATES, PICK_TEXT, PICKS_REMOVABLE, UNLOCK_TEXT } = require('../config/chartPicks');
 const { WORK_TYPES } = require('../config/workQueue');
 const { encounterProfile } = require('../config/encounter');
 const { choiceOf, diseaseChoices, diseaseMatch, diseaseNames, diseasesByDept } = require('./disease.service');
@@ -86,7 +86,8 @@ const listCharts = async (student, { dept, disease, level = ALL_LEVELS, state = 
   const term = (search || '').toUpperCase();
   const byMrn = term ? await idsByMrn(term, match) : null;
   const all = pool.filter((c) => !term || c._id.toUpperCase().includes(term) || byMrn.has(c._id)).map((c) => ({ id: c._id, state: stateOf(c._id) }));
-  const matched = state === 'all' ? all : all.filter((c) => c.state === state);
+  const statesOf = (key) => PICK_FILTERS.find((f) => f.key === key).states;
+  const matched = all.filter((c) => statesOf(state).includes(c.state));
   const shown = matched.slice((page - 1) * limit, page * limit);
   const shownIds = shown.map((c) => c.id);
   const [rows, mrns] = await Promise.all([
@@ -116,7 +117,8 @@ const listCharts = async (student, { dept, disease, level = ALL_LEVELS, state = 
     limit,
     totalPages: Math.max(1, Math.ceil(matched.length / limit)),
     totalResults: matched.length,
-    filters: PICK_FILTERS.map((f) => ({ ...f, count: f.key === 'all' ? all.length : all.filter((c) => c.state === f.key).length })),
+    filters: PICK_FILTERS.map(({ key, label, states }) => ({ key, label, count: all.filter((c) => states.includes(c.state)).length })),
+    newCount: all.filter((c) => c.state === PICK_STATE.AVAILABLE).length, // what "Add next" can take: never charts the student had before
   };
 };
 
@@ -197,6 +199,17 @@ const pickNext = async (student, { dept, disease, level = ALL_LEVELS, count, lef
   return pickCharts(student, ids, left);
 };
 
+// My Charts, Locked tab: every locked chart of a department at once (one chart = pickCharts). Costs 1 each.
+const unlockCharts = async (student, { dept, left }) => {
+  await syncGrants(student);
+  const [grants, levels] = await Promise.all([grantsOf(student._id), countLevels([dept]), findOpenDepartment(dept)]);
+  const allocation = await Allocation.findOne({ student: student._id, dept }).select('dept start end level disease').lean();
+  const { locked } = await buildAccess({ dept, allocation, grants: grants.filter((g) => deptsOf(g).includes(dept)), levels });
+  if (!locked.length) throw conflict(UNLOCK_TEXT.none);
+  const r = await pickCharts(student, locked.map((c) => c._id), left);
+  return { ...r, message: fill(UNLOCK_TEXT.done, { n: r.added }) };
+};
+
 // Take back a chart that was never opened: the balance gets it back. Off while PICKS_REMOVABLE is false.
 const removePick = async (student, chartId) => {
   if (!PICKS_REMOVABLE) throw conflict(PICK_ERRORS.final);
@@ -222,4 +235,4 @@ const markOpened = (studentId, chartId) =>
     { arrayFilters: [{ 'c.chart': chartId, 'c.openedAt': null }] }
   );
 
-module.exports = { getOverview, listCharts, pickCharts, pickNext, removePick, markOpened, spendable };
+module.exports = { getOverview, listCharts, pickCharts, pickNext, unlockCharts, removePick, markOpened, spendable };

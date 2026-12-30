@@ -128,7 +128,7 @@ const ACCOUNT_EMAILS = {
     subject: 'Codivia – Payment received: {item}',
     heading: 'Your charts are ready',
     intro: 'Hello {student}, we received your payment. Thank you.',
-    nextPicks: 'Sign in and open Choose Charts to pick your charts, from any department, system, disease and difficulty.',
+    nextPicks: 'Sign in and open Choose Charts to pick your charts, from any department, system, disease and difficulty. Choose them all before your access ends: charts not chosen by then are lost.',
     nextReady: 'Sign in and open My Charts to start. Your charts are already there.',
     rows: ['item', 'charts', 'price', 'discount', 'amount', 'paidAt', 'expiresAt', 'orderId', 'paymentId'],
     labels: { item: 'Item', charts: 'Charts', price: 'Price', discount: 'Coupon', amount: 'Amount paid', paidAt: 'Paid on', expiresAt: 'Access until', orderId: 'Order ID', paymentId: 'Payment ID', button: 'Open Codivia' },
@@ -146,6 +146,23 @@ const ACCOUNT_EMAILS = {
     rows: ['count', 'left', 'expiresAt'],
     labels: { count: 'Charts added', left: 'Left to choose', expiresAt: 'Access until', list: 'Your charts', button: 'Open My Charts' },
     path: '/charts',
+  },
+  // Before a bought pack ends: once per step in `days` (services/packReminder.service.js).
+  packEnding: {
+    enabled: true,
+    days: [7, 1], // days before the end
+    everyMinutes: 60, // how often the server checks
+    listMax: 50, // charts named in the email
+    subject: 'Codivia – Your package ends on {expiresAt}',
+    heading: 'Your package ends soon',
+    intro: 'Hello {student}, your access to {item} ends on {expiresAt}.',
+    nextLock: 'The charts below will then be locked in My Charts. Your saved work and scores are kept. To open them again, buy a package and unlock them with your new balance.',
+    nextUnchosen: 'You have not chosen all your charts yet. Choose them before the package ends, or they are lost.',
+    rows: ['item', 'expiresAt', 'locking', 'unchosen'],
+    labels: { item: 'Package', expiresAt: 'Access until', locking: 'Charts that will lock', unchosen: 'Not chosen yet', list: 'Charts that will lock', button: 'Open My Charts', choose: 'Choose charts' },
+    more: '… and {n} more',
+    path: '/charts',
+    pathChoose: '/choose-charts',
   },
   // One per order, however many times the student tried.
   paymentFailed: {

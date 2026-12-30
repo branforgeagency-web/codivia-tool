@@ -66,14 +66,14 @@ const draft = Joi.object({
 }).unknown(false);
 
 const getMyDepartments = {
-  query: Joi.object({ search, status: Joi.string().valid('all', 'active', 'new', 'complete').default('all'), page, limit }),
+  query: Joi.object({ search, status: Joi.string().valid('all', 'active', 'new', 'complete', 'locked').default('all'), page, limit }),
 };
 
 const getMyQueue = {
   params: Joi.object({ deptKey }),
   query: Joi.object({
     search,
-    status: Joi.string().valid('all', 'todo', 'deferred', 'done').default('todo'),
+    status: Joi.string().valid('all', 'todo', 'deferred', 'done', 'locked').default('todo'),
     type: Joi.string().valid('all', ...WORK_TYPE_LIST).default('all'),
     disease: diseaseFilter,
     setting: Joi.string().trim().uppercase().valid(...CODING_SETTING_LIST), // none = the first setting with charts

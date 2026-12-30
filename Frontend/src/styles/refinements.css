@@ -144,6 +144,16 @@
   color: #727782;
   white-space: nowrap;
 }
+.chart-status.locked {
+  color: #8a4b12;
+  background: #fdf0e2;
+}
+.chart-department-locked {
+  margin: 10px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a4b12;
+}
 .chart-status.active {
   color: #aa521d;
   background: #fff3e9;

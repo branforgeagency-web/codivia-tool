@@ -2,9 +2,10 @@ const mongoose = require('mongoose');
 const app = require('./app');
 const config = require('./config/config');
 const connectDB = require('./config/db');
-const { codeService } = require('./services');
+const { codeService, packReminderService } = require('./services');
 
 let server;
+let stopReminders = () => {};
 
 const start = async () => {
   try {
@@ -12,6 +13,7 @@ const start = async () => {
     server = app.listen(config.port, () => {
       console.log(`Server running on http://localhost:${config.port} (${config.env})`);
     });
+    stopReminders = packReminderService.startPackReminders(); // "your package ends soon" emails
     // Not awaited: the server is usable meanwhile, and a failure here is retried on the first search.
     codeService
       .warmCodeCache()
@@ -25,6 +27,7 @@ const start = async () => {
 
 const shutdown = async (signal) => {
   console.log(`${signal} received, shutting down`);
+  stopReminders();
   if (server) await new Promise((resolve) => server.close(resolve));
   await mongoose.connection.close();
   process.exit(0);

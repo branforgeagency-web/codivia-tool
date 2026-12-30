@@ -25,6 +25,7 @@ const getCharts = {
 };
 const pickCharts = { body: Joi.object({ charts: Joi.array().items(chartId).min(1).max(L.perRequest).required(), left }) };
 const pickNext = { body: Joi.object({ dept, disease, level, count: Joi.number().integer().min(1).max(L.perRequest).required(), left }) };
+const unlockCharts = { body: Joi.object({ dept, left }) };
 const removePick = { params: Joi.object({ chartId: chartId.required() }) };
 
-module.exports = { getCharts, pickCharts, pickNext, removePick };
+module.exports = { getCharts, pickCharts, pickNext, unlockCharts, removePick };

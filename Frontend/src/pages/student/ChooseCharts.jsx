@@ -140,7 +140,7 @@ function ChooseTab({ chosen, setChosen }) {
         <StatCard k="Chosen" v={balance.picked} s="from your balance" />
         <StatCard k="Total" v={balance.total} s={`${balance.free} free · ${balance.total - balance.free} bought`} />
       </div>
-      {balance.total > 0 && <p className="cc-note">{text.lockNote}</p>}
+      {balance.total > 0 && <p className="cc-note">{text.lockNote}{balance.total > balance.free && ` ${text.endsNote}`}</p>}
 
       {notice && (
         <div className={'cvx-msg ' + notice.tone} role={notice.tone === 'err' ? 'alert' : 'status'}>

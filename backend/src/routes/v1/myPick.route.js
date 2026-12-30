@@ -14,6 +14,7 @@ router.get('/', c.getOverview); // balance, packs, departments, levels, wording
 router.get('/charts', validate(v.getCharts), c.getCharts); // one department's charts with the student's state on each
 router.post('/', validate(v.pickCharts), c.pickCharts); // { charts: [id], left? }
 router.post('/next', validate(v.pickNext), c.pickNext); // { dept, level, count, left? }: the next available ones
+router.post('/unlock', validate(v.unlockCharts), c.unlockCharts); // { dept, left? }: every locked chart of a department (ended packs)
 router.delete('/:chartId', validate(v.removePick), c.removePick); // refused while PICKS_REMOVABLE is false (config/chartPicks.js)
 
 module.exports = router;
