@@ -51,4 +51,5 @@ export const BILLER_NAV = [
   { id: 'claims', path: PATHS.billingClaims, ic: '🧾', lbl: 'My Claims', ...tiles.charts },
   { id: 'purchases', path: PATHS.myPurchases, ic: '🛒', lbl: 'My Purchases', ...tiles.upload },
   { id: 'certificate', path: PATHS.certificate, ic: '🎓', lbl: 'Certificate', ...tiles.certificate },
+  { id: 'mycerts', path: PATHS.myCertificates, ic: '📎', lbl: 'My Certificates', ...tiles.myCertificates },
 ];

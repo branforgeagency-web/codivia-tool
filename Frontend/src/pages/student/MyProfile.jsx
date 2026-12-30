@@ -184,7 +184,7 @@ function UploadedCertificates() {
 }
 
 // route: /profile — the student's own account details and certificates, view only.
-// billing: a medical biller's profile, without the coding figures and uploads.
+// billing: a medical biller's profile, without the coding figures.
 export default function MyProfilePage({ billing = false }) {
   const { stu, stats, hasScore, codScore } = useStudent();
   const { logout } = useSession();
@@ -236,7 +236,7 @@ export default function MyProfilePage({ billing = false }) {
 
         <div>
           <IssuedCertificates billing={billing} />
-          {!billing && <UploadedCertificates />}
+          <UploadedCertificates />
         </div>
       </div>
     </div>

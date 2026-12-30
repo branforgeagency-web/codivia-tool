@@ -114,6 +114,7 @@ function BillerRoutes() {
           <Route path={PATHS.billingClaims} element={<BillingClaims />} />
           <Route path={PATHS.myPurchases} element={<BillingPurchases />} />
           <Route path={PATHS.certificate} element={<BillingCertificate />} />
+          <Route path={PATHS.myCertificates} element={<MyCertificates />} />
           <Route path={PATHS.profile} element={<MyProfile billing />} />
         </Route>
         <Route path={PATHS.billingClaims + '/:accountId'} element={<BillingWorkarea />} />
