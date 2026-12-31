@@ -40,7 +40,7 @@ const AdminQueries = lazy(() => import('../pages/admin/Queries.jsx'));
 const AdminActivity = lazy(() => import('../pages/admin/Activity.jsx'));
 const AdminAudit = lazy(() => import('../pages/admin/AuditLog.jsx'));
 const AdminPackages = lazy(() => import('../pages/admin/packages/Packages.jsx'));
-// const AdminCoupons = lazy(() => import('../pages/admin/coupons/Coupons.jsx'));
+const AdminCoupons = lazy(() => import('../pages/admin/coupons/Coupons.jsx'));
 const AdminGuidelineLibrary = lazy(() => import('../pages/admin/guidelines/GuidelineLibrary.jsx'));
 const AdminPurchases = lazy(() => import('../pages/admin/Purchases.jsx'));
 
@@ -140,7 +140,7 @@ function AdminRoutes() {
         <Route path="activity" element={<AdminActivity />} />
         <Route path="audit" element={<AdminAudit />} />
         <Route path="packages" element={<AdminPackages />} />
-        {/* <Route path="coupons" element={<AdminCoupons />} /> hidden for now, see config/navigation.js */}
+        <Route path="coupons" element={<AdminCoupons />} />
         <Route path="purchases" element={<AdminPurchases />} />
         <Route path="guideline-library" element={<AdminGuidelineLibrary />} />
       </Route>

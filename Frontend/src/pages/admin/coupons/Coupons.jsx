@@ -26,8 +26,8 @@ const ICON = {
 };
 
 const datesOf = (c) => {
-  if (!c.startsAt && !c.endsAt) return 'Always';
-  if (!c.endsAt) return `From ${formatDate(c.startsAt)}`;
+  if (!c.startsAt && !c.endsAt) return 'No expiry';
+  if (!c.endsAt) return `From ${formatDate(c.startsAt)}, no expiry`;
   return c.startsAt ? `${formatDate(c.startsAt)} – ${formatDate(c.endsAt)}` : `Until ${formatDate(c.endsAt)}`;
 };
 
@@ -89,6 +89,7 @@ export default function CouponsPage() {
       render: (c) => (
         <div className="pu-user">
           <b>{c.maxUses ? `${c.uses} of ${c.maxUses}` : c.uses}</b>
+          {c.maxUses && c.uses >= c.maxUses && <span>Fully used</span>}
           <span>{c.maxUsesPerStudent ? `${c.maxUsesPerStudent} per student` : 'no limit per student'}</span>
         </div>
       ),

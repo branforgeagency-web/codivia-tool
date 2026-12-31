@@ -24,17 +24,18 @@ const formOf = (c, defaults) => ({
   minAmount: c ? text(c.minAmount) : '',
   startsAt: c ? dayOf(c.startsAt) : '',
   endsAt: c ? dayOf(c.endsAt) : '',
+  noExpiry: !(c && c.endsAt), // form only: saved as endsAt = null
   maxUses: c ? text(c.maxUses) : '',
   maxUsesPerStudent: c ? text(c.maxUsesPerStudent) : text(defaults.maxUsesPerStudent),
   isActive: c ? c.isActive : true,
 });
 
-const bodyOf = (f) => ({
+const bodyOf = ({ noExpiry, ...f }) => ({
   ...f,
   code: f.code.trim().toUpperCase(),
   note: f.note.trim(),
   startsAt: startOf(f.startsAt),
-  endsAt: endOf(f.endsAt),
+  endsAt: noExpiry ? null : endOf(f.endsAt),
   ...Object.fromEntries(NUMBERS.map((k) => [k, f[k].trim() === '' ? null : Number(f[k])])),
 });
 
@@ -54,12 +55,14 @@ export function CouponForm({ coupon, meta, onClose, onSaved }) {
   const body = bodyOf(f);
   const before = coupon && bodyOf(formOf(coupon, defaults));
   const changed = coupon ? Object.fromEntries(Object.entries(body).filter(([k, v]) => v !== before[k])) : body;
-  const dirty = Object.keys(changed).length > 0;
+  const needsLastDay = !f.noExpiry && !f.endsAt;
+  const dirty = Object.keys(changed).length > 0 || needsLastDay;
 
   const check = () => {
     const e = {};
     if (!body.code) e.code = 'Enter a code.';
     if (!Number.isInteger(body.value) || body.value < 1 || body.value > type.max) e.value = `Enter a whole number from 1 to ${type.max}.`;
+    if (needsLastDay) e.endsAt = 'Choose the last day, or tick No expiry.';
     if (body.startsAt && body.endsAt && body.endsAt <= body.startsAt) e.endsAt = 'The last day must be after the first day.';
     return e;
   };
@@ -146,12 +149,17 @@ export function CouponForm({ coupon, meta, onClose, onSaved }) {
             <small>Empty = works at once.</small>
             <Err k="startsAt" />
           </label>
-          <label className="as-field">
-            <span>Last day</span>
-            <input type="date" value={f.endsAt} min={f.startsAt || undefined} onChange={set('endsAt')} aria-invalid={Boolean(errs.endsAt)} />
-            <small>This day is included. Empty = no end.</small>
+          <div className="as-field">
+            <span>
+              <label htmlFor="co-ends">Last day</label>
+            </span>
+            <input id="co-ends" type="date" value={f.noExpiry ? '' : f.endsAt} min={f.startsAt || undefined} onChange={set('endsAt')} disabled={f.noExpiry} aria-invalid={Boolean(errs.endsAt)} />
+            <label className="co-check">
+              <input type="checkbox" checked={f.noExpiry} onChange={set('noExpiry')} /> No expiry
+            </label>
+            <small>{f.noExpiry ? 'Works until you disable it or its uses run out.' : 'This day is included.'}</small>
             <Err k="endsAt" />
-          </label>
+          </div>
         </div>
         <div className="co-row three">
           {number('minAmount', `Minimum order (${currency.symbol})`, 'Empty = any order.', L.amount)}

@@ -40,7 +40,7 @@ Read before any work on packages, purchases, chart picking, coupons or the link 
 |---|---|---|
 | Picking + balance | `config/chartPicks.js`, `chartPick.*`, `/my-picks`; grants in `purchaseGrant.service.js` (`mode` picks / range, `charts[]`, `balanceOf`, `planGrants`) | `pages/student/ChooseCharts.jsx`, shared list `components/charts/ChartBrowser.jsx` |
 | Buy Charts | `config/store.js`, `store.*`, `/store`; calls the website through `homePayment.service.js` | `pages/student/store/`, `hooks/useCheckout.js`, `services/razorpay.js` |
-| Coupons (admin only) | `config/coupons.js`, `coupon.*`, `/admin/coupons` (create / edit / on-off / soft delete; uses are counted from payments). **Checked and applied only in codivia-home** `services/couponService.js` | `pages/admin/coupons/` (**hidden for now**, 2026-12-29: menu item and route commented out in `config/navigation.js`, `routes/AppRoutes.jsx`) |
+| Coupons (admin only) | `config/coupons.js`, `coupon.*`, `/admin/coupons` (create / edit / on-off / soft delete; uses are counted from payments). **Checked and applied only in codivia-home** `services/couponService.js` | `pages/admin/coupons/` |
 | Emails | `email/account.js` (each claimed in the database first: `User.welcomeEmailedAt`, `PurchaseGrant.emailedAt`; only accounts / payments up to `ACCOUNT_EMAILS.recentDays` old) | |
 | Calls from the website | `website.*`: `POST /website/users/:userId/welcome`, `/purchases`, `/payment-failed` (`websiteAuth`) | |
 
