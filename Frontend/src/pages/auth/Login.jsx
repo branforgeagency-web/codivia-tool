@@ -6,6 +6,7 @@ import { get } from '../../services/apiHelper.js';
 import { PUBLIC_DEPARTMENTS } from '../../services/endpoints.js';
 import { useSession } from '../../context/SessionContext.jsx';
 import * as authApi from '../../services/auth.service.js';
+import { ORGANIZATION_TYPES, organizationTypeOf } from '../../config/organizations.js';
 import { cleanPhoneInput, phoneError } from '../../utils/phone.js';
 
 export const CVX_IMG = {
@@ -109,6 +110,7 @@ export function Login() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false); // show the field error after the box is left once
+  const [orgType, setOrgType] = useState(''); // college | company | other
   const [org, setOrg] = useState('');
   const [pw, setPw] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -152,6 +154,8 @@ export function Login() {
     } catch (x) {}
   };
 
+  const orgKind = organizationTypeOf(orgType);
+
   const submit = async (ev) => {
     if (ev && ev.preventDefault) ev.preventDefault();
     setErr('');
@@ -166,8 +170,12 @@ export function Login() {
         setErr('Please check your contact number.');
         return;
       }
+      if (!orgKind) {
+        setErr('Please choose college, company or other.');
+        return;
+      }
       if (org.trim().length < 2) {
-        setErr('Please enter your company or college.');
+        setErr(`Please enter your ${orgKind.nameLabel.toLowerCase()}.`);
         return;
       }
     }
@@ -183,7 +191,7 @@ export function Login() {
     try {
       if (mode === 'register') {
         // Create the account, then send the student to Sign in (email kept, password cleared).
-        const { user } = await authApi.register(name.trim(), email.trim(), pw, phone.trim(), org.trim());
+        const { user } = await authApi.register(name.trim(), email.trim(), pw, phone.trim(), org.trim(), orgType);
         switchMode('login');
         setPw('');
         setShowPw(false);
@@ -293,7 +301,7 @@ export function Login() {
         {/* <a className="cvx-back" href="/">
           ← Back to home
         </a> */}
-        <form className="cvx-card" onSubmit={submit} noValidate={true}>
+        <form className={'cvx-card' + (reg ? ' is-signup' : '')} onSubmit={submit} noValidate={true}>
           <Tabs id={accountTabs.id} label="Account" className="cvx-tabs" activeClassName="on"
             value={reg ? 'register' : 'login'} onChange={switchMode}
             items={[{ value: 'login', label: 'Sign in' }, { value: 'register', label: 'Sign up' }]} />
@@ -314,6 +322,7 @@ export function Login() {
               <b>{deptName}</b>
             </div>
           )}
+          <div className="cvx-fields">
           {reg && (
             <label className="cvx-f">
               <span>Full name</span>
@@ -366,13 +375,38 @@ export function Login() {
           )}
           {reg && (
             <label className="cvx-f">
-              <span>Company / College</span>
+              <span>College or company</span>
+              <div className="cvx-in">
+                <CvxIcon d={ICON.building} />
+                <select
+                  value={orgType}
+                  onChange={(ev) => {
+                    setOrgType(ev.target.value);
+                    setOrg('');
+                    setErr('');
+                  }}
+                >
+                  <option value="" disabled>
+                    Select one
+                  </option>
+                  {ORGANIZATION_TYPES.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </label>
+          )}
+          {reg && orgKind && (
+            <label className="cvx-f">
+              <span>{orgKind.nameLabel}</span>
               <div className="cvx-in">
                 <CvxIcon d={ICON.building} />
                 <input
                   value={org}
                   onChange={(ev) => setOrg(ev.target.value)}
-                  placeholder="e.g. ABC College of Allied Health"
+                  placeholder={orgKind.placeholder}
                   autoComplete="organization"
                   maxLength={120}
                 />
@@ -407,6 +441,7 @@ export function Login() {
               </button>
             </div>
           </label>
+          </div>
           {err && (
             <div className="cvx-msg err" role="alert">
               {err}

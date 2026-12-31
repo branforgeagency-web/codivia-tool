@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { ALL_ROLES, ROLES } = require('../config/roles');
 const { ALL_USER_STATUSES, USER_STATUS } = require('../config/userStatus');
-const { USER_LIMITS } = require('../config/users');
+const { USER_LIMITS, ORGANIZATION_TYPES } = require('../config/users');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { toJSON } = require('./plugins');
 
@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema(
     // From self sign-up (contact number and company / college); null for older and admin-created accounts.
     phone: { type: String, trim: true, maxlength: USER_LIMITS.phone, default: null },
     organization: { type: String, trim: true, maxlength: USER_LIMITS.organization, default: null },
+    organizationType: { type: String, enum: [...ORGANIZATION_TYPES, null], default: null }, // null for accounts from before 2026-12-31
     password: { type: String, required: true, select: false, private: true },
     role: { type: String, enum: ALL_ROLES, default: ROLES.STUDENT },
     studentId: { type: String, default: null }, // STU-00001, set for students only

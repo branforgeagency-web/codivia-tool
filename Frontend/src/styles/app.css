@@ -299,8 +299,8 @@
 .cvx-dot{width:7px;height:7px;border-radius:50%;background:var(--o)}
 .cvx-f{display:block;margin-bottom:14px}
 .cvx-f>span{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;color:var(--tone-3c3a36);margin-bottom:6px}
-.cvx-f input{width:100%;height:46px;padding:0 14px;border:1px solid var(--tone-dad7d1);border-radius:10px;font:15px var(--font-auth);color:var(--ink);background:var(--color-white);transition:border-color .15s,box-shadow .15s}
-.cvx-f input:focus{outline:none;border-color:var(--o);box-shadow:0 0 0 3px rgba(242,103,34,.18)}
+.cvx-f :is(input, select){width:100%;height:46px;padding:0 14px;border:1px solid var(--tone-dad7d1);border-radius:10px;font:15px var(--font-auth);color:var(--ink);background:var(--color-white);transition:border-color .15s,box-shadow .15s}
+.cvx-f :is(input, select):focus{outline:none;border-color:var(--o);box-shadow:0 0 0 3px rgba(242,103,34,.18)}
 .cvx-pw{position:relative}
 .cvx-pw input{padding-right:64px}
 .cvx-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font:600 12.5px 'IBM Plex Sans',sans-serif;color:var(--mut);cursor:pointer;padding:6px 8px}
@@ -355,7 +355,7 @@
   .cvx-card h2{font-size:21px}
   .cvx-sub{margin-bottom:12px;font-size:13px}
   .cvx-f{margin-bottom:10px}
-  .cvx-f input{height:40px}
+  .cvx-f :is(input, select){height:40px}
   .cvx-btn{height:40px}
   .cvx-switch{margin-top:10px}
   .cvx-secure{margin-top:10px;padding-top:10px}
@@ -376,7 +376,7 @@
   .cvx-tabs{margin-bottom:8px}
   .cvx-card h2{font-size:18px;margin-bottom:8px}
   .cvx-f{margin-bottom:8px}
-  .cvx-f input{height:36px}
+  .cvx-f :is(input, select){height:36px}
 }
 
 .route-loading{padding:32px;color:var(--muted);text-align:center}
