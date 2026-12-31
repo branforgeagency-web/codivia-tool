@@ -1357,17 +1357,17 @@ tbody tr:hover {
 .cvx-in:focus-within > svg {
   color: #f26722;
 }
-.cvx-f .cvx-in input {
+.cvx-f .cvx-in :is(input, select) {
   height: 48px;
   padding-left: 44px;
   border: 1.5px solid #e6e3dd;
   border-radius: 12px;
   background: #faf9f7;
 }
-.cvx-f .cvx-in input:hover {
+.cvx-f .cvx-in :is(input, select):hover {
   border-color: #d6d2ca;
 }
-.cvx-f .cvx-in input:focus {
+.cvx-f .cvx-in :is(input, select):focus {
   background: #fff;
   border-color: #f26722;
   box-shadow: 0 0 0 4px rgba(242, 103, 34, 0.14);
@@ -1425,7 +1425,7 @@ tbody tr:hover {
   .cvx-card {
     padding-top: 22px;
   }
-  .cvx-f .cvx-in input,
+  .cvx-f .cvx-in :is(input, select),
   .cvx-btn {
     height: 42px;
   }
@@ -1434,9 +1434,47 @@ tbody tr:hover {
   }
 }
 @media (max-height: 560px) {
-  .cvx-f .cvx-in input,
+  .cvx-f .cvx-in :is(input, select),
   .cvx-btn {
     height: 36px;
+  }
+}
+
+/* Sign-up: two fields per row where there is room, so the card fits the window height */
+.cvx-card.is-signup {
+  max-width: 640px;
+}
+.is-signup .cvx-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(180px, 50% - 8px)), 1fr));
+  column-gap: 16px;
+  align-items: start;
+}
+.is-signup .cvx-f {
+  min-width: 0;
+}
+.is-signup .cvx-f:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* taller than the window: scroll from the top instead of cutting the top off */
+.cvx-main {
+  justify-content: safe center;
+}
+
+@media (max-height: 700px) {
+  .cvx-main {
+    padding-block: 10px;
+  }
+  .cvx-card.is-signup {
+    padding-block: 16px 14px;
+  }
+  .is-signup .cvx-sub,
+  .is-signup .cvx-secure {
+    display: none;
+  }
+  .is-signup h2 {
+    margin-bottom: 10px;
+    font-size: 21px;
   }
 }
 

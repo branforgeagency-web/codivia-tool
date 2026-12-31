@@ -1,5 +1,5 @@
 const Joi = require('joi');
-const { USER_LIMITS } = require('../config/users');
+const { USER_LIMITS, ORGANIZATION_TYPES } = require('../config/users');
 const { PASSWORD_POLICY } = require('../config/passwordPolicy');
 const { strongPassword, phoneNumber } = require('./custom.validation');
 
@@ -13,6 +13,7 @@ const register = {
     password: Joi.string().custom(strongPassword).required(),
     phone: Joi.string().trim().max(USER_LIMITS.phone).custom(phoneNumber).required()
       .messages({ 'string.empty': 'Enter your contact number', 'any.required': 'Enter your contact number' }),
+    organizationType: Joi.string().valid(...ORGANIZATION_TYPES).messages({ 'any.only': 'Choose college, company or other' }), // the form requires it
     organization: Joi.string().trim().min(2).max(USER_LIMITS.organization).required()
       .messages({ 'string.empty': 'Enter your company or college', 'any.required': 'Enter your company or college', 'string.min': 'Enter your company or college' }),
   }),

@@ -1,3 +1,4 @@
+import { organizationTypeOf } from '../../config/organizations.js';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CertificateViewer } from '../../components/certificate/CertificateViewer.jsx';
@@ -223,7 +224,7 @@ export default function MyProfilePage({ billing = false }) {
             <Detail icon="bi-person" label="Full name" value={profile.name} />
             <Detail icon="bi-envelope" label="Email" value={profile.email} />
             <Detail icon="bi-telephone" label="Phone" value={profile.phone} />
-            <Detail icon="bi-building" label="College or company" value={profile.organization} />
+            <Detail icon="bi-building" label={organizationTypeOf(profile.organizationType)?.nameLabel || 'College or company'} value={profile.organization} />
             <Detail icon="bi-calendar3" label="Joined on" value={longDate(profile.createdAt)} />
           </dl>
           <p className="myprofile-note">To correct any of these details, contact your administrator.</p>
