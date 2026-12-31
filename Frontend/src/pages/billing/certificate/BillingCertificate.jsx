@@ -1,6 +1,5 @@
 /* Biller's Certificate page (route /certificate for billers). GET /certificates returns only the
    billing ones to a biller. Wording: meta.certificate. */
-import { useState } from 'react';
 import { Certificate } from '../../../components/certificate/Certificate.jsx';
 import { ErrorState } from '../../../components/ui/ErrorState.jsx';
 import { PageLoader } from '../../../components/ui/PageLoader.jsx';
@@ -9,22 +8,21 @@ import { errorText } from '../../../utils/apiError.js';
 import { useBillingMeta } from '../components/index.js';
 import '../billing.css';
 
-// Development only: shows how an issued certificate looks. The figures are samples.
+// Development only (sidebar button): shows how an issued certificate looks. The figures are samples.
 const sample = (studentName) => ({
   id: 'test-preview', kind: 'billing', certificateNo: 'NOT ISSUED', studentName, worked: 100, avg: 94, issuedAt: new Date().toISOString(), isPreview: true,
 });
 
 export default function BillingCertificate() {
   const { meta, error: metaError } = useBillingMeta();
-  const { stu, certificates, certificateLoading, certificateError, reloadCertificates } = useStudent();
-  const [preview, setPreview] = useState(false);
+  const { stu, certificates, certificateLoading, certificateError, reloadCertificates, certificatePreview } = useStudent();
 
   if (metaError) return <div className="bl-page"><p className="bl-error">{errorText(metaError)}</p></div>;
   if (certificateError) return <ErrorState message={certificateError} onRetry={reloadCertificates} />;
   if (!meta || certificateLoading) return <PageLoader />;
 
   const t = meta.certificate;
-  const shown = preview ? [...certificates, sample(stu.name)] : certificates;
+  const shown = import.meta.env.DEV && certificatePreview ? [...certificates, sample(stu.name)] : certificates;
 
   return (
     <div className="bl-page">
@@ -41,11 +39,6 @@ export default function BillingCertificate() {
             <span>{t.lockedText}</span>
           </div>
         </div>
-      )}
-      {import.meta.env.DEV && (
-        <button type="button" className="btn btn-ghost" style={{ marginTop: 14 }} onClick={() => setPreview((v) => !v)}>
-          {preview ? 'Hide test certificate' : 'Preview test certificate'}
-        </button>
       )}
     </div>
   );

@@ -26,7 +26,7 @@ Hospital billing screens (real software = Epic Resolute HB), built tab by tab fr
 ## Access and the biller's own menu (user, 2026-12-30)
 
 No own role. A student with `User.billingAccess` (switch in admin Edit student, `PATCH /admin/students/:id`) is a **biller**
-and gets **only** billing screens: Dashboard, My Claims, My Purchases, Certificate (`BILLER_NAV`, `layouts/BillerLayout.jsx`, `BillerRoutes`)
+and gets **only** billing screens: Dashboard, My Claims, My Purchases, Certificate, My Certificates (own uploads, the coders' page `pages/student/MyCertificates.jsx`; also on the profile) (`BILLER_NAV`, `layouts/BillerLayout.jsx`, `BillerRoutes`)
 plus My Profile. Never show coding data here: SessionContext loads no departments, charts, scores or code lists for a biller, and any coding
 address opens the billing dashboard. Coding data is kept and comes back when the switch is turned off.
 
@@ -34,7 +34,7 @@ address opens the billing dashboard. Coding data is kept and comes back when the
 |---|---|---|
 | Dashboard | `dashboard/` · `GET /billing/dashboard` → `utils/billingDashboard.js` · config `BILLING_DASHBOARD` | live insurance claims only; open follow-ups by nearest appeal deadline · test `billingDashboard.test.js` |
 | My Purchases | `purchases/` · `GET /my-purchases` → `purchaseService.myPurchases` | only payments with `packageSnapshot.dept` = `BILLING_DEPT`. No Buy tab: every package on sale is a coding chart pack. **Waiting: how billing packages are sold** |
-| Certificate | `certificate/` · `GET /certificates` | `Certificate.kind` coding / billing: billers see only billing, coders only coding. **Nothing issues a billing certificate yet**: waits for the AI audit |
+| Certificate | `certificate/` · `GET /certificates` | `Certificate.kind` coding / billing: billers see only billing, coders only coding. Sample: sidebar "Preview test certificate" (`CertificatePreviewButton`, development only, shared with coders). The website's `/verify-certificate` is one page for both kinds. **Nothing issues a billing certificate yet**: waits for the AI audit |
 
 **Next: AI audit of billing work** (the user will send the prompt); it needs the student's work on a claim to be saved first (the API is read only).
 API: `auth(ROLES.STUDENT)` + `middlewares/billingAccess.js`.

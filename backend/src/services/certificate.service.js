@@ -80,7 +80,7 @@ const getCertificate = async (id, actor) => {
 const verifyCertificate = async (certificateNo) => {
   const c = await Certificate.findOne({ certificateNo }).lean();
   if (!c) throw notFound();
-  return { valid: true, certificateNo: c.certificateNo, studentName: c.studentName, deptName: c.deptName, worked: c.worked, avg: c.avg, issuedAt: c.issuedAt };
+  return { valid: true, certificateNo: c.certificateNo, studentName: c.studentName, kind: c.kind || CERT_KIND.CODING, deptName: c.deptName, worked: c.worked, avg: c.avg, issuedAt: c.issuedAt };
 };
 
 module.exports = { issueIfEarned, queryCertificates, getCertificate, verifyCertificate };

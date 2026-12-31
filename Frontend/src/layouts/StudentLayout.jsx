@@ -1,5 +1,5 @@
 /* CODIVIA platform — student dashboard layout: header + sidebar menu + routed page */
-import { useNavigate } from 'react-router-dom';
+import { CertificatePreviewButton } from '../components/certificate/CertificatePreviewButton.jsx';
 import { DashboardLayout } from '../components/layout/DashboardLayout.jsx';
 import { CERT_THRESHOLD } from '../config/constants.js';
 import { STUDENT_NAV } from '../config/navigation.js';
@@ -20,9 +20,7 @@ export function StudentLayout() {
     certificateLoading,
     certificateError,
     certificatePreview,
-    setCertificatePreview,
   } = useStudent();
-  const navigate = useNavigate();
 
   const navItems = STUDENT_NAV.map((item) => {
     if (item.id === 'charts') return { ...item, count: stats.totalWorked };
@@ -54,28 +52,7 @@ export function StudentLayout() {
         {stu.id}
         <br />
         {'Certificate unlocks at ' + CERT_THRESHOLD + ' charts'}
-        {import.meta.env.DEV && (
-          <button
-            onClick={() => {
-              setCertificatePreview((value) => !value);
-              navigate(PATHS.certificate);
-            }}
-            style={{
-              marginTop: 10,
-              width: '100%',
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '7px 8px',
-              borderRadius: 6,
-              cursor: 'pointer',
-              border: '1px solid ' + (certificatePreview ? 'var(--color-brand)' : 'var(--tone-e3bd5c)'),
-              background: certificatePreview ? 'var(--color-brandLight)' : 'var(--tone-fff2cf)',
-              color: certificatePreview ? 'var(--color-brandDark)' : 'var(--tone-9a6b12)',
-            }}
-          >
-            {certificatePreview ? '✓ Test preview on' : 'Preview test certificate'}
-          </button>
-        )}
+        <CertificatePreviewButton />
       </div>
     </>
   );

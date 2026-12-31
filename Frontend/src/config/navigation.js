@@ -29,8 +29,7 @@ export const ADMIN_NAV = [
   { id: 'bulk-upload', path: PATHS.adminBulkUpload, ic: '🗃️', lbl: 'Bulk Upload', ...tiles.upload },
   { id: 'queries', path: PATHS.adminQueries, ic: '💬', lbl: 'Physician Queries', ...tiles.guidelines },
   { id: 'packages', path: PATHS.adminPackages, ic: '📦', lbl: 'Packages', ...tiles.certificate },
-  // Coupons hidden for now (user, 2026-12-29): uncomment here and in routes/AppRoutes.jsx to bring the page back.
-  // { id: 'coupons', path: PATHS.adminCoupons, ic: '🏷️', lbl: 'Coupons', ...tiles.certificate },
+  { id: 'coupons', path: PATHS.adminCoupons, ic: '🏷️', lbl: 'Coupons', ...tiles.certificate },
   { id: 'purchases', path: PATHS.adminPurchases, ic: '🛒', lbl: 'Purchases', ...tiles.upload },
   { id: 'guidelib', path: PATHS.adminGuidelineLibrary, ic: '📚', lbl: 'Guideline Library', ...tiles.guidelines },
   { id: 'audit', path: PATHS.adminAudit, ic: '📜', lbl: 'Audit Log', ...tiles.codeSearch },
@@ -51,4 +50,5 @@ export const BILLER_NAV = [
   { id: 'claims', path: PATHS.billingClaims, ic: '🧾', lbl: 'My Claims', ...tiles.charts },
   { id: 'purchases', path: PATHS.myPurchases, ic: '🛒', lbl: 'My Purchases', ...tiles.upload },
   { id: 'certificate', path: PATHS.certificate, ic: '🎓', lbl: 'Certificate', ...tiles.certificate },
+  { id: 'mycerts', path: PATHS.myCertificates, ic: '📎', lbl: 'My Certificates', ...tiles.myCertificates },
 ];

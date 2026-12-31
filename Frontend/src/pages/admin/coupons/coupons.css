@@ -11,3 +11,6 @@
 @media (max-width: 640px) {
   .co-row, .co-row.three { grid-template-columns: 1fr; }
 }
+
+.co-form .co-check { display: inline-flex; align-items: center; gap: 8px; width: fit-content; font-size: 13px; cursor: pointer; }
+.co-form .co-check input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #f26722; }
